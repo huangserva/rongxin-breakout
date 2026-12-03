@@ -15,7 +15,7 @@ const DEG = Math.PI / 180;
 
 /** 新开一局，把 target-1 固定在指定位置，返回 { game, target } */
 function setup(targetX = -5, targetZ = 0, playerX = 0, playerZ = 12) {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   game.teleport(playerX, playerZ, 0);
   freezeEntity(game, 'target-1', targetX, targetZ);
   const target = game.getEntities().find((e) => e.id === 'target-1');

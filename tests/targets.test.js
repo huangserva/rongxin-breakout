@@ -14,7 +14,7 @@ import { idle, aimAt, freezeEntity, collectEvents, run } from './helpers.js';
 const T = CONFIG.target;
 
 test('A 区有 6 个靶机：3 个固定、2 个沿直线来回平移、1 个绕圈，生命值都是 60', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   const entities = game.getEntities();
 
   assert.equal(entities.length, 6, `靶机数量 ${entities.length}，应为 6`);
@@ -52,7 +52,7 @@ test('A 区有 6 个靶机：3 个固定、2 个沿直线来回平移、1 个绕
 });
 
 test('平移靶机：速度 3 米/秒，沿直线在两端之间来回', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   const e = game.getEntities().find((item) => item.motion.type === 'line');
   const m = e.motion;
   const len = Math.hypot(m.bx - m.ax, m.bz - m.az);
@@ -96,7 +96,7 @@ test('平移靶机：速度 3 米/秒，沿直线在两端之间来回', () => {
 });
 
 test('绕圈靶机：线速度 3 米/秒，轨迹是圆', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   const e = game.getEntities().find((item) => item.motion.type === 'circle');
   const m = e.motion;
 
@@ -121,7 +121,7 @@ test('绕圈靶机：线速度 3 米/秒，轨迹是圆', () => {
 });
 
 test('固定靶机不动', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   const statics = game.getEntities().filter((e) => e.motion.type === 'static');
   const before = statics.map((e) => ({ x: e.x, z: e.z }));
   run(game, 3, idle());
@@ -132,7 +132,7 @@ test('固定靶机不动', () => {
 });
 
 test('生命归零 → 进入死亡状态 → 1 秒后移除 → 3 秒后原位重生', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   game.teleport(0, 12, 0);
   freezeEntity(game, 'target-1', -5, 0);
   const target = game.getEntities().find((e) => e.id === 'target-1');
@@ -200,7 +200,7 @@ test('生命归零 → 进入死亡状态 → 1 秒后移除 → 3 秒后原位�
 });
 
 test('移动靶机被击毁后停在原位，重生后继续运动', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   const mover = game.getEntities().find((e) => e.motion.type === 'line');
   const id = mover.id;
 
@@ -220,7 +220,7 @@ test('移动靶机被击毁后停在原位，重生后继续运动', () => {
 });
 
 test('可受伤实体：受伤、记录受击时刻与次数', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   game.teleport(0, 12, 0);
   freezeEntity(game, 'target-1', -5, 0);
   const target = game.getEntities().find((e) => e.id === 'target-1');
@@ -238,7 +238,7 @@ test('可受伤实体：受伤、记录受击时刻与次数', () => {
 });
 
 test('靶机不参与玩家碰撞：玩家可以从它身边走过', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   freezeEntity(game, 'target-1', 0, 5);
   game.teleport(0, 8, 0);
 

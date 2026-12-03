@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../sim/config.js';
 import { EVENT } from '../../sim/events.js';
+import { isEnemyKind } from '../../sim/enemies.js';
 import { FX } from './fxConfig.js';
 import { createParticleSystem } from './particles.js';
 import { createLightPool } from './lightPool.js';
@@ -113,7 +114,10 @@ export function createCombatFx({
   const chipRect = atlas.subRect('scorch', 0.34, 0.66, 0.34, 0.66);
 
   // ── 点光池 ──
-  const lights = createLightPool({ scene, count: 4 });
+  // 3 盏：枪口闪光、命中光斑、爆炸照明（敌人特效也共用这一池）。
+  // 池里都在忙时顶掉当前最暗的那盏。盏数是固定的 —— 灯的数量一变，全部材质都要重编译；
+  // 而每多一盏点光，画面里每个像素都要多算一次 BRDF（1080p 下实测约 0.7 毫秒一盏）。
+  const lights = createLightPool({ scene, count: 3 });
 
   // ── 碎块系统 ──
   const casingGeometry = new THREE.CylinderGeometry(0.0075, 0.0075, 0.038, 8);
@@ -814,7 +818,8 @@ export function createCombatFx({
             else onHitWorld(ev);
             break;
           case EVENT.DESTROY:
-            onDestroy(ev);
+            // 敌人的死亡演出由 enemyFx / enemyViews 负责（按种类各不相同），这里只管靶机
+            if (!isEnemyKind(ev.kind)) onDestroy(ev);
             break;
           case EVENT.DODGE:
             onDodge(ev, state);

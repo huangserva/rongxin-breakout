@@ -18,10 +18,21 @@ import { createRng, normalizeSeed } from './rng.js';
 import { LEVEL, zoneAt, buildActiveColliders } from './level.js';
 import { moveCircle } from './collision.js';
 import { computeCamera, wrapAngle, aimDirection } from './camera.js';
-import { createEventQueue } from './events.js';
+import { createEventQueue, EVENT } from './events.js';
 import { createWeapon, stepWeapon, effectiveAim } from './weapon.js';
 import { createDodge, stepDodge, snapshotDodge } from './dodge.js';
 import { createEntity, updateEntity, snapshotEntity } from './entities.js';
+import { createFlowField } from './flowfield.js';
+import { initSurvival, stepSurvival, damagePlayer } from './survival.js';
+import {
+  createEnemy,
+  stepEnemies,
+  separateEnemies,
+  settleEnemyDeaths,
+  stepBolts,
+  countAliveEnemies,
+} from './enemies.js';
+import { createSpawner, stepSpawner } from './spawner.js';
 
 const DEFAULT_ASPECT = 16 / 9;
 
@@ -38,6 +49,9 @@ function clamp(v, min, max) {
  * @param {number} [options.seed] 随机种子
  * @param {'A'|'B'|'C'} [options.startZone] 玩家从哪个区域的出生点开始
  * @param {object} [options.level] 关卡数据，默认用 LEVEL
+ * @param {boolean} [options.spawn] 是否开启临时刷怪（默认关；游戏入口会打开）
+ * @param {boolean} [options.god] 玩家无敌（调试用）
+ * @param {boolean} [options.targets] 是否放置 A 区的靶机（默认关；?targets=1 打开）
  */
 export function createGame(options = {}) {
   const level = options.level || LEVEL;
@@ -47,6 +61,8 @@ export function createGame(options = {}) {
   const startZone =
     options.startZone && level.spawns[options.startZone] ? options.startZone : 'A';
   const rng = createRng(seed);
+  const withTargets = options.targets === true;
+  const god = options.god === true;
 
   // 闸门状态是可变的规则数据；变化时重建生效碰撞体
   const gateOpen = {};
@@ -84,18 +100,58 @@ export function createGame(options = {}) {
     recoilYaw: 0,
     recoilPitch: 0,
   };
+  initSurvival(player, god);
 
   const weapon = createWeapon();
   const dodge = createDodge();
   const events = createEventQueue();
 
-  /** 可受伤实体（靶机；后面的敌人也在这里） */
+  /** 可受伤实体（靶机与敌人都在这里） */
   const entities = [];
-  (level.targets || []).forEach((def, index) => {
-    entities.push(
-      createEntity({ kind: 'target', faction: 'neutral', respawn: true, ...def }, index),
-    );
-  });
+  if (withTargets) {
+    (level.targets || []).forEach((def, index) => {
+      entities.push(
+        createEntity({ kind: 'target', faction: 'neutral', respawn: true, ...def }, index),
+      );
+    });
+  }
+
+  /** 流场寻路：闸门开关时重建阻挡格 */
+  const flow = createFlowField(level);
+  flow.rebuild(colliders);
+
+  /** 炮手的能量弹 */
+  const bolts = [];
+  const spawner = createSpawner(options.spawn === true);
+  /** 累计击杀数（只算玩家打死的） */
+  let kills = 0;
+  /** 玩家最近一次所在的区域（通道里沿用上一个区域）：刷怪与重开都用它 */
+  let spawnZone = startZone;
+
+  /** 敌人系统用的上下文：都是逻辑层自己的对象，不产生额外拷贝 */
+  const enemyCtx = {
+    player,
+    /** 闸门开关后 colliders 会换一个新数组，所以用取值器 */
+    get colliders() {
+      return colliders;
+    },
+    flow,
+    entities,
+    bolts,
+    events,
+    rng,
+    level,
+    nextBoltId: 1,
+    get kills() {
+      return kills;
+    },
+    set kills(value) {
+      kills = value;
+    },
+    get spawnZone() {
+      return spawnZone;
+    },
+  };
 
   const _aim = { yaw: 0, pitch: 0 };
 
@@ -141,108 +197,125 @@ export function createGame(options = {}) {
     cameraPrev.tz = camera.tz;
     cameraPrev.fov = camera.fov;
 
-    // ── 瞄准（玩家意图，不含后坐） ──
-    const yaw = wrapAngle(num(input.aimYaw, player.yaw));
-    const pitch = clamp(
-      num(input.aimPitch, player.pitch),
-      AIM_PITCH_MIN,
-      AIM_PITCH_MAX,
-    );
-    player.yaw = yaw;
-    player.pitch = pitch;
+    if (!player.dead) {
+      // ── 瞄准（玩家意图，不含后坐） ──
+      const yaw = wrapAngle(num(input.aimYaw, player.yaw));
+      const pitch = clamp(
+        num(input.aimPitch, player.pitch),
+        AIM_PITCH_MIN,
+        AIM_PITCH_MAX,
+      );
+      player.yaw = yaw;
+      player.pitch = pitch;
 
-    // ── 移动意图：WASD 相对相机朝向（W = 屏幕前方） ──
-    let mx = clamp(num(input.moveX, 0), -1, 1);
-    let mz = clamp(num(input.moveZ, 0), -1, 1);
-    const ml = Math.hypot(mx, mz);
-    if (ml > 1) {
-      mx /= ml;
-      mz /= ml;
-    }
-    intent.moveX = mx;
-    intent.moveZ = mz;
-    intent.fire = input.fire === true;
-    intent.aim = input.aim === true;
-    intent.dodge = input.dodge === true;
-    intent.reload = input.reload === true;
+      // ── 移动意图：WASD 相对相机朝向（W = 屏幕前方） ──
+      let mx = clamp(num(input.moveX, 0), -1, 1);
+      let mz = clamp(num(input.moveZ, 0), -1, 1);
+      const ml = Math.hypot(mx, mz);
+      if (ml > 1) {
+        mx /= ml;
+        mz /= ml;
+      }
+      intent.moveX = mx;
+      intent.moveZ = mz;
+      intent.fire = input.fire === true;
+      intent.aim = input.aim === true;
+      intent.dodge = input.dodge === true;
+      intent.reload = input.reload === true;
 
-    // 前向量 (-sin yaw, -cos yaw)，右向量 (cos yaw, -sin yaw)
-    const sinY = Math.sin(yaw);
-    const cosY = Math.cos(yaw);
-    const wishX = cosY * mx - sinY * mz;
-    const wishZ = -sinY * mx - cosY * mz;
+      // 前向量 (-sin yaw, -cos yaw)，右向量 (cos yaw, -sin yaw)
+      const sinY = Math.sin(yaw);
+      const cosY = Math.cos(yaw);
+      const wishX = cosY * mx - sinY * mz;
+      const wishZ = -sinY * mx - cosY * mz;
 
-    // ── 精确瞄准过渡：右键按住时平滑拉近，松开平滑复原 ──
-    const ads = CONFIG.weapon.ads;
-    const aimTarget = intent.aim ? 1 : 0;
-    const aimRate = h / ads.blendTime;
-    player.aimBlend += clamp(aimTarget - player.aimBlend, -aimRate, aimRate);
-    if (player.aimBlend < 0) player.aimBlend = 0;
-    if (player.aimBlend > 1) player.aimBlend = 1;
+      // ── 精确瞄准过渡：右键按住时平滑拉近，松开平滑复原 ──
+      const ads = CONFIG.weapon.ads;
+      const aimTarget = intent.aim ? 1 : 0;
+      const aimRate = h / ads.blendTime;
+      player.aimBlend += clamp(aimTarget - player.aimBlend, -aimRate, aimRate);
+      if (player.aimBlend < 0) player.aimBlend = 0;
+      if (player.aimBlend > 1) player.aimBlend = 1;
 
-    // ── 闪避冲刺：触发判定 + 本步冲刺位移 ──
-    const dashing = stepDodge(
-      dodge,
-      {
-        dodge: intent.dodge,
-        wishX,
-        wishZ,
-        forwardX: -sinY,
-        forwardZ: -cosY,
-        player,
-        colliders,
-      },
-      h,
-      events,
-    );
-    player.invulnerable = dodge.invulnerableLeft > 0;
+      // ── 闪避冲刺：触发判定 + 本步冲刺位移 ──
+      const dashing = stepDodge(
+        dodge,
+        {
+          dodge: intent.dodge,
+          wishX,
+          wishZ,
+          forwardX: -sinY,
+          forwardZ: -cosY,
+          player,
+          colliders,
+        },
+        h,
+        events,
+      );
+      player.invulnerable = dodge.invulnerableLeft > 0;
 
-    // ── 常规移动：加减速 + 带碰撞的位移（冲刺期间由冲刺接管） ──
-    if (dashing) {
+      // ── 常规移动：加减速 + 带碰撞的位移（冲刺期间由冲刺接管） ──
+      if (dashing) {
+        player.vx = 0;
+        player.vz = 0;
+        player.speed = 0;
+        player.touching = false;
+        player.distance += Math.hypot(player.x - player.prevX, player.z - player.prevZ);
+      } else {
+        const { maxSpeed, accelTime, decelTime } = CONFIG.player;
+        // 精确瞄准时移动速度降为 moveFactor（60%）
+        const speedLimit = maxSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend);
+        const targetVx = wishX * speedLimit;
+        const targetVz = wishZ * speedLimit;
+        const rate = (ml > 1e-6 ? speedLimit / accelTime : maxSpeed / decelTime) * h;
+        const dvx = targetVx - player.vx;
+        const dvz = targetVz - player.vz;
+        const dv = Math.hypot(dvx, dvz);
+        if (dv <= rate) {
+          player.vx = targetVx;
+          player.vz = targetVz;
+        } else {
+          player.vx += (dvx / dv) * rate;
+          player.vz += (dvz / dv) * rate;
+        }
+
+        const startX = player.x;
+        const startZ = player.z;
+        const hit = moveCircle(
+          player,
+          CONFIG.player.radius,
+          CONFIG.player.height,
+          colliders,
+          player.vx * h,
+          player.vz * h,
+          CONFIG.player,
+        );
+        const movedX = player.x - startX;
+        const movedZ = player.z - startZ;
+        if (hit) {
+          // 用实际位移反推速度：贴墙时速度自动只剩沿墙分量，松开后也从真实速度开始减速
+          player.vx = movedX / h;
+          player.vz = movedZ / h;
+        }
+        player.distance += Math.hypot(movedX, movedZ);
+        player.speed = Math.hypot(player.vx, player.vz);
+        player.touching = hit;
+      }
+
+    } else {
+      // 机体损毁：不再响应任何输入，机体原地倒下
+      intent.moveX = 0;
+      intent.moveZ = 0;
+      intent.fire = false;
+      intent.aim = false;
+      intent.dodge = false;
+      intent.reload = false;
       player.vx = 0;
       player.vz = 0;
       player.speed = 0;
       player.touching = false;
-      player.distance += Math.hypot(player.x - player.prevX, player.z - player.prevZ);
-    } else {
-      const { maxSpeed, accelTime, decelTime } = CONFIG.player;
-      // 精确瞄准时移动速度降为 moveFactor（60%）
-      const speedLimit = maxSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend);
-      const targetVx = wishX * speedLimit;
-      const targetVz = wishZ * speedLimit;
-      const rate = (ml > 1e-6 ? speedLimit / accelTime : maxSpeed / decelTime) * h;
-      const dvx = targetVx - player.vx;
-      const dvz = targetVz - player.vz;
-      const dv = Math.hypot(dvx, dvz);
-      if (dv <= rate) {
-        player.vx = targetVx;
-        player.vz = targetVz;
-      } else {
-        player.vx += (dvx / dv) * rate;
-        player.vz += (dvz / dv) * rate;
-      }
-
-      const startX = player.x;
-      const startZ = player.z;
-      const hit = moveCircle(
-        player,
-        CONFIG.player.radius,
-        CONFIG.player.height,
-        colliders,
-        player.vx * h,
-        player.vz * h,
-        CONFIG.player,
-      );
-      const movedX = player.x - startX;
-      const movedZ = player.z - startZ;
-      if (hit) {
-        // 用实际位移反推速度：贴墙时速度自动只剩沿墙分量，松开后也从真实速度开始减速
-        player.vx = movedX / h;
-        player.vz = movedZ / h;
-      }
-      player.distance += Math.hypot(movedX, movedZ);
-      player.speed = Math.hypot(player.vx, player.vz);
-      player.touching = hit;
+      player.invulnerable = false;
+      player.aimBlend = Math.max(0, player.aimBlend - h / CONFIG.weapon.ads.blendTime);
     }
 
     // ── 相机：用含后坐的有效瞄准角 ──
@@ -260,12 +333,13 @@ export function createGame(options = {}) {
       player.aimBlend,
     );
 
-    // ── 武器 ──
+    // ── 武器（机体损毁后不再开火，但后坐等计时照常推进） ──
+    const alive = !player.dead;
     stepWeapon(
       weapon,
       {
-        fire: intent.fire,
-        reload: intent.reload,
+        fire: alive && intent.fire,
+        reload: alive && intent.reload,
         moving: player.speed > CONFIG.weapon.spread.moveSpeedThreshold,
         aiming: player.aimBlend > 0.5,
         player,
@@ -279,9 +353,32 @@ export function createGame(options = {}) {
       events,
     );
 
-    // ── 实体 ──
+    // ── 玩家这一枪打死的敌人：计击杀；滚雷立刻爆炸 ──
+    settleEnemyDeaths(enemyCtx, tick);
+
+    // ── 靶机 ──
     for (let i = 0; i < entities.length; i++) {
-      updateEntity(entities[i], h, tick, events);
+      if (entities[i].faction !== 'enemy') updateEntity(entities[i], h, tick, events);
+    }
+
+    // ── 流场：玩家换了格子、且距上次重算已满 0.25 秒才重算 ──
+    flow.update(player.x, player.z, tick * FIXED_DT);
+
+    // ── 敌人：AI → 分离力 → 弹丸 ──
+    stepEnemies(enemyCtx, h, tick);
+    separateEnemies(enemyCtx, h);
+    stepBolts(enemyCtx, h);
+
+    // ── 临时刷怪 ──
+    stepSpawner(spawner, enemyCtx, h);
+
+    // ── 玩家护盾回复与死亡计时 ──
+    stepSurvival(player, h);
+
+    // ── 移除已经演完死亡表现的敌人（靶机留在数组里等重生） ──
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      if (e.faction === 'enemy' && e.removed) entities.splice(i, 1);
     }
 
     // ── 后坐偏移：本步开火产生的后坐立刻反映到状态里（相机在武器之前算，
@@ -291,6 +388,7 @@ export function createGame(options = {}) {
     player.recoilPitch = _aim.pitch - player.pitch;
 
     zone = zoneAt(level, player.x, player.z);
+    if (zone.kind === 'zone') spawnZone = zone.id;
     tick += 1;
   }
 
@@ -311,6 +409,15 @@ export function createGame(options = {}) {
       weapon: { ...weapon },
       dodge: snapshotDodge(dodge),
       entities: entities.map(snapshotEntity),
+      /** 能量弹（表现层按 id 复用对象池里的光球） */
+      bolts: bolts.map((b) => ({ ...b })),
+      /** 累计击杀数（只算玩家打死的） */
+      kills,
+      /** 当前还活着的敌人数 */
+      aliveEnemies: countAliveEnemies(entities),
+      spawner: { ...spawner },
+      /** 开关：刷怪 / 无敌 / 靶机 */
+      options: { spawn: spawner.enabled, god: player.god, targets: withTargets },
     };
   }
 
@@ -326,6 +433,7 @@ export function createGame(options = {}) {
     if (gateOpen[id] === next) return;
     gateOpen[id] = next;
     colliders = buildActiveColliders(level, gateOpen);
+    flow.rebuild(colliders);
   }
 
   /** 直接把玩家放到某处（调试与测试用） */
@@ -379,6 +487,101 @@ export function createGame(options = {}) {
     return aimDirection(_aim.yaw, _aim.pitch, out);
   }
 
+  /**
+   * 直接放一只敌人（测试与截图用；不经过刷怪）。
+   * @param {'drone'|'gunner'|'roller'} kind
+   * @param {number} x
+   * @param {number} z
+   * @param {object} [o]
+   * @param {boolean} [o.ready] 跳过出生演出（直接进入追击）
+   * @returns {object} 敌人实体
+   */
+  function spawnEnemy(kind, x, z, o = {}) {
+    const id = `enemy-${spawner.nextId++}`;
+    const e = createEnemy(kind, id, x, z);
+    e.ai.yaw = Math.atan2(-(player.x - x), -(player.z - z));
+    // 初始移动方向朝玩家，免得第一帧先背对着走
+    const toX = player.x - x;
+    const toZ = player.z - z;
+    const toLen = Math.hypot(toX, toZ);
+    if (toLen > 1e-6) {
+      e.ai.dirX = toX / toLen;
+      e.ai.dirZ = toZ / toLen;
+    }
+    if (o.ready === true) {
+      e.ai.state = 'chase';
+      e.ai.t = 0;
+    }
+    entities.push(e);
+    events.push(EVENT.ENEMY_SPAWN, { entityId: id, kind, x, z });
+    return e;
+  }
+
+  /**
+   * 机体损毁后重新开始：回到当前区域的出生点，生命护盾回满，敌人与弹丸清空。
+   * 目标区域取玩家最近一次所在的区域（死在通道里就回到进通道前的那个区域）。
+   */
+  function restart() {
+    const spawn = level.spawns[spawnZone].player;
+    Object.assign(player, {
+      x: spawn.x,
+      y: 0,
+      z: spawn.z,
+      prevX: spawn.x,
+      prevY: 0,
+      prevZ: spawn.z,
+      vx: 0,
+      vz: 0,
+      speed: 0,
+      yaw: spawn.yaw,
+      prevYaw: spawn.yaw,
+      pitch: 0,
+      prevPitch: 0,
+      distance: 0,
+      touching: false,
+      invulnerable: false,
+      aimBlend: 0,
+      recoilYaw: 0,
+      recoilPitch: 0,
+    });
+    initSurvival(player, god);
+    Object.assign(weapon, createWeapon());
+    Object.assign(dodge, createDodge());
+    for (let i = entities.length - 1; i >= 0; i--) {
+      if (entities[i].faction === 'enemy') entities.splice(i, 1);
+    }
+    bolts.length = 0;
+    spawner.timer = CONFIG.spawner.interval;
+    events.clear();
+    events.push(EVENT.RESTART, {});
+    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    computeCamera(
+      player.x,
+      player.z,
+      _aim.yaw,
+      _aim.pitch,
+      DEFAULT_ASPECT,
+      colliders,
+      camera,
+      player.aimBlend,
+    );
+    Object.assign(cameraPrev, camera);
+    zone = zoneAt(level, player.x, player.z);
+    return zone.id;
+  }
+
+  /**
+   * 直接对玩家造成伤害（调试与测试用；正常游戏里伤害只来自敌人）。
+   * @param {number} amount
+   * @param {number} fromX 伤害来源 x
+   * @param {number} fromZ 伤害来源 z
+   * @param {string} [source]
+   * @returns {boolean} 是否真的扣了血
+   */
+  function hurtPlayer(amount, fromX, fromZ, source = 'debug') {
+    return damagePlayer(player, amount, fromX, fromZ, source, events);
+  }
+
   return {
     step,
     getState,
@@ -387,6 +590,9 @@ export function createGame(options = {}) {
     teleport,
     placeEntity,
     aimDir,
+    spawnEnemy,
+    restart,
+    hurtPlayer,
     /** 静态关卡数据 */
     level,
     /** 逻辑层自己的随机数发生器 */
@@ -397,5 +603,11 @@ export function createGame(options = {}) {
     getEntities: () => entities,
     /** 武器状态（测试用） */
     getWeapon: () => weapon,
+    /** 能量弹列表（测试用） */
+    getBolts: () => bolts,
+    /** 流场（测试用） */
+    getFlow: () => flow,
+    /** 刷怪器（测试用） */
+    getSpawner: () => spawner,
   };
 }

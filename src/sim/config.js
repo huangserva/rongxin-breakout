@@ -163,6 +163,135 @@ export const CONFIG = deepFreeze({
     removeDelay: 1,
   },
 
+  /** 玩家生存：生命与护盾 */
+  survival: {
+    hp: 100,
+    shield: 50,
+    /** 这么久没受伤之后护盾开始回复（秒） */
+    shieldRegenDelay: 4,
+    /** 护盾回复速度（每秒） */
+    shieldRegenRate: 12,
+    /** 生命低于这个值时屏幕边缘持续暗红脉动 */
+    lowHpThreshold: 30,
+  },
+
+  /** 敌人通用数值 */
+  enemy: {
+    /** 出生演出时长：期间不移动、不攻击 */
+    spawnTime: 0.5,
+    /** 受击闪白时长（秒） */
+    hitFlashTime: 0.06,
+    /** 死亡后多久移除（秒） */
+    removeDelay: 1.0,
+    /** 移动方向的平滑速率（越大越跟手） */
+    turnRate: 10,
+    /** 敌人互相重叠时的分离速度（米/秒） */
+    separationSpeed: 7,
+    /** 流场栅格按这个半径膨胀（取最大的敌人半径） */
+    navInflate: 0.6,
+    /** 敌人移动的碰撞子步与推出迭代轮数 */
+    moveSubstep: 0.2,
+    collisionIterations: 4,
+    /** 视线检测的起点高度（敌人眼睛）与目标高度（玩家胸口） */
+    eyeHeight: 0.9,
+    targetHeight: 1.0,
+  },
+
+  /** 三种敌人 */
+  enemies: {
+    /** 工蜂：近战，扁平多足爬行机 */
+    drone: {
+      radius: 0.45,
+      height: 0.62,
+      hp: 40,
+      /** 分离力用的半径：比碰撞半径略大，免得同种敌人的腿互相穿插 */
+      sepRadius: 0.55,
+      speed: 6.5,
+      /** 进入这个距离开始前摇 */
+      biteRange: 1.6,
+      /** 前摇时长：身体后缩再前扑 */
+      windup: 0.3,
+      damage: 10,
+      /** 两次撕咬的最小间隔（从前摇开始算） */
+      attackInterval: 0.9,
+      /** 前摇结束时玩家在这个距离内才算咬到（给玩家留出反应时间） */
+      biteReach: 1.9,
+      /** 前摇结束后的前扑：位移与用时 */
+      lungeDistance: 0.45,
+      lungeTime: 0.12,
+    },
+    /** 炮手：远程，双足步行的炮台 */
+    gunner: {
+      radius: 0.6,
+      height: 1.9,
+      hp: 70,
+      /** 分离力用的半径：模型宽 2.1 米（肩炮），比 0.6 的碰撞圆大得多 */
+      sepRadius: 0.95,
+      speed: 3.8,
+      /** 想和玩家保持的距离区间 */
+      preferMin: 12,
+      preferMax: 18,
+      /** 两次开火的间隔（从预警开始算） */
+      fireInterval: 2.4,
+      /** 预警线持续时间：方向在开始时锁定 */
+      telegraph: 0.5,
+      /** 开火后的后坐硬直 */
+      recoverTime: 0.35,
+      /** 距离不超过 preferMax + engageSlack 且有视线时才会开火（留一点余量，免得在 18 米线上抖动） */
+      engageSlack: 0.5,
+      /** 预警线最远画到多远（撞墙则截断） */
+      telegraphRange: 40,
+      boltSpeed: 16,
+      boltRadius: 0.25,
+      boltDamage: 14,
+      /** 能量弹最长飞行时间（秒） */
+      boltLife: 4,
+      /** 炮口相对敌人脚底：沿瞄准方向向前、向上 */
+      muzzleForward: 0.8,
+      muzzleHeight: 1.5,
+    },
+    /** 滚雷：自爆，带尖刺的球体 */
+    roller: {
+      radius: 0.5,
+      height: 1.0,
+      hp: 30,
+      sepRadius: 0.6,
+      speed: 8,
+      /** 进入这个距离后停下并开始闪烁 */
+      triggerRange: 2.5,
+      /** 闪烁多久之后爆炸 */
+      fuse: 0.8,
+      blastRadius: 4,
+      /** 对玩家的伤害：按距离线性衰减到 playerDamageMinFactor */
+      playerDamage: 35,
+      playerDamageMinFactor: 0.4,
+      /** 对其他敌人的伤害（不衰减） */
+      enemyDamage: 60,
+      /** 被别的爆炸波及时延迟这么久再殉爆（连锁爆炸错开） */
+      chainDelay: 0.12,
+    },
+  },
+
+  /** 流场寻路 */
+  flow: {
+    /** 栅格边长（米） */
+    cell: 0.5,
+    /** 至少间隔这么久才允许重算（秒）；玩家没换格就不重算 */
+    updateInterval: 0.25,
+  },
+
+  /** 临时刷怪（步骤 6 会换成波次系统） */
+  spawner: {
+    /** 每隔这么久刷一只 */
+    interval: 2.5,
+    /** 出生点离玩家至少这么远 */
+    minDistance: 12,
+    /** 同屏上限 */
+    maxAlive: 14,
+    /** 三种敌人的比例 */
+    weights: { drone: 0.55, gunner: 0.25, roller: 0.2 },
+  },
+
   /** 靶机（测试用目标） */
   target: {
     hp: 60,
@@ -177,7 +306,12 @@ export const CONFIG = deepFreeze({
   camera: {
     /** 越肩相机默认偏移：向后、向右、向上（相对角色脚底） */
     back: 4.2,
-    right: 0.9,
+    /**
+     * 向右的偏移：角色落在画面宽度的约 32% 处（左三分之一），准星在正中、不被挡住。
+     * 算式：屏幕横向位置 = 0.5 − (right / back) / tan(hFOV / 2) × 0.5，
+     * 16:9、垂直 FOV 60° 时 tan(hFOV/2) = 1.0264 → right / back = 0.369 → 32%。
+     */
+    right: 1.55,
     up: 1.9,
     /** 视线落点：瞄准方向上离角色多远 */
     lookAhead: 12,

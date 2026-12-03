@@ -7,6 +7,9 @@
  *   ?whitebox=1          切回步骤 1 的白盒外观（留作对比镜头）
  *   ?debug=1             左上角显示 FPS / 帧时间 / draw calls / 三角形数 / 当前档位
  *   ?shot=场景名         进入一个固定的截图场景（见 src/view/shots.js）
+ *   ?spawn=0            关闭临时刷怪（默认开）
+ *   ?god=1              玩家无敌（调试用）
+ *   ?targets=1          把 A 区的靶机放回来（默认移除）
  *
  * 这里只做解析与兜底，不碰游戏逻辑。
  */
@@ -26,7 +29,8 @@ function flag(value) {
  * @returns {{
  *   zone: 'A'|'B'|'C', seed: number|undefined, invalidZone: boolean, invalidSeed: boolean,
  *   quality: {id: 'low'|'mid'|'high', forced: boolean, invalid: boolean},
- *   whitebox: boolean, debug: boolean, shot: string
+ *   whitebox: boolean, debug: boolean, shot: string,
+ *   spawn: boolean, god: boolean, targets: boolean
  * }}
  */
 export function parseParams(search = '') {
@@ -56,6 +60,10 @@ export function parseParams(search = '') {
     quality: resolveQuality(query.get('fx')),
     whitebox: flag(query.get('whitebox')),
     debug: flag(query.get('debug')),
+    /** 临时刷怪：默认开，?spawn=0 关闭 */
+    spawn: (query.get('spawn') || '').trim() !== '0',
+    god: flag(query.get('god')),
+    targets: flag(query.get('targets')),
     shot: (query.get('shot') || '').trim(),
   };
 }

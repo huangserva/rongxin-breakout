@@ -19,10 +19,34 @@ export const EVENT = Object.freeze({
   HIT: 'hit',
   /** 对实体造成伤害：{ entityId, amount, point, hpLeft, killed } */
   DAMAGE: 'damage',
-  /** 实体被击毁：{ entityId, point } */
+  /** 实体被击毁：{ entityId, kind, point, x, z, cause }（cause：shot 玩家击毁 / blast 爆炸波及 / self 自爆） */
   DESTROY: 'destroy',
   /** 实体重生：{ entityId } */
   SPAWN: 'spawn',
+  /** 敌人出生：{ entityId, kind, x, z } */
+  ENEMY_SPAWN: 'enemySpawn',
+  /** 敌人攻击前摇开始：{ entityId, kind, x, z, duration }（工蜂眼部变亮） */
+  ENEMY_WINDUP: 'enemyWindup',
+  /** 工蜂撕咬出手：{ entityId, kind, x, z, hit, dirX, dirZ } */
+  ENEMY_ATTACK: 'enemyAttack',
+  /** 炮手预警线亮起：{ entityId, fromX, fromY, fromZ, toX, toY, toZ, duration } */
+  ENEMY_TELEGRAPH: 'enemyTelegraph',
+  /** 炮手开火：{ entityId, boltId, x, y, z, dirX, dirY, dirZ } */
+  ENEMY_FIRE: 'enemyFire',
+  /** 滚雷进入自爆闪烁：{ entityId, x, z, duration } */
+  ENEMY_ARM: 'enemyArm',
+  /** 能量弹命中：{ boltId, surface, point, normal }（surface：world / ground / player） */
+  BOLT_HIT: 'boltHit',
+  /** 能量弹飞满寿命消失：{ boltId, x, y, z } */
+  BOLT_EXPIRE: 'boltExpire',
+  /** 爆炸：{ x, y, z, radius, cause } */
+  EXPLOSION: 'explosion',
+  /** 护盾被打破：{ amount } */
+  SHIELD_BREAK: 'shieldBreak',
+  /** 玩家机体损毁：{ x, z } */
+  PLAYER_DEAD: 'playerDead',
+  /** 从区域出生点重新开始：{} */
+  RESTART: 'restart',
   /** 开始换弹：{ duration } */
   RELOAD_START: 'reloadStart',
   /** 换弹完成：{ magazineSize } */
@@ -31,7 +55,7 @@ export const EVENT = Object.freeze({
   DRY_FIRE: 'dryFire',
   /** 开始闪避：{ dirX, dirZ } */
   DODGE: 'dodge',
-  /** 玩家受伤：{ amount, fromX, fromZ }（本步没有敌人，但事件类型先留好） */
+  /** 玩家受伤：{ amount, shieldDamage, hpDamage, fromX, fromZ, source, shieldLeft, hpLeft, shieldBroken } */
   HURT: 'hurt',
 });
 

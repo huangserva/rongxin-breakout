@@ -155,3 +155,43 @@ Quaternius 模型（经 poly.pizza 分发）
     标题：Wall Modular - Free 3D Model By Quaternius - Poly Pizza
     来源：https://poly.pizza/m/itasw0GWNf
     下载：https://static.poly.pizza/7da31d48-b414-4eae-a8d6-7a1c7c796078.glb
+
+  ── 步骤 4：敌人模型与备用件（2026-12-03 核对）──
+  核对方式与上面相同（Creator.Username === "Quaternius"、页面写明 Public Domain (CC0) 并链接到 CC0 全文、
+  页面 JSON 的 Licence 字段为 "CC0 1.0"），并重新从直链下载比对 sha256 与本地文件一致。
+
+  models/enemies/drone-robot-enemy.glb
+    标题：Robot Enemy
+    来源：https://poly.pizza/m/1gNo5ezvmr
+    下载：https://static.poly.pizza/9c45ab2b-c46a-4319-bc2a-88d6dbbc8e42.glb
+    sha256：d5d1de1481560415c9006dd1989c2dd09ee1b59955c43bcd8d331445a5e69cb7
+
+  models/enemies/gunner-mech.glb
+    标题：Mech
+    来源：https://poly.pizza/m/o3Ps8z8ByP
+    下载：https://static.poly.pizza/a242e73b-6a40-4bd9-bfa9-ed1d8e49ea21.glb
+    sha256：d61427def92c18148eaa9cebbc0dbd26b8e55ea5d048293840165077180bd181
+
+  models/enemies/roller-spiky-ball.glb
+    标题：Spiky Ball
+    来源：https://poly.pizza/m/HEKBGK7iIk
+    下载：https://static.poly.pizza/d5bdd17d-825c-4a4c-9e0a-f64fcdc824af.glb
+    sha256：96038b9736ee421b8f237c74d5e741051f708212cd8352705e646916f071b7c3
+
+  models/enemies/reserve/robot-enemy-large.glb
+    标题：Robot Enemy Large
+    来源：https://poly.pizza/m/mPDR0L5uKx
+    下载：https://static.poly.pizza/86da7c34-9196-43b3-975d-db2325c83a65.glb
+    sha256：1d21ee204a8080897623171baadcd3b4b10fd24c9c959eae2a94c0042a5462d7
+
+  models/enemies/reserve/tank.glb
+    标题：Tank
+    来源：https://poly.pizza/m/uYHpj7lz1J
+    下载：https://static.poly.pizza/c0135fb4-3307-4c0f-a439-86ceafedc4c7.glb
+    sha256：dd99da632fd89cae38aa6bc4af4179364bb592f87fac3e2abac4c60af55f2f1a
+
+  models/enemies/reserve/turret-cannon.glb
+    标题：Turret Cannon
+    来源：https://poly.pizza/m/mNJ6poH7Cp
+    下载：https://static.poly.pizza/5669a490-372e-41a6-ac5f-b8ca5b69e4a5.glb
+    sha256：1c731f445be1f70124d666a42fc70c7387de39ed7ad73b3af8604e3e79a8f4bd

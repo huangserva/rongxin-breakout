@@ -13,10 +13,24 @@
  *   空仓        合成咔哒 + 文件 impactMetal_light_004
  *   闪避        合成气流扫频 + 文件 forceField_001
  *   脚步        文件 footstep_concrete_000–003（按移动动画的落脚节奏触发，±8% 随机音高）
+ *
+ * 步骤 4 新增（全部按与玩家的距离衰减，并按相对相机的左右方位做声像）：
+ *   工蜂撕咬    合成金属刮擦 + 文件 impactMetal_light_000/001/002/004
+ *   炮手蓄能    合成上行蓄能音（纯合成，没有音频文件）
+ *   炮手开火    合成低频冲击 + 文件 laserSmall_001（降调到 0.62）
+ *   能量弹撞墙  文件 impactMetal_light_* / impactMetal_medium_* + 合成短促咔哒
+ *   滚雷引信    合成越来越急的滴滴（纯合成，没有音频文件）
+ *   滚雷爆炸    文件 lowFrequency_explosion_001 + explosionCrunch_000 + 合成更沉的低频冲击
+ *   敌人被击毁  文件 explosionCrunch_000 + impactMetal_medium_000/003/004
+ *   玩家受伤    合成 + 文件 impactMetal_medium_000（降调到 0.85）
+ *   护盾碎裂    合成 + 文件 impactGlass_light_000/001/002
+ *   机体损毁    合成停机音 + 文件 lowFrequency_explosion_001
+ *   重新开始    文件 forceField_000
  */
 
 import { EVENT } from '../sim/events.js';
-import { thump, click, ping, confirm, whoosh } from './synth.js';
+import { isEnemyKind } from '../sim/enemies.js';
+import { thump, click, ping, confirm, whoosh, scrape, charge, blast, beepSequence, hurt, shieldBreak, shutdown } from './synth.js';
 
 /** 音频层可调数值：音量（0..1）、随机音高幅度 */
 export const SFX = Object.freeze({
@@ -29,11 +43,37 @@ export const SFX = Object.freeze({
   dryFire: { click: 0.3, fileVolume: 0.28 },
   dodge: { whoosh: 0.32, fileVolume: 0.34, pitch: 1.15 },
   footstep: { fileVolume: 0.26, pitchJitter: 0.08 },
+
+  // ── 步骤 4：敌人与生存 ──
+  // 带 refDistance / maxDistance 的条目按与玩家的距离衰减，并按相对相机的左右方位做声像。
+  /** 工蜂撕咬：金属刮擦 + 一声金属撞击 */
+  enemyClaw: { scrape: 0.36, fileVolume: 0.3, refDistance: 5, maxDistance: 30 },
+  /** 炮手蓄能（预警线亮起）：上行的蓄能音 */
+  enemyTelegraph: { charge: 0.2, refDistance: 10, maxDistance: 46 },
+  /** 炮手开火：低频冲击 + 下滑的「咻」+ 一声低沉的激光 */
+  enemyFire: { blast: 0.4, fileVolume: 0.34, pitch: 0.62, refDistance: 10, maxDistance: 46 },
+  /** 能量弹撞墙 / 命中 */
+  boltHit: { fileVolume: 0.4, click: 0.16, refDistance: 8, maxDistance: 40 },
+  /** 滚雷引信：越来越急的滴滴 */
+  rollerArm: { beep: 0.26, refDistance: 6, maxDistance: 30 },
+  /** 滚雷爆炸：低频爆炸声 + 碎裂声 + 一记更沉的低频冲击 */
+  explosion: { low: 0.95, crunch: 0.6, thump: 0.55, refDistance: 12, maxDistance: 70 },
+  /** 工蜂 / 炮手被击毁 */
+  enemyDeath: { crunch: 0.5, metal: 0.4, refDistance: 8, maxDistance: 40 },
+  /** 玩家受伤 */
+  playerHurt: { peak: 0.42, fileVolume: 0.3 },
+  /** 护盾被打破 */
+  shieldBreak: { peak: 0.34, fileVolume: 0.42 },
+  /** 机体损毁 */
+  playerDead: { peak: 0.42, low: 0.6 },
+  /** 重新开始 */
+  restart: { fileVolume: 0.4 },
 });
 
 const LASERS = ['laserA', 'laserB', 'laserC'];
 const METAL_LIGHT = ['metalLightA', 'metalLightB', 'metalLightC', 'metalLightD'];
 const METAL_MEDIUM = ['metalMediumA', 'metalMediumB', 'metalMediumC'];
+const GLASS = ['glassLightA', 'glassLightB', 'glassLightC'];
 const FOOTSTEPS = ['footstepA', 'footstepB', 'footstepC', 'footstepD'];
 
 function makeRand(seed) {
@@ -66,10 +106,52 @@ export function createSfx(audio) {
     dryFire: 0,
     dodge: 0,
     footstep: 0,
+    enemyClaw: 0,
+    enemyTelegraph: 0,
+    enemyFire: 0,
+    boltHit: 0,
+    rollerArm: 0,
+    explosion: 0,
+    enemyDeath: 0,
+    playerHurt: 0,
+    shieldBreak: 0,
+    playerDead: 0,
+    restart: 0,
   };
+
+  /** 听者（相机）位置与右向量：算距离衰减与左右声像用 */
+  const listener = { x: 0, z: 0, rx: 1, rz: 0 };
+
+  /**
+   * 距离衰减 + 声像。
+   * 增益 = refDistance / 距离（距离不超过 refDistance 时为 1），超过 maxDistance 就不发声。
+   * 声像 = 声源方向在相机右向量上的投影（-1 左 … 1 右），最偏到 0.8。
+   * @returns {{gain: number, pan: number}|null} 超出可闻距离时返回 null
+   */
+  function spatial(x, z, cfg) {
+    const dx = x - listener.x;
+    const dz = z - listener.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > cfg.maxDistance) return null;
+    const gain = dist <= cfg.refDistance ? 1 : cfg.refDistance / dist;
+    const pan = dist > 0.4 ? Math.max(-1, Math.min(1, (dx * listener.rx + dz * listener.rz) / dist)) * 0.8 : 0;
+    return { gain, pan };
+  }
 
   return {
     counts,
+
+    /**
+     * 每帧告诉音频层相机在哪、朝哪（声音按与相机的距离衰减、按左右方位做声像）。
+     * @param {number} x @param {number} z 相机位置
+     * @param {number} rx @param {number} rz 相机右向量（水平分量）
+     */
+    setListener(x, z, rx, rz) {
+      listener.x = x;
+      listener.z = z;
+      listener.rx = rx;
+      listener.rz = rz;
+    },
 
     /**
      * @param {Array<object>} events game.drainEvents() 的结果
@@ -111,6 +193,17 @@ export function createSfx(audio) {
             break;
           }
           case EVENT.DESTROY: {
+            if (isEnemyKind(ev.kind)) {
+              // 滚雷的死亡就是爆炸本身（EXPLOSION 事件负责发声）
+              if (ev.kind === 'roller') break;
+              const s = SFX.enemyDeath;
+              const at = spatial(ev.x ?? ev.point.x, ev.z ?? ev.point.z, s);
+              if (!at) break;
+              counts.enemyDeath += 1;
+              audio.play('explosionCrunch', { volume: s.crunch, pitch: jitter(0.06) * 1.2, ...at });
+              audio.play(pick(METAL_MEDIUM), { volume: s.metal, pitch: jitter(0.08), ...at });
+              break;
+            }
             counts.destroy += 1;
             const s = SFX.destroy;
             audio.play('explosionCrunch', { volume: s.crunch, pitch: jitter(0.04) });
@@ -157,6 +250,115 @@ export function createSfx(audio) {
               whoosh(ctx, out, t, { from: 420, to: 2400, duration: 0.32, peak: s.whoosh });
             });
             audio.play('forceFieldB', { volume: s.fileVolume, pitch: s.pitch });
+            break;
+          }
+
+          // ── 步骤 4：敌人 ──
+          case EVENT.ENEMY_ATTACK: {
+            // 工蜂撕咬：金属刮擦 + 一声金属撞击（按距离衰减并做声像）
+            const s = SFX.enemyClaw;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.enemyClaw += 1;
+            audio.synth('enemyClaw', 0.2, (ctx, out, t) => {
+              scrape(ctx, out, t, { duration: 0.16, peak: s.scrape });
+            }, at);
+            audio.play(pick(METAL_LIGHT), { volume: s.fileVolume, pitch: jitter(0.08), ...at });
+            break;
+          }
+          case EVENT.ENEMY_TELEGRAPH: {
+            const s = SFX.enemyTelegraph;
+            const at = spatial(ev.fromX, ev.fromZ, s);
+            if (!at) break;
+            counts.enemyTelegraph += 1;
+            const duration = ev.duration ?? 0.5;
+            audio.synth('enemyTelegraph', duration + 0.1, (ctx, out, t) => {
+              charge(ctx, out, t, { duration, peak: s.charge });
+            }, at);
+            break;
+          }
+          case EVENT.ENEMY_FIRE: {
+            const s = SFX.enemyFire;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.enemyFire += 1;
+            audio.synth('enemyFire', 0.26, (ctx, out, t) => {
+              blast(ctx, out, t, { peak: s.blast });
+            }, at);
+            audio.play('laserB', { volume: s.fileVolume, pitch: s.pitch, ...at });
+            break;
+          }
+          case EVENT.BOLT_HIT: {
+            const s = SFX.boltHit;
+            const at = spatial(ev.point.x, ev.point.z, s);
+            if (!at) break;
+            counts.boltHit += 1;
+            const ground = ev.surface === 'ground';
+            audio.play(pick(ground ? METAL_MEDIUM : METAL_LIGHT), {
+              volume: s.fileVolume,
+              pitch: jitter(0.06),
+              ...at,
+            });
+            audio.synth('boltHit', 0.06, (ctx, out, t) => {
+              click(ctx, out, t, { frequency: 1700, duration: 0.03, peak: s.click });
+            }, at);
+            break;
+          }
+          case EVENT.ENEMY_ARM: {
+            // 滚雷引信：越来越急的滴滴（整串排在一次调用里）
+            const s = SFX.rollerArm;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.rollerArm += 1;
+            const duration = ev.duration ?? 0.8;
+            audio.synth('rollerArm', duration + 0.1, (ctx, out, t) => {
+              beepSequence(ctx, out, t, { duration, peak: s.beep });
+            }, at);
+            break;
+          }
+          case EVENT.EXPLOSION: {
+            const s = SFX.explosion;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.explosion += 1;
+            audio.play('explosionLow', { volume: s.low, ...at });
+            audio.play('explosionCrunch', { volume: s.crunch, pitch: jitter(0.05), ...at });
+            audio.synth('explosion', 0.5, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 120, to: 30, duration: 0.42, peak: s.thump });
+            }, at);
+            break;
+          }
+
+          // ── 步骤 4：玩家生存 ──
+          case EVENT.HURT: {
+            const s = SFX.playerHurt;
+            counts.playerHurt += 1;
+            audio.synth('playerHurt', 0.24, (ctx, out, t) => {
+              hurt(ctx, out, t, { peak: s.peak });
+            });
+            audio.play('metalMediumA', { volume: s.fileVolume, pitch: 0.85 });
+            if (ev.shieldBroken) {
+              const sb = SFX.shieldBreak;
+              counts.shieldBreak += 1;
+              audio.synth('shieldBreak', 0.4, (ctx, out, t) => {
+                shieldBreak(ctx, out, t, { peak: sb.peak });
+              });
+              audio.play(pick(GLASS), { volume: sb.fileVolume, pitch: jitter(0.05) });
+            }
+            break;
+          }
+          case EVENT.PLAYER_DEAD: {
+            const s = SFX.playerDead;
+            counts.playerDead += 1;
+            audio.synth('playerDead', 1.0, (ctx, out, t) => {
+              shutdown(ctx, out, t, { peak: s.peak });
+            });
+            audio.play('explosionLow', { volume: s.low });
+            break;
+          }
+          case EVENT.RESTART: {
+            counts.restart += 1;
+            audio.play('forceFieldA', { volume: SFX.restart.fileVolume });
             break;
           }
           default:

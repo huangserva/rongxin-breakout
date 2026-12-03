@@ -351,13 +351,27 @@ export function createRobotPlayerView({ gltf, materials }) {
   /** 正在淡出、淡出结束后要停掉的动作 */
   const fadingOut = [];
 
-  function play(key) {
-    if (key === currentKey) return;
+  /**
+   * 切到某个动作。
+   * @param {string} key ANIMATION_MAP 里的键
+   * @param {object} [opts]
+   * @param {boolean} [opts.once] 只播一遍并停在最后一帧（死亡动画）
+   * @param {boolean} [opts.restart] 已经在播这个动作时也从头重播
+   */
+  function play(key, opts = {}) {
+    if (key === currentKey && !opts.restart) return;
     const next = actions[key];
     if (!next) return;
     const prev = currentKey ? actions[currentKey] : null;
     next.reset();
     next.setEffectiveWeight(1);
+    if (opts.once) {
+      next.setLoop(THREE.LoopOnce, 1);
+      next.clampWhenFinished = true;
+    } else {
+      next.setLoop(THREE.LoopRepeat, Infinity);
+      next.clampWhenFinished = false;
+    }
     next.play();
     if (prev && prev !== next) {
       prev.crossFadeTo(next, FADE_TIME, false);
@@ -378,6 +392,14 @@ export function createRobotPlayerView({ gltf, materials }) {
   const _leanAxis = new THREE.Vector3();
   const _leanQuat = new THREE.Quaternion();
   const _groupQuat = new THREE.Quaternion();
+
+  // ── 受击抖动（模型没有受击动画，用代码补：机体朝后仰一下再回正）──
+  const FLINCH_TIME = FX.player.hurt.flinchTime;
+  const FLINCH_ANGLE = FX.player.hurt.flinch;
+  const _flinchEuler = new THREE.Euler();
+  const _flinchQuat = new THREE.Quaternion();
+  let flinchLeft = 0;
+  let flinchSide = 1;
 
   return {
     group,
@@ -404,6 +426,21 @@ export function createRobotPlayerView({ gltf, materials }) {
     },
 
     /**
+     * 主角受伤：播一段代码补的受击抖动（后仰 + 轻微侧倾）。
+     * @param {number} amount 这次扣了多少（伤害越大抖得越狠）
+     */
+    onHurt(amount = 10) {
+      const k = Math.min(1.6, Math.max(0.6, amount / 20));
+      flinchLeft = FLINCH_TIME * k;
+      flinchSide = -flinchSide;
+    },
+
+    /** 立刻复位受击抖动（重开时用） */
+    resetHurt() {
+      flinchLeft = 0;
+    },
+
+    /**
      * @param {object} state 逻辑层状态快照
      * @param {number} alpha 两个逻辑步之间的插值系数
      * @param {number} dt 本帧经过的时间（秒）
@@ -421,7 +458,12 @@ export function createRobotPlayerView({ gltf, materials }) {
       // ── 动画选择 ──
       const speed = p.speed;
       const dodge = state.dodge;
-      if (dodge && dodge.active) {
+      if (p.dead) {
+        // 机体损毁：播一遍 Death 动画并停在最后一帧（倒下）
+        play('death', { once: true });
+        const action = actions.death;
+        if (action) action.timeScale = 1.1;
+      } else if (dodge && dodge.active) {
         // 冲刺：腿按跑步动画快速倒腾，速度由冲刺自己接管
         play('run');
         const action = actions.run;
@@ -470,6 +512,15 @@ export function createRobotPlayerView({ gltf, materials }) {
       } else if (tilt.quaternion.w !== 1 || tilt.position.y !== 0) {
         tilt.quaternion.identity();
         tilt.position.y = 0;
+      }
+
+      // ── 受击抖动：叠在前倾之上，机体朝后仰一下再回正 ──
+      if (flinchLeft > 0) {
+        flinchLeft = Math.max(0, flinchLeft - dt);
+        const k = flinchLeft / FLINCH_TIME;
+        const amp = FLINCH_ANGLE * k * k;
+        _flinchEuler.set(-amp, 0, amp * 0.45 * flinchSide);
+        tilt.quaternion.multiply(_flinchQuat.setFromEuler(_flinchEuler));
       }
 
       group.visible = state.camera.distance > HIDE_DISTANCE;

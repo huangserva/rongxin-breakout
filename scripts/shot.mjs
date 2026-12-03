@@ -191,8 +191,23 @@ async function main() {
       const file = `step${step}-${name}.png`;
 
       console.log(`· ${name}（${scene.title}）`);
-      await page.goto(url, { waitUntil: 'load', timeout: READY_TIMEOUT_MS });
-      await page.waitForFunction('window.__shotReady === true', { timeout: READY_TIMEOUT_MS });
+      try {
+        await page.goto(url, { waitUntil: 'load', timeout: READY_TIMEOUT_MS });
+        await page.waitForFunction('window.__shotReady === true', { timeout: READY_TIMEOUT_MS });
+      } catch (err) {
+        // 场景没就绪：把页面里收集到的警告 / 错误打出来，否则只能看到一个超时
+        console.error(`✗ ${name} 未就绪：${err.message}`);
+        for (const problem of pageProblems.slice(0, 12)) console.error(`    ${problem}`);
+        const probe = await page
+          .evaluate(() => ({
+            ready: window.__shotReady ?? null,
+            hud: document.getElementById('hud')?.textContent?.slice(0, 120) ?? null,
+          }))
+          .catch(() => null);
+        console.error(`    页面状态：${JSON.stringify(probe)}`);
+        failed = true;
+        continue;
+      }
       await new Promise((r) => setTimeout(r, SETTLE_MS));
       await page.screenshot({ path: join(outDir, file), type: 'png' });
 
@@ -228,6 +243,9 @@ async function main() {
         /** 特效对象池占用、持枪与靶机情况、音频统计（步骤 3 起） */
         fx: measured.fx || null,
         combat: measured.combat || null,
+        /** 步骤 4：表现层的生存反馈强度与逻辑层的敌人 / 生存状态 */
+        survival: measured.survival || null,
+        sim: measured.sim || null,
         audio: measured.audio || null,
         sfx: measured.sfx || null,
         softwareRendering: software,
@@ -349,6 +367,15 @@ async function main() {
         scene: SUSTAIN_SCENE,
         sustainAvgFrameMsOk: sustainFire.frameTimeValid ? sustainFire.avgFrameMs <= 18 : null,
         avgFrameMs: sustainFire.avgFrameMs,
+      });
+    }
+    // 步骤 4：swarm 场景（14 只带骨骼的敌人 + 弹丸特效）的平均帧时间不超过 18 毫秒
+    for (const s of scenes.filter((x) => x.name === 'swarm')) {
+      acceptance.checks.push({
+        scene: s.name,
+        swarmAvgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+        avgFrameMs: s.avgFrameMs,
+        aliveEnemies: s.sim ? s.sim.aliveEnemies : null,
       });
     }
     for (const s of scenes.filter((x) => x.name.startsWith('a-'))) {

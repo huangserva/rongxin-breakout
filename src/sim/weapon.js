@@ -436,9 +436,11 @@ function fireOnce(weapon, ctx, spreadDeg, tick, events) {
         if (result.killed) {
           events.push(EVENT.DESTROY, {
             entityId: hit.entity.id,
+            kind: hit.entity.kind,
             point: hitInfo.point,
             x: hit.entity.x,
             z: hit.entity.z,
+            cause: 'shot',
           });
         }
       }

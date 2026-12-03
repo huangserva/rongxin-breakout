@@ -1,11 +1,11 @@
-# 素材报告（步骤 2–3）
+# 素材报告（步骤 2–4）
 
 对应任务要求第 7 条：逐项写明「计划用的素材 → 状态 → 实际使用的替代方案」。
-第 1–5 节是步骤 2 的记录，第 6–8 节是步骤 3 新增的内容。
+第 1–5 节是步骤 2 的记录，第 6–8 节是步骤 3 新增的内容，第 9–11 节是步骤 4 新增的内容。
 下载失败的项写明具体网址与报错 / HTTP 状态码。
 
-- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（123 条）
-- 校验脚本：`npm run check:assets`（当前结果：**通过**，123 个文件 / 47 个 glb / 25.51MB，上限 80MB）
+- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（130 条）
+- 校验脚本：`npm run check:assets`（当前结果：**通过**，130 个文件 / 53 个 glb / 28.25MB，上限 80MB）
 - 素材纪律与每项修改说明：`CREDITS.md`
 
 ## 1. 计划用的素材 → 状态 → 实际使用
@@ -140,3 +140,59 @@ Kenney 三个包的 zip、poly.pizza 的 `static.poly.pizza` GLB 直链）都返
   这些类别都至少有一个下载的 CC0 文件打底。**命中目标的提示音是纯合成**（`synth.js` 的 `ping`，
   1320Hz 短促正弦），没有对应的音频文件 —— 包里的 `impactGlass_light_*` 本来打算用它，
   最后没有接入。脚步声只有文件，没有合成层。
+  （步骤 4 起 `impactGlass_light_*` 改作护盾碎裂声、`forceField_000` 改作重新开始提示音，
+  见下面第 9 节。）
+
+---
+
+## 9. 步骤 4：计划用的素材 → 状态 → 实际使用
+
+| # | 计划用的素材 | 状态 | 实际使用 |
+| --- | --- | --- | --- |
+| 21 | `_inbox/` 里的 Quaternius 包（Sci-Fi Essentials Kit / Animated Mech Pack / Ultimate Space Kit / Cyberpunk Game Kit / Ultimate Monsters 等） | **没有** | 步骤 4 开始时 `_inbox/` 里只有步骤 2、3 自己下载的压缩包（Kenney 四个包 + ambientCG 两个 zip + poly.pizza 的散装 glb），没有任何 Quaternius 的整包。按任务给的顺序，第 1 条走不通，直接走第 2 条 |
+| 22 | quaternius.com 对应包页面的下载入口 | **不可用（许可不是 CC0）** | 与步骤 2 的结论一致：https://quaternius.com/license 现在是 QAL v1.0（Last updated: 8/28/2026），全文没有 CC0 字样，按素材纪律不能用。**没有从 quaternius.com 下载任何东西** |
+| 23 | poly.pizza 上由 Quaternius 发布、页面标注 CC0 的单个模型 | **已接入 3 个（+3 个备用）** | `models/enemies/`：`drone-robot-enemy.glb`（Robot Enemy，工蜂）、`gunner-mech.glb`（Mech，炮手）、`roller-spiky-ball.glb`（Spiky Ball，滚雷）；`models/enemies/reserve/`：`robot-enemy-large.glb`（Robot Enemy Large，盾卫候选）、`tank.glb`（Tank，Boss 底盘候选）、`turret-cannon.glb`（Turret Cannon，Boss 炮塔候选）。来源页、直链、sha256 见 `public/assets/licenses/quaternius-polypizza.txt` 的「步骤 4」段 |
+| 24 | 保底方案（用已有的 RobotExpressive 做三种变体） | **未启用** | 三个专用模型都拿到了带骨骼动画的版本（工蜂 15 骨骼 7 动画、炮手 13 骨骼 17 动画），滚雷按任务允许的「无骨骼、代码做滚动与闪烁」处理，**不需要保底方案**。`RobotExpressive` 仍然只用于主角 |
+| 25 | 敌方与生存的音效 | **未新增下载** | 复用步骤 3 已入库的 Kenney 音频：`impactGlass_light_*`（护盾碎裂，步骤 3 入库未用）、`forceField_000`（重新开始，步骤 3 入库未用）、`laserSmall_001`（炮手开火，降调 0.62）、`lowFrequency_explosion_001` + `explosionCrunch_000`（滚雷爆炸 / 敌人被击毁）、`impactMetal_*`（工蜂撕咬、能量弹撞墙）。新增的只有 `synth.js` 里的合成层 |
+
+**步骤 4 没有下载失败的项**。6 个 poly.pizza 模型页面都返回 HTTP 200，6 个 `static.poly.pizza`
+直链都下载成功、文件头是 `glTF`，并且重新下载后 sha256 与落地文件一致。
+
+**选型时核对过的候选**：一共从 poly.pizza 抓了 20 个 Quaternius 的 CC0 模型到 `_inbox/enemies/`，
+按「三种轮廓一眼可分」筛掉 14 个（多数是静态道具或与已有模型撞轮廓），
+落地的 6 个是筛完的结果。筛选依据与淘汰名单没有逐个留档，原始文件都在 `_inbox/enemies/`。
+
+**与任务描述的偏差（如实记录）**：
+
+- 任务写工蜂是「扁平四足爬行机」，实际用的 `Robot Enemy` 是**双足**的圆顶爬行机
+  （模型尺寸 1.296 × 0.71 × 0.462，15 根骨骼里只有 `Foot.L` / `Foot.R` 两只脚）。
+  poly.pizza 上 Quaternius 的 CC0 模型里没有找到带动画的扁平四足爬行机。
+  缩放到 0.62 米高之后它仍然是三种敌人里最矮、最小的一个，轮廓与另外两种区分得开。
+- 炮手的模型宽度约 2.1 米（双肩炮），远大于逻辑层的碰撞圆半径 0.6 米。
+  贴墙时肩炮会伸进墙里；敌人之间的分离半径另外用了 `sepRadius: 0.95` 缓解重叠。
+- 滚雷按任务允许的方式处理：模型无骨骼无动画，滚动与闪烁全部由代码完成。
+
+## 10. 步骤 4：仍为代码几何体 / 代码合成的部分
+
+如实点名，汇报里也按这个口径：
+
+- **敌人头顶血条、出生光圈、炮手预警线与末端光点、能量弹核心与拖尾、工蜂爪击弧光、
+  爆炸冲击环、带重力的金属碎屑**：全部是代码生成的网格 / 粒子，贴图来自 Kenney Particle Pack
+  的 `star_05.png`、`spark_05.png`、`smoke_*`、`fire_01.png`、`flare_01.png`、`scorch_01.png`
+  （步骤 3 已入库）。
+- **滚雷的滚动与引爆闪烁、敌人的受击抖动 / 闪白 / 出生升起 / 死亡缩小消失**：代码演出。
+- **玩家受击抖动**：代码补的（主角模型没有受击动画）；主角死亡用的是模型自带的 `Death`。
+- **HUD 的护盾条 / 生命条 / 受伤方向弧 / 死亡提示**：DOM + CSS。
+- **画面泛红、色差、低血量脉动、死亡变灰**：后期着色器新增的 uniform。
+- **音效合成层**：新增 `scrape` / `charge` / `blast` / `beep` / `beepSequence` / `hurt` /
+  `shieldBreak` / `shutdown`。其中**滚雷引信的滴滴声与炮手的蓄能音是纯合成**，没有音频文件打底。
+- **敌人本体不是代码几何体**：三个敌人都是下载的模型；只有滚雷的动作（滚动 / 闪烁）是代码做的。
+
+## 11. 步骤 4：许可证据的边界
+
+- poly.pizza 的单模型下载包里**没有 License.txt**（步骤 2 的 28 个模型也是这样）。
+  许可证据只有模型页面本身，逐页核对了 ① `Creator.Username === "Quaternius"`；
+  ② 页面正文写明 `Public Domain (CC0)` 并链接到 https://creativecommons.org/publicdomain/zero/1.0/ ；
+  ③ 页面 JSON 的 Licence 字段为 `CC0 1.0`。核对记录与 sha256 在
+  `public/assets/licenses/quaternius-polypizza.txt`。
+- 没有第三方许可文件可供交叉验证，这一点如实写明。

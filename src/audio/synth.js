@@ -135,3 +135,154 @@ export function whoosh(ctx, out, t, { from = 500, to = 2600, duration = 0.3, pea
   source.start(t);
   source.stop(t + duration + 0.02);
 }
+
+// ═════════════ 步骤 4：敌人与生存 ═════════════
+
+/**
+ * 金属刮擦：两路高 Q 带通噪声从高往低扫，像爪子在金属上刮过去。
+ */
+export function scrape(ctx, out, t, { duration = 0.16, peak = 0.34, from = 3400, to = 1500 } = {}) {
+  for (const [mult, level, q] of [
+    [1, 1, 7],
+    [1.62, 0.55, 9],
+  ]) {
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer(ctx);
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from * mult, t);
+    filter.frequency.exponentialRampToValueAtTime(to * mult, t + duration);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(peak * level, t + duration * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    source.start(t, (t * 0.61) % 0.5);
+    source.stop(t + duration + 0.02);
+  }
+}
+
+/**
+ * 蓄能：上行的锯齿波 + 一路高八度正弦，音高一路爬升（炮手预警线亮起）。
+ */
+export function charge(ctx, out, t, { duration = 0.5, peak = 0.22, from = 190, to = 760 } = {}) {
+  for (const [type, mult, level] of [
+    ['sawtooth', 1, 1],
+    ['sine', 2, 0.5],
+  ]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from * mult, t);
+    osc.frequency.exponentialRampToValueAtTime(to * mult, t + duration);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(peak * level, t + duration * 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.03);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(t);
+    osc.stop(t + duration + 0.06);
+  }
+}
+
+/**
+ * 能量弹发射：低频冲击 + 一段下滑的方波「咻」。
+ */
+export function blast(ctx, out, t, { peak = 0.4, from = 900, to = 180, duration = 0.2 } = {}) {
+  thump(ctx, out, t, { from: 190, to: 46, duration: 0.16, peak });
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2200;
+  const gain = envelope(ctx, t, 0.003, duration, peak * 0.4);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(out);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
+
+/**
+ * 一声短促的滴滴：方波 + 高通，音高随 urgency 升高（滚雷引信）。
+ */
+export function beep(ctx, out, t, { frequency = 1500, duration = 0.045, peak = 0.26 } = {}) {
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(frequency, t);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 700;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+  gain.gain.setValueAtTime(peak, t + duration * 0.7);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(out);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
+
+/**
+ * 一串越来越急的滴滴：间隔从 startGap 线性缩到 endGap，音高一路升高。
+ * 整串在一次调用里排好时间（只占一个发声名额）。
+ */
+export function beepSequence(ctx, out, t, { duration = 0.8, startGap = 0.2, endGap = 0.05, peak = 0.26 } = {}) {
+  let at = 0;
+  let index = 0;
+  while (at < duration) {
+    const k = at / duration;
+    beep(ctx, out, t + at, { frequency: 1250 + 900 * k, peak: peak * (0.7 + 0.3 * k) });
+    at += startGap + (endGap - startGap) * k;
+    index += 1;
+    if (index > 40) break;
+  }
+}
+
+/**
+ * 玩家受伤：一声闷响 + 短促的噪声。
+ */
+export function hurt(ctx, out, t, { peak = 0.42 } = {}) {
+  thump(ctx, out, t, { from: 130, to: 40, duration: 0.2, peak });
+  click(ctx, out, t, { frequency: 1100, q: 1.2, duration: 0.09, peak: peak * 0.5 });
+}
+
+/**
+ * 护盾碎裂：高频下滑的三角波 + 一小团高频噪声。
+ */
+export function shieldBreak(ctx, out, t, { peak = 0.34 } = {}) {
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(2600, t);
+  osc.frequency.exponentialRampToValueAtTime(420, t + 0.32);
+  const gain = envelope(ctx, t, 0.003, 0.34, peak);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(t);
+  osc.stop(t + 0.36);
+  click(ctx, out, t, { frequency: 5200, q: 1.5, duration: 0.16, peak: peak * 0.7 });
+}
+
+/**
+ * 机体损毁：一路下滑的低频正弦 + 收尾的噪声。
+ */
+export function shutdown(ctx, out, t, { peak = 0.4 } = {}) {
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(320, t);
+  osc.frequency.exponentialRampToValueAtTime(42, t + 0.9);
+  const gain = envelope(ctx, t, 0.01, 0.95, peak);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(t);
+  osc.stop(t + 1.0);
+  click(ctx, out, t + 0.05, { frequency: 800, q: 1.0, duration: 0.3, peak: peak * 0.35 });
+}

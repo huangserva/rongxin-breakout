@@ -114,6 +114,56 @@
   接近立方；原先用的 `shipping-container.glb` 长宽比太大，铺满它要 1.81 倍非等比缩放，
   超过 1.5 倍上限。
 
+### 步骤 4：敌人模型与备用件（poly.pizza 分发）
+
+三个敌人 + 三个备用件。来源页、下载直链与 sha256 逐个记录在
+`public/assets/licenses/quaternius-polypizza.txt` 的「步骤 4」段。
+
+| 用途 | 文件（`public/assets/models/enemies/`） | 模型页面 | 骨骼 | 自带动画 | 原始尺寸（宽 × 高 × 深，模型单位） |
+| --- | --- | --- | --- | --- | --- |
+| 工蜂（近战） | `drone-robot-enemy.glb` | https://poly.pizza/m/1gNo5ezvmr | 15 根 | 7 条 | 1.296 × 0.71 × 0.462 |
+| 炮手（远程） | `gunner-mech.glb` | https://poly.pizza/m/o3Ps8z8ByP | 13 根 | 17 条 | 3.383 × 3.063 × 1.986 |
+| 滚雷（自爆） | `roller-spiky-ball.glb` | https://poly.pizza/m/HEKBGK7iIk | 无 | 无 | 1.179 × 1.19 × 1.179 |
+| 备用：大型机甲（盾卫用） | `reserve/robot-enemy-large.glb` | https://poly.pizza/m/mPDR0L5uKx | 30 根 | 8 条 | 1.447 × 1.075 × 0.968 |
+| 备用：Boss 部件（履带底盘） | `reserve/tank.glb` | https://poly.pizza/m/uYHpj7lz1J | 135 根 | 4 条 | 16.138 × 5.978 × 9.979 |
+| 备用：Boss 部件（炮塔） | `reserve/turret-cannon.glb` | https://poly.pizza/m/mNJ6poH7Cp | 无 | 无 | 1.158 × 0.647 × 1.115 |
+
+三个备用件本步**只入库、不加载**（`src/view/assets/manifest.js` 里没有登记），
+留给后面的盾卫与 Boss 选型用。
+
+**许可核对**：poly.pizza 的单模型下载包里**没有 License.txt**，许可证据只有模型页面本身 ——
+逐页核对了 ① 页面 JSON 里 `Creator.Username === "Quaternius"`；② 页面正文写明
+`Public Domain (CC0)` 并链接到 CC0 全文；③ 页面 JSON 的 Licence 字段为 `CC0 1.0`；
+并重新从直链下载比对 sha256 与本地文件一致。核对记录写在
+`public/assets/licenses/quaternius-polypizza.txt`。
+
+**动作映射**（`src/view/enemies/enemyModels.js` 的 `ENEMY_ANIMATION_MAP`；「代码补」= 模型没有这一段）
+
+| 动作 | 工蜂 | 炮手 | 滚雷 |
+| --- | --- | --- | --- |
+| 移动 | **自带** `Run`；实际速度低于 2.2 m/s 时换 `Walk`。播放速率 = 实际速度 / 动画自然速度，不滑步 | **自带** `Walk`，播放速率同样按实际速度换算（`Run` 已映射，本步逻辑速度 3.8 m/s 用不到） | **代码补**：按实际位移累积四元数滚动 |
+| 攻击 | **自带** `Attack`（1.67 秒，加速 2.6 倍播放）+ **代码补**的躯干后缩 / 前扑 | **自带** `Shoot_Big` + **代码补**的预警后仰蓄力与开火后坐 | **代码补**：两档共享材质快速明灭 |
+| 受击 | **代码补**：抖动 + 0.06 秒整只闪白 | **自带** `HitRecieve_1` / `HitRecieve_2` 轮换 + 闪白 | **代码补**：抖动 + 闪白 |
+| 死亡 | **自带** `Death` + **代码补**的火花 / 烟 / 地面焦痕，1 秒内移除 | **自带** `Death` + 同上 | **代码补**：炸裂（滚雷的死亡就是爆炸本身，模型立刻收掉） |
+| 出生 | **代码补**：0.5 秒内从地面橙色光圈升起 | **代码补**：同左 | **代码补**：同左 |
+| 待机 | **自带** `Idle` | **自带** `Idle` | — |
+
+**做了哪些修改**
+
+- 朝向：三个模型正面都朝 +Z，逻辑层 yaw = 0 面向 -Z，外面套一层固定转 π 的容器。
+- 缩放：按模型真实高度缩放到 `CONFIG.enemies.<kind>.height`（工蜂 0.62 米、炮手 1.9 米、
+  滚雷 1.0 米），脚底对齐 y = 0。
+- 材质：全部重调成「暗色金属 + 橙红自发光」（`ENEMY_COLORS`），与青色的主角明确区分。
+  - 工蜂 / 滚雷的原模型按材质分好了组，按材质名直接换（工蜂 `Main` / `Main2` / `Edge` /
+    `Dark` / `Eye`；滚雷 `Black` / `DarkMetal` / `Metal`）。
+  - 炮手整个模型只有一张 32×32 调色板贴图、一个材质，所以**重画了一张调色板**
+    （军绿主体 → 暗钢灰，胸甲 / 脚 → 暗橙点缀），并**新生成一张自发光贴图**：
+    只有「眼睛」那一格自发光（强度 3.2，高于泛光阈值 0.9）。
+- 眼睛 / 核心：前摇、预警、引爆时换成一档更亮的共享材质（`glowHot`）。
+- 受击闪白：全敌人共用一个白色自发光材质，0.06 秒整只换掉。
+- 复制与对象池：同种敌人用 `SkeletonUtils.clone` 复制模板（几何体与材质共享），
+  实例走对象池（每种一个数组），循环里不新建几何体与材质。
+
 ---
 
 ## 3. Kenney Space Station Kit
@@ -388,4 +438,27 @@
   闪避的气流扫频。全部用 Web Audio 振荡器 + 噪声 + 包络实时合成，没有音频文件。
   这些是「代码合成」，不是下载的音频。脚步声只有文件，没有合成层。
 - **HUD**（准星、命中标记、弹匣、换弹进度、闪避冷却条、伤害数字）：DOM + CSS（`src/view/hud/`）。
+
+### 步骤 4 新增的代码生成内容
+
+- **敌人头顶血条**：全部敌人的血条合成一个实例化网格（1 次绘制调用），顶点着色器里按相机的
+  右 / 上向量展开，永远正对镜头（`src/view/enemies/enemyViews.js`）。受伤后才显示。
+- **出生光圈**：地面上的橙色环形粒子（加色混合）+ 火花。
+- **炮手预警线与末端光点**：粒子系统里固定朝向的四边形（`mode: 'fixed'`），
+  贴图取 Kenney Particle Pack `star_05.png` 的一个子矩形。
+- **能量弹**：实例化网格的核心（容量 12）+ 2 盏常驻点光 + 拖尾粒子。
+- **工蜂爪击弧光**：同样的固定朝向粒子。
+- **爆炸的冲击环**：环形网格对象池（8 个），向外扩散并淡出。
+- **带重力的金属碎屑**：对象池 chunk 系统（`src/view/fx/enemyFx.js`）。
+- **滚雷的滚动与引爆闪烁**：滚动是代码累积的四元数；闪烁是两档共享材质按越来越短的间隔切换。
+- **敌人受击抖动 / 闪白材质 / 出生升起 / 死亡缩小消失**：`enemyViews.js` 里的代码演出。
+- **玩家受击抖动**：`src/view/player/robotPlayer.js` 的 `onHurt()`（模型没有受击动画）。
+- **受伤方向弧、护盾条 / 生命条、「机体损毁 / 按 R 重新开始」**：DOM + CSS（`src/view/hud/hud.js`）。
+- **画面的泛红、色差、低血量边缘脉动、死亡变灰**：`src/view/render/post.js` 的 GradeShader 新增的
+  `uHurt / uLowHp / uLowHpRate / uShield / uChroma / uDesat` 六个 uniform。
+- **敌方与生存的合成音**（`src/audio/synth.js` 新增）：`scrape`（工蜂撕咬的金属刮擦）、
+  `charge`（炮手蓄能上行音）、`blast`（炮手开火的低频冲击 + 下滑音）、`beep` / `beepSequence`
+  （滚雷引信越来越急的滴滴）、`hurt`（玩家受伤）、`shieldBreak`（护盾碎裂）、`shutdown`（机体损毁）。
+  这些类别都叠了下载的 CC0 音频文件打底（见上面第 7、8 节），只有合成层是代码生成的。
+  **滚雷引信的滴滴声与炮手的蓄能音是纯合成**，没有对应的音频文件。
 

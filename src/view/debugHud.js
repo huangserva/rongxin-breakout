@@ -1,12 +1,13 @@
 /**
  * 表现层：左上角的调试信息（DOM）。只在 ?debug=1 时显示。
  *
- *   熔芯突围 · 步骤 3
- *   FPS / 帧时间 / draw calls / 三角形数 / 当前画质档位 / 玩家坐标 / 当前所在区域
+ *   熔芯突围 · 步骤 4
+ *   FPS / 帧时间 / draw calls / 三角形数 / 当前画质档位 / 玩家坐标 / 当前所在区域 /
+ *   生命与护盾 / 存活敌人数 / 击杀数
  */
 
-const HINT_UNLOCKED = '点击画面锁定鼠标 · WASD 移动 · 左键开火 · 右键瞄准 · R 换弹 · 空格闪避';
-const HINT_LOCKED = '左键开火 · 右键瞄准 · R 换弹 · 空格闪避 · Esc 退出锁定';
+const HINT_UNLOCKED = '点击画面锁定鼠标 · WASD 移动 · 左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避';
+const HINT_LOCKED = '左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避 · Esc 退出锁定';
 
 /**
  * @param {HTMLElement} root
@@ -19,7 +20,7 @@ export function createDebugHud(root, options = {}) {
 
   const title = document.createElement('div');
   title.className = 'title';
-  title.textContent = '熔芯突围 · 步骤 3';
+  title.textContent = '熔芯突围 · 步骤 4';
 
   const rows = {};
   for (const [key, label] of [
@@ -30,6 +31,9 @@ export function createDebugHud(root, options = {}) {
     ['quality', '画质档位'],
     ['pos', '玩家坐标'],
     ['zone', '当前区域'],
+    ['vitals', '生命 / 护盾'],
+    ['enemies', '存活敌人'],
+    ['kills', '击杀数'],
   ]) {
     const line = document.createElement('div');
     line.className = 'row';
@@ -56,6 +60,9 @@ export function createDebugHud(root, options = {}) {
     rows.quality.line,
     rows.pos.line,
     rows.zone.line,
+    rows.vitals.line,
+    rows.enemies.line,
+    rows.kills.line,
     hint,
   );
 
@@ -90,6 +97,9 @@ export function createDebugHud(root, options = {}) {
       );
       set('fps', fpsValue > 0 ? fpsValue.toFixed(0) : '--');
       set('frameMs', Number.isFinite(stats.frameMs) ? `${stats.frameMs.toFixed(1)} ms` : '--');
+      set('vitals', `${Math.ceil(p.hp)} / ${Math.round(p.shield)}${p.dead ? '（损毁）' : ''}`);
+      set('enemies', String(state.aliveEnemies ?? 0));
+      set('kills', String(state.kills ?? 0));
       set('calls', Number.isFinite(stats.drawCalls) ? String(stats.drawCalls) : '--');
       set('tris', Number.isFinite(stats.triangles) ? String(stats.triangles) : '--');
 

@@ -138,7 +138,7 @@ function rayBox(o, d, c, out) {
  * 射线与竖直圆柱（世界圆柱与实体共用）。y 范围 [y0, y1]。
  * @returns {boolean} 是否命中，结果写进 out
  */
-function rayCylinder(o, d, cx, cz, r, y0, y1, out) {
+export function rayCylinder(o, d, cx, cz, r, y0, y1, out) {
   const fx = o.x - cx;
   const fz = o.z - cz;
   const a = d.x * d.x + d.z * d.z;
@@ -301,3 +301,44 @@ export function castRay(origin, dir, colliders, entities, maxDist, out) {
   result.entity = _best.entity;
   return result;
 }
+
+/**
+ * 视线检测：两点之间有没有被关卡碰撞体挡住。
+ *
+ * 敌人（炮手开火前要看得见玩家、滚雷爆炸要受墙体遮挡）和后面的 Boss 共用这一个函数。
+ * 只测世界碰撞体，不测地面、不测实体。目标点本身不算遮挡（射线在到达目标前一点点截止）。
+ *
+ * @param {number} ax 起点 x
+ * @param {number} ay 起点 y
+ * @param {number} az 起点 z
+ * @param {number} bx 终点 x
+ * @param {number} by 终点 y
+ * @param {number} bz 终点 z
+ * @param {Array} colliders 当前生效的碰撞体
+ * @returns {boolean} 看得见为 true
+ */
+export function hasLineOfSight(ax, ay, az, bx, by, bz, colliders) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-6) return true;
+  _losDir.x = dx / len;
+  _losDir.y = dy / len;
+  _losDir.z = dz / len;
+  _losOrigin.x = ax;
+  _losOrigin.y = ay;
+  _losOrigin.z = az;
+  return castRay(_losOrigin, _losDir, colliders, null, len - 1e-3, _losHit) === null;
+}
+
+const _losOrigin = { x: 0, y: 0, z: 0 };
+const _losDir = { x: 0, y: 0, z: 0 };
+const _losHit = {
+  t: 0,
+  point: { x: 0, y: 0, z: 0 },
+  normal: { x: 0, y: 0, z: 0 },
+  surface: '',
+  collider: null,
+  entity: null,
+};

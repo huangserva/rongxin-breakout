@@ -238,5 +238,7 @@ export function snapshotEntity(e) {
     respawnLeft: e.respawnLeft,
     lastHitTick: e.lastHitTick,
     hitCount: e.hitCount,
+    /** 敌人的 AI 状态（靶机为 null） */
+    ai: e.ai ? { ...e.ai } : null,
   };
 }

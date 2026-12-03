@@ -122,6 +122,8 @@ export function createTargetViews({ scene, gltf, materials, count }) {
   const standMaterial = materials.textured('brushedMetal', { color: 0x56687c });
 
   const views = [];
+  /** 本帧的靶机实体（复用同一个数组，不每帧分配） */
+  const targetEntities = [];
   for (let i = 0; i < count; i++) {
     const node = new THREE.Group();
     node.name = `target${i}`;
@@ -210,14 +212,19 @@ export function createTargetViews({ scene, gltf, materials, count }) {
      * @param {number} dt
      */
     update(state, alpha, dt) {
-      const entities = state.entities || [];
+      // 只取靶机：步骤 4 起 state.entities 里还有敌人，不能按下标直接配对
+      const all = state.entities || [];
+      targetEntities.length = 0;
+      for (let i = 0; i < all.length; i++) {
+        if (all[i].faction !== 'enemy') targetEntities.push(all[i]);
+      }
       const p = state.player;
       const px = p.prevX + (p.x - p.prevX) * alpha;
       const pz = p.prevZ + (p.z - p.prevZ) * alpha;
 
       for (let i = 0; i < views.length; i++) {
         const view = views[i];
-        const e = entities[i];
+        const e = targetEntities[i];
         if (!e) {
           view.node.visible = false;
           attrFill.setY(i, 0);

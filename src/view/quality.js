@@ -72,7 +72,8 @@ export const QUALITY = {
     dustCount: 600,
     accentSpots: 6,
     accentPoints: 3,
-    accentShadowLights: 1,
+    /** 步骤 4 起只有主光投射阴影：14 个带骨骼的敌人 + 弹丸特效时帧时间要稳在 18 毫秒以内 */
+    accentShadowLights: 0,
     anisotropy: 8,
   },
 };

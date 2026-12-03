@@ -25,6 +25,17 @@ const SHAKE_PER_SHOT = 0.0022;
 /** 震动衰减时间常数（秒） */
 const SHAKE_DECAY = 0.05;
 
+/**
+ * 强震屏（爆炸、受伤）：trauma 模型 —— trauma 累加到 1 为满，
+ * 角度偏移 = trauma² × MAX_TRAUMA_SHAKE，trauma 每秒线性衰减 TRAUMA_DECAY。
+ * 用平方是为了让小冲击几乎不抖、大冲击才明显。
+ */
+const MAX_TRAUMA_SHAKE = 0.034;
+/** trauma 每秒衰减多少（1 → 0 大约 0.55 秒） */
+const TRAUMA_DECAY = 1.8;
+/** 震动的方向每这么久重新随机一次（秒）：太短会变成高频闪烁 */
+const TRAUMA_RESAMPLE = 1 / 28;
+
 function makeRand(seed) {
   let state = seed >>> 0;
   return () => {
@@ -45,6 +56,11 @@ export function createCameraKick() {
   let shakeAmp = 0;
   let shakeX = 0;
   let shakeY = 0;
+  /** 强震屏：trauma（0..1）与当前这一下的方向 */
+  let trauma = 0;
+  let traumaX = 0;
+  let traumaY = 0;
+  let traumaTimer = 0;
 
   return {
     /** 开火一发：给后推一个冲量，并加一点震动 */
@@ -64,6 +80,16 @@ export function createCameraKick() {
       const a = rand() * Math.PI * 2;
       shakeX = Math.cos(a) * shakeAmp;
       shakeY = Math.sin(a) * shakeAmp;
+    },
+
+    /**
+     * 强震屏（爆炸、玩家受伤）：amount 0..1，累加后有上限。
+     * @param {number} amount
+     */
+    shake(amount) {
+      if (!(amount > 0)) return;
+      trauma = Math.min(1, trauma + amount);
+      traumaTimer = 0; // 立刻换一个方向，第一帧就有反应
     },
 
     /** @param {number} dt */
@@ -96,6 +122,32 @@ export function createCameraKick() {
         shakeX = 0;
         shakeY = 0;
       }
+
+      // 强震屏：trauma 线性衰减，方向每隔 TRAUMA_RESAMPLE 秒换一次
+      if (trauma > 0) {
+        trauma = Math.max(0, trauma - TRAUMA_DECAY * dt);
+        traumaTimer -= dt;
+        if (traumaTimer <= 0) {
+          traumaTimer += TRAUMA_RESAMPLE;
+          const a = rand() * Math.PI * 2;
+          const amp = trauma * trauma * MAX_TRAUMA_SHAKE;
+          traumaX = Math.cos(a) * amp;
+          traumaY = Math.sin(a) * amp;
+        } else {
+          // trauma 变小时幅度跟着缩，方向不换（避免抖动方向每帧乱跳）
+          const amp = trauma * trauma * MAX_TRAUMA_SHAKE;
+          const len = Math.hypot(traumaX, traumaY);
+          if (len > 1e-6) {
+            const s = amp / len;
+            traumaX *= s;
+            traumaY *= s;
+          }
+        }
+        if (trauma === 0) {
+          traumaX = 0;
+          traumaY = 0;
+        }
+      }
     },
 
     /**
@@ -111,11 +163,18 @@ export function createCameraKick() {
         camera.rotateX(shakeX);
         camera.rotateY(shakeY);
       }
+      if (traumaX !== 0 || traumaY !== 0) {
+        camera.rotateX(traumaX);
+        camera.rotateY(traumaY);
+        // 强震屏带一点前后位移，爆炸的「冲击感」才出来
+        camera.getWorldDirection(_dir);
+        camera.position.addScaledVector(_dir, -trauma * trauma * 0.06);
+      }
     },
 
     /** 当前状态（调试 / 截图报告用） */
     state() {
-      return { back, backVel, shakeAmp };
+      return { back, backVel, shakeAmp, trauma };
     },
 
     reset() {
@@ -124,6 +183,10 @@ export function createCameraKick() {
       shakeAmp = 0;
       shakeX = 0;
       shakeY = 0;
+      trauma = 0;
+      traumaX = 0;
+      traumaY = 0;
+      traumaTimer = 0;
     },
   };
 }

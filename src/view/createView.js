@@ -31,6 +31,9 @@ import { createFxAtlas } from './fx/fxAtlas.js';
 import { createCameraKick } from './fx/cameraKick.js';
 import { createAfterimages } from './fx/afterimages.js';
 import { createCombatFx } from './fx/combatFx.js';
+import { createEnemyFx } from './fx/enemyFx.js';
+import { prepareEnemyModels } from './enemies/enemyModels.js';
+import { createEnemyViews } from './enemies/enemyViews.js';
 import { FX } from './fx/fxConfig.js';
 import { EVENT } from '../sim/events.js';
 import { CEILING_LAMPS, B_CEILING_LAMPS, C_CEILING_LAMPS } from './level/plan.js';
@@ -245,6 +248,29 @@ export async function createView(canvas, level, options = {}) {
     anchors: weaponView.anchors,
   });
 
+  // ── 敌人：模型准备（归一化 + 统一材质）、视图（对象池 + 骨骼动画 + 血条）、特效 ──
+  const enemyModels = prepareEnemyModels({ assets, materials });
+  report.warnings.push(...enemyModels.warnings);
+  report.enemies = Object.fromEntries(
+    Object.entries(enemyModels.protos).map(([kind, proto]) => [kind, proto.info]),
+  );
+  const enemyViews = createEnemyViews({ scene, protos: enemyModels.protos });
+  const enemyFx = createEnemyFx({
+    scene,
+    camera,
+    atlas,
+    materials,
+    level,
+    cameraKick,
+    enemyViews,
+    // 瞬时点光与战斗特效共用同一个池：多一盏灯，每个像素都要多算一次
+    lights: combatFx.lights,
+    gunnerMuzzle: enemyModels.protos.gunner ? enemyModels.protos.gunner.muzzleLocal : null,
+  });
+
+  /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 */
+  const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0 };
+
   // ── 环境、灯光、体积感、后期 ──
   const environment = createEnvironment({ renderer, scene, assets });
   report.envFailures = environment.failures;
@@ -329,8 +355,28 @@ export async function createView(canvas, level, options = {}) {
       playerView.update(state, alpha, dt);
       weaponView.update(state, alpha, dt);
       targetViews.update(state, alpha, dt);
+      enemyViews.update(state, alpha, dt, camera);
       if (afterimages) afterimages.update(dt);
       combatFx.update(dt, state);
+      enemyFx.update(dt, state, alpha);
+
+      // ── 生存反馈：全部走后期合成链路 ──
+      const P = FX.player;
+      survivalFx.hurt = Math.max(0, survivalFx.hurt - dt / P.hurt.decay);
+      survivalFx.shield = Math.max(0, survivalFx.shield - dt / P.shieldBreak.decay);
+      const pl = state.player;
+      const lowTarget = !pl.dead && pl.hp < CONFIG.survival.lowHpThreshold ? P.lowHp.strength : 0;
+      survivalFx.lowHp += (lowTarget - survivalFx.lowHp) * (1 - Math.exp(-6 * dt));
+      const desatTarget = pl.dead ? P.death.desat : 0;
+      survivalFx.desat += (desatTarget - survivalFx.desat) * (1 - Math.exp(-(4 / P.death.fade) * dt));
+      post.setSurvival({
+        hurt: survivalFx.hurt * P.hurt.vignette,
+        lowHp: survivalFx.lowHp,
+        lowHpRate: P.lowHp.rate,
+        shield: survivalFx.shield * P.shieldBreak.flash,
+        chroma: survivalFx.hurt * P.hurt.chroma + survivalFx.shield * P.shieldBreak.chroma,
+        desat: survivalFx.desat,
+      });
 
       const focus = playerView.group.position;
 
@@ -374,9 +420,32 @@ export async function createView(canvas, level, options = {}) {
      */
     handleEvents(events, state) {
       for (let i = 0; i < events.length; i++) {
-        if (events[i].type === EVENT.FIRE) weaponView.onFire();
+        const ev = events[i];
+        if (ev.type === EVENT.FIRE) {
+          weaponView.onFire();
+        } else if (ev.type === EVENT.HURT) {
+          // 强度受伤害大小影响：泛红、色差、震屏、主角受击抖动
+          const k = Math.min(1, ev.amount / FX.player.hurt.reference);
+          survivalFx.hurt = Math.min(1, survivalFx.hurt + 0.35 + 0.65 * k);
+          cameraKick.shake(FX.player.hurt.shake * (0.4 + 0.6 * k));
+          if (playerView.onHurt) playerView.onHurt(ev.amount);
+        } else if (ev.type === EVENT.SHIELD_BREAK) {
+          survivalFx.shield = 1;
+        } else if (ev.type === EVENT.RESTART) {
+          // 重开：清掉上一局留下的全部演出
+          survivalFx.hurt = 0;
+          survivalFx.shield = 0;
+          survivalFx.desat = 0;
+          enemyViews.clear();
+          enemyFx.clear();
+          combatFx.clear();
+          cameraKick.reset();
+          if (playerView.resetHurt) playerView.resetHurt();
+        }
       }
+      enemyViews.handleEvents(events);
       combatFx.handleEvents(events, state);
+      enemyFx.handleEvents(events, state);
     },
 
     /** 主角落脚时回调（音频层播脚步声用） */
@@ -386,7 +455,7 @@ export async function createView(canvas, level, options = {}) {
 
     /** 当前各特效对象池的占用情况（调试 / 截图报告用） */
     fxCounts() {
-      return combatFx.counts();
+      return { ...combatFx.counts(), enemy: enemyFx.counts(), enemies: enemyViews.counts() };
     },
 
     /** 持枪与靶机的实际情况（调试 / 截图报告用） */
@@ -397,7 +466,23 @@ export async function createView(canvas, level, options = {}) {
         afterimages: afterimages ? afterimages.count : 0,
         fxAtlasMissing: atlas.missing.slice(),
         cameraKick: cameraKick.state(),
+        /** 敌人模型与动画映射的实际情况 */
+        enemies: Object.fromEntries(
+          Object.entries(enemyModels.protos).map(([kind, proto]) => [kind, proto.info]),
+        ),
+        enemyPool: enemyViews.counts(),
       };
+    },
+
+    /** 表现层当前记得的生存反馈强度（调试 / 截图报告用） */
+    survivalFx() {
+      return { ...survivalFx };
+    },
+
+    /** 相机位置与右向量（水平分量）：音频层算距离衰减与左右声像用 */
+    listener() {
+      const e = camera.matrixWorld.elements;
+      return { x: e[12], z: e[14], rx: e[0], rz: e[2] };
     },
 
     /** 当前帧的绘制统计：整帧 / 主场景（不含阴影通道）/ 阴影通道 */
@@ -423,6 +508,8 @@ export async function createView(canvas, level, options = {}) {
     },
 
     dispose() {
+      enemyFx.dispose();
+      enemyViews.dispose();
       combatFx.dispose();
       if (afterimages) afterimages.dispose();
       targetViews.dispose();

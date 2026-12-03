@@ -75,6 +75,33 @@ export function createAudio() {
   }
 
   /**
+   * 搭一条「音量 → 声像 → 主音量」的输出链。
+   * 不需要声像 / 额外增益时直接返回主音量节点（不额外建节点）。
+   * @param {number} [gain] 额外增益（距离衰减）
+   * @param {number} [pan] 声像 -1（左）.. 1（右）
+   * @returns {AudioNode}
+   */
+  function outputChain(gain, pan) {
+    const needGain = Number.isFinite(gain) && Math.abs(gain - 1) > 1e-3;
+    const needPan = Number.isFinite(pan) && Math.abs(pan) > 1e-3 && typeof ctx.createStereoPanner === 'function';
+    if (!needGain && !needPan) return master;
+    let node = master;
+    if (needPan) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, pan));
+      panner.connect(node);
+      node = panner;
+    }
+    if (needGain) {
+      const g = ctx.createGain();
+      g.gain.value = Math.max(0, Math.min(2, gain));
+      g.connect(node);
+      node = g;
+    }
+    return node;
+  }
+
+  /**
    * 登记一次发声（文件与合成层共用）：做同类去重与上限检查。
    * @param {string} key 同类音效的键
    * @param {number} duration 这一声会持续多久（秒）
@@ -149,6 +176,8 @@ export function createAudio() {
      * @param {number} [o.volume]
      * @param {number} [o.pitch] 播放速率（1 = 原速）
      * @param {number} [o.delay] 延后多少秒
+     * @param {number} [o.pan] 声像 -1（左）.. 1（右）；缺省居中
+     * @param {number} [o.gain] 额外增益（距离衰减用）；缺省 1
      * @returns {boolean} 是否真的发声
      */
     play(name, o = {}) {
@@ -169,7 +198,7 @@ export function createAudio() {
       const gain = ctx.createGain();
       gain.gain.value = o.volume ?? 1;
       source.connect(gain);
-      gain.connect(master);
+      gain.connect(outputChain(o.gain, o.pan));
       source.start(ctx.currentTime + delay);
       return true;
     },
@@ -180,11 +209,14 @@ export function createAudio() {
      * @param {string} key 同类键
      * @param {number} duration 持续时间（秒）
      * @param {(ctx: AudioContext, out: AudioNode, t: number) => void} fn
+     * @param {object} [o]
+     * @param {number} [o.pan] 声像 -1（左）.. 1（右）
+     * @param {number} [o.gain] 额外增益（距离衰减用）
      */
-    synth(key, duration, fn) {
+    synth(key, duration, fn, o = {}) {
       if (!ctx || ctx.state !== 'running') return false;
       if (!admit(`synth:${key}`, duration)) return false;
-      fn(ctx, master, ctx.currentTime);
+      fn(ctx, outputChain(o.gain, o.pan), ctx.currentTime);
       return true;
     },
 

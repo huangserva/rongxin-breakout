@@ -41,6 +41,8 @@ export function createInput(canvas, options = {}) {
   /** 一次性动作（闪避、换弹）：按下时置位，被采样一次后清掉 */
   let dodgeQueued = false;
   let reloadQueued = false;
+  /** 步骤 4：R 键在机体损毁时是「重新开始」；由主循环取走（只在死亡状态下才真的重开） */
+  let restartQueued = false;
 
   let aimYaw = options.yaw ?? 0;
   let aimPitch = options.pitch ?? 0;
@@ -57,7 +59,10 @@ export function createInput(canvas, options = {}) {
     if (event.repeat) return;
     keys.add(event.code);
     if (event.code === 'Space' || event.code === 'ShiftLeft') dodgeQueued = true;
-    if (event.code === 'KeyR') reloadQueued = true;
+    if (event.code === 'KeyR') {
+      reloadQueued = true;
+      restartQueued = true;
+    }
   }
 
   function onKeyUp(event) {
@@ -90,6 +95,7 @@ export function createInput(canvas, options = {}) {
       mouseRight = false;
       dodgeQueued = false;
       reloadQueued = false;
+      restartQueued = false;
     }
   }
 
@@ -143,6 +149,13 @@ export function createInput(canvas, options = {}) {
     /** 画面宽高比：竖窗口（< 1）时逻辑层会让相机拉远并加大 FOV */
     setAspect(value) {
       if (Number.isFinite(value) && value > 0) aspect = value;
+    },
+
+    /** 取走「R 键按下」这件事（取一次就清掉） */
+    consumeRestart() {
+      const queued = restartQueued;
+      restartQueued = false;
+      return queued;
     },
 
     /** 直接设定瞄准角（重置出生点、调试用） */

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>熔芯突围 · 步骤 3</title>
+    <title>熔芯突围 · 步骤 4</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/view/style.css" />
   </head>
@@ -15,8 +15,17 @@
     <div id="hud-damage" aria-hidden="true"></div>
     <!-- 右下角：武器名 / 弹匣 / 换弹进度 -->
     <div id="hud-weapon" aria-hidden="true"></div>
+    <!-- 左下角：护盾条（青）与生命条（白） -->
+    <div id="hud-vitals" aria-hidden="true"></div>
     <!-- 左下角：闪避冷却条 -->
     <div id="hud-dodge" aria-hidden="true"></div>
+    <!-- 受伤方向弧形指示（对象池） -->
+    <div id="hud-arcs" aria-hidden="true"></div>
+    <!-- 机体损毁提示 -->
+    <div id="hud-dead" aria-hidden="true">
+      <div class="title">机体损毁</div>
+      <div class="hint">按 R 重新开始</div>
+    </div>
     <!-- 左上角调试信息，由 src/view/debugHud.js 填充（只在 ?debug=1 时显示） -->
     <div id="hud"></div>
     <script type="module" src="/src/main.js"></script>

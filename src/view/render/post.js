@@ -33,6 +33,18 @@ const GradeShader = {
     uVignette: { value: 0.32 },
     /** 胶片颗粒强度（乘性，所以暗部不会被噪点抬亮） */
     uGrain: { value: 0.05 },
+    /** 受伤泛红（0..1）：边缘更重，强度受伤害大小影响 */
+    uHurt: { value: 0 },
+    /** 生命低于阈值时屏幕边缘的暗红脉动（0..1） */
+    uLowHp: { value: 0 },
+    /** 低血量脉动的频率（次 / 秒） */
+    uLowHpRate: { value: 1.5 },
+    /** 护盾被打破时的青色碎裂闪光（0..1） */
+    uShield: { value: 0 },
+    /** 色差强度：红 / 蓝通道按到画面中心的距离反向偏移 */
+    uChroma: { value: 0 },
+    /** 死亡后画面变灰（0..1） */
+    uDesat: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -47,6 +59,12 @@ const GradeShader = {
     uniform vec2 uResolution;
     uniform float uVignette;
     uniform float uGrain;
+    uniform float uHurt;
+    uniform float uLowHp;
+    uniform float uLowHpRate;
+    uniform float uShield;
+    uniform float uChroma;
+    uniform float uDesat;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -58,11 +76,46 @@ const GradeShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
 
-      // 暗角：离画面中心越远越暗
       vec2 q = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
       float d = length(q) / length(vec2(uResolution.x / uResolution.y, 1.0) * 0.5);
+
+      // 色差：红 / 蓝通道反向偏移，越靠边越明显
+      if (uChroma > 0.0001) {
+        vec2 off = (vUv - 0.5) * uChroma * (0.35 + d);
+        color.r = texture2D(tDiffuse, vUv + off).r;
+        color.b = texture2D(tDiffuse, vUv - off).b;
+      }
+
+      // 暗角：离画面中心越远越暗
       float vig = 1.0 - uVignette * smoothstep(0.45, 1.05, d);
       color.rgb *= vig;
+
+      // 边缘遮罩：受伤泛红 / 低血量脉动 / 护盾闪光都集中在屏幕四周
+      float edge = smoothstep(0.3, 1.0, d);
+
+      // 受伤泛红
+      if (uHurt > 0.001) {
+        vec3 red = color.rgb * vec3(1.3, 0.5, 0.45) + vec3(0.14, 0.0, 0.0);
+        color.rgb = mix(color.rgb, red, uHurt * (0.3 + 0.7 * edge));
+      }
+
+      // 生命过低：屏幕边缘持续暗红脉动
+      if (uLowHp > 0.001) {
+        float pulse = 0.5 + 0.5 * sin(uTime * 6.2831853 * uLowHpRate);
+        vec3 dark = color.rgb * vec3(0.95, 0.32, 0.28) + vec3(0.09, 0.0, 0.0);
+        color.rgb = mix(color.rgb, dark, uLowHp * edge * (0.45 + 0.55 * pulse));
+      }
+
+      // 护盾被打破：一次青色闪光
+      if (uShield > 0.001) {
+        color.rgb += vec3(0.08, 0.85, 1.0) * uShield * (0.2 + 0.8 * edge);
+      }
+
+      // 死亡：变灰
+      if (uDesat > 0.001) {
+        float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+        color.rgb = mix(color.rgb, vec3(luma) * vec3(0.92, 0.94, 0.97), uDesat);
+      }
 
       // 胶片颗粒：乘性，强度极轻
       float n = hash(vUv * uResolution + fract(uTime) * 311.7) - 0.5;
@@ -159,6 +212,26 @@ export function createPost({ renderer, scene, camera, quality }) {
       composer.setPixelRatio(ratio);
       composer.setSize(width, height);
       if (grade) grade.uniforms.uResolution.value.set(width * ratio, height * ratio);
+    },
+
+    /**
+     * 步骤 4 的生存反馈（都在 GradePass 里做，走已有的合成链路）。
+     * @param {object} v
+     * @param {number} [v.hurt] 受伤泛红 0..1
+     * @param {number} [v.lowHp] 低血量边缘脉动 0..1
+     * @param {number} [v.shield] 护盾碎裂闪光 0..1
+     * @param {number} [v.chroma] 色差强度
+     * @param {number} [v.desat] 变灰 0..1
+     */
+    setSurvival(v) {
+      if (!grade) return;
+      const u = grade.uniforms;
+      if (v.hurt !== undefined) u.uHurt.value = v.hurt;
+      if (v.lowHp !== undefined) u.uLowHp.value = v.lowHp;
+      if (v.shield !== undefined) u.uShield.value = v.shield;
+      if (v.chroma !== undefined) u.uChroma.value = v.chroma;
+      if (v.desat !== undefined) u.uDesat.value = v.desat;
+      if (v.lowHpRate !== undefined) u.uLowHpRate.value = v.lowHpRate;
     },
 
     /** 白盒对比镜头：关掉泛光与暗角，只保留输出 */

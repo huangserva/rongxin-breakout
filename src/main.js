@@ -9,10 +9,12 @@
  *
  * 网址参数（见 src/params.js）：
  *   ?zone=A|B|C   ?seed=数字   ?fx=low|mid|high   ?whitebox=1   ?debug=1   ?shot=场景名
+ *   ?spawn=0（关刷怪）  ?god=1（无敌）  ?targets=1（放回 A 区靶机）
  */
 
 import { createGame } from './sim/game.js';
 import { FIXED_DT, CONFIG } from './sim/config.js';
+import { FX } from './view/fx/fxConfig.js';
 import { createInput } from './input/keyboardMouse.js';
 import { createView } from './view/createView.js';
 import { createDebugHud } from './view/debugHud.js';
@@ -37,11 +39,15 @@ if (params.shot && !shot) {
 
 const canvas = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
-hudRoot.textContent = '熔芯突围 · 步骤 3　加载素材中…';
+hudRoot.textContent = '熔芯突围 · 步骤 4　加载素材中…';
 
 const game = createGame({
   seed: shot ? SHOT_SEED : params.seed,
   startZone: shot ? shot.zone : params.zone,
+  // 截图场景按场景定义开关；普通游玩默认开刷怪、移除靶机（?spawn=0 / ?god=1 / ?targets=1 可改）
+  spawn: shot ? shot.spawn === true : params.spawn,
+  god: shot ? shot.god === true : params.god,
+  targets: shot ? shot.targets === true : params.targets,
 });
 /** 闸门状态快照：要在截图场景改闸门之前取，这样改动才会通知表现层 */
 let gateSnapshot = { ...game.getState().gates };
@@ -61,6 +67,9 @@ const hud = createHud({
   weapon: document.getElementById('hud-weapon'),
   dodge: document.getElementById('hud-dodge'),
   damage: document.getElementById('hud-damage'),
+  vitals: document.getElementById('hud-vitals'),
+  arcs: document.getElementById('hud-arcs'),
+  dead: document.getElementById('hud-dead'),
 });
 
 // ── 音频：AudioContext 要等第一次用户点击之后才能创建并恢复 ──
@@ -121,6 +130,7 @@ window.__shotMeasure = (durationMs = 5000) =>
   });
 
 function finishMeasure(mr, now) {
+  const state = game.getState();
   const samples = mr.samples.slice().sort((a, b) => a - b);
   const avg = samples.reduce((s, v) => s + v, 0) / Math.max(1, samples.length);
   // 最差 1%：取排序后第 99 百分位
@@ -143,6 +153,16 @@ function finishMeasure(mr, now) {
     lights: view.lightCounts(),
     fx: view.fxCounts ? view.fxCounts() : null,
     combat: view.combatInfo ? view.combatInfo() : null,
+    survival: view.survivalFx ? view.survivalFx() : null,
+    sim: {
+      aliveEnemies: state.aliveEnemies,
+      kills: state.kills,
+      hp: state.player.hp,
+      shield: state.player.shield,
+      dead: state.player.dead,
+      bolts: state.bolts.length,
+      options: state.options,
+    },
     audio: audio.stats(),
     sfx: { ...sfx.counts },
     report: view.report,
@@ -161,27 +181,38 @@ function frame(now) {
   // 切回标签页时第一帧的间隔可能很长：不追帧，避免一口气补很多步
   if (frameDt > 0.25) frameDt = 0.25;
 
+  // 机体损毁后画面放慢（只是把时间放慢，不改任何规则）；按 R 从当前区域出生点满状态重来
+  const deadNow = game.getState().player.dead;
+  if (deadNow && !shot && input.consumeRestart()) {
+    game.restart();
+    input.setAim(game.getState().player.yaw, 0);
+  }
+  const timeScale = deadNow ? FX.player.death.timeScale : 1;
+
   // ── 固定步长推进逻辑 ──
   // 冻结判定必须在推进之后重新算一次：截图场景里第一帧就可能直接走到冻结步，
   // 若沿用推进前的结果，这一帧会拿真实的 frameDt 去老化粒子、把插值系数算成 0，
   // 枪口火焰 / 弹道 / 点光会在冻结前的一瞬间全部消失。
-  let frozen = freezeTick !== null && game.getState().tick >= freezeTick;
+  // 截图脚本统计帧时间时，有些场景（swarm）要求逻辑继续推进：
+  // 冻结画面里没有 AI 与特效的负载，量出来的帧时间不诚实。
+  const measureLive = measureRequest !== null && shot && shot.measureLive === true;
+  let frozen = freezeTick !== null && game.getState().tick >= freezeTick && !measureLive;
   let steps = 0;
   if (!frozen) {
-    accumulator += frameDt;
+    accumulator += frameDt * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
       // 截图场景喂脚本化输入，普通游玩喂真实输入
       game.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getState().tick) : input.sample());
       accumulator -= FIXED_DT;
       steps += 1;
-      if (freezeTick !== null && game.getState().tick >= freezeTick) {
+      if (freezeTick !== null && game.getState().tick >= freezeTick && !measureLive) {
         accumulator = 0;
         break;
       }
     }
     // 补满 5 步还有积压：直接丢掉，宁可慢也不要越追越慢
     if (accumulator >= FIXED_DT) accumulator = 0;
-    frozen = freezeTick !== null && game.getState().tick >= freezeTick;
+    frozen = freezeTick !== null && game.getState().tick >= freezeTick && !measureLive;
   } else {
     accumulator = 0;
     frozenFrames += 1;
@@ -190,6 +221,11 @@ function frame(now) {
   // ── 事件分发：表现层 / 音频层 / HUD 读完后队列即清空 ──
   const events = game.drainEvents();
   const state = game.getState();
+  // 声音按与相机的距离衰减、按相对相机的左右方位做声像：先告诉音频层相机在哪
+  if (view.listener) {
+    const l = view.listener();
+    sfx.setListener(l.x, l.z, l.rx, l.rz);
+  }
   view.handleEvents(events, state);
   sfx.handleEvents(events);
   hud.handleEvents(events);
@@ -198,7 +234,7 @@ function frame(now) {
   // 截图场景里特效时间跟着逻辑步走：这样「逻辑第 N 步」对应的画面每次都一样，
   // 不会因为无头浏览器这一帧跑了 1 步还是 2 步而让弹道 / 光斑提前或推迟老化。
   const alpha = frozen ? 1 : accumulator / FIXED_DT;
-  const renderDt = frozen ? 0 : shot ? steps * FIXED_DT : frameDt;
+  const renderDt = frozen ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
   view.render(state, alpha, renderDt);
   hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
 

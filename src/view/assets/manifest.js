@@ -132,6 +132,21 @@ export const TARGET_MODELS = {
 };
 
 /**
+ * 敌人模型（Quaternius，poly.pizza 上标注 CC0 的单个模型；许可登记见
+ * public/assets/licenses/quaternius-polypizza.txt 与 CREDITS.md）。
+ *
+ * 备用的大型机甲 / Boss 部件（reserve/ 目录）本步不加载，留在以后用。
+ */
+export const ENEMY_MODELS = {
+  /** 工蜂：Robot Enemy（低矮爬行机） */
+  drone: 'models/enemies/drone-robot-enemy.glb',
+  /** 炮手：Mech（双足机甲，双肩炮） */
+  gunner: 'models/enemies/gunner-mech.glb',
+  /** 滚雷：Spiky Ball（带刺球体，无骨骼） */
+  roller: 'models/enemies/roller-spiky-ball.glb',
+};
+
+/**
  * 场景模型：键 → 相对 public/assets/ 的路径。
  * 键名在 src/view/level/props.js 里引用。
  */

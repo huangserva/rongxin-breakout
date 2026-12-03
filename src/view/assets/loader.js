@@ -19,6 +19,7 @@ import {
   PLAYER_MODEL,
   WEAPON_MODELS,
   TARGET_MODELS,
+  ENEMY_MODELS,
   COLOR_MAP_KINDS,
 } from './manifest.js';
 
@@ -200,8 +201,15 @@ export async function loadAssets(options = {}) {
   total += 1;
   jobs.push(loadModel('player', PLAYER_MODEL).then((gltf) => (player = gltf)));
 
+  // 敌人模型（工蜂 / 炮手是骨骼动画；滚雷无骨骼）。炮手用调色板贴图，所以同样走 palette 过滤
+  const enemies = {};
+  for (const [key, path] of Object.entries(ENEMY_MODELS)) {
+    total += 1;
+    jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (enemies[key] = gltf)));
+  }
+
   if (options.onProgress) options.onProgress(0, total);
   await Promise.all(jobs);
 
-  return { textures, hdri, models, fx, weapons, targets, player, failures };
+  return { textures, hdri, models, fx, weapons, targets, player, enemies, failures };
 }

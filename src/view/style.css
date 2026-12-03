@@ -309,3 +309,145 @@ body {
 #hud .hint.locked {
   color: #7be495;
 }
+
+/* ── 左下角：护盾条（青）与生命条（白），带数值 ── */
+#hud-vitals {
+  position: fixed;
+  left: 28px;
+  bottom: 72px;
+  z-index: 10;
+  width: 248px;
+  padding: 9px 12px 10px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.55);
+  border: 1px solid rgba(143, 163, 179, 0.28);
+  pointer-events: none;
+}
+
+#hud-vitals .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#hud-vitals .row + .row {
+  margin-top: 6px;
+}
+
+#hud-vitals .label {
+  width: 2.4em;
+  font-size: 13px;
+  color: #8fa3b3;
+}
+
+#hud-vitals .track {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(143, 163, 179, 0.2);
+  overflow: hidden;
+}
+
+#hud-vitals .bar {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+#hud-vitals .shield .bar {
+  background: #1fd0e0;
+  box-shadow: 0 0 8px rgba(31, 208, 224, 0.7);
+}
+
+#hud-vitals .hp .bar {
+  background: #f2f6f8;
+}
+
+#hud-vitals .value {
+  width: 2.6em;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #e8f4f8;
+}
+
+#hud-vitals .shield .value {
+  color: #7fe9f5;
+}
+
+#hud-vitals .row.broken .value,
+#hud-vitals .row.low .value {
+  color: #ff8a3c;
+}
+
+#hud-vitals .row.low .bar {
+  background: #ff6a4a;
+}
+
+/* ── 受伤方向弧形指示：屏幕四周的红色弧，0.6 秒淡出 ── */
+#hud-arcs {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+#hud-arcs .arc {
+  position: absolute;
+  left: -36vmin;
+  top: -36vmin;
+  width: 72vmin;
+  height: 72vmin;
+  border-radius: 50%;
+  opacity: 0;
+  /* 只留正上方一段 44° 的弧：先画扇形，再用径向遮罩挖掉内圈 */
+  background: conic-gradient(
+    from -22deg,
+    rgba(255, 64, 40, 0) 0deg,
+    rgba(255, 64, 40, 0.95) 22deg,
+    rgba(255, 64, 40, 0) 44deg,
+    rgba(255, 64, 40, 0) 360deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 61%, #000 68%, transparent 71%);
+  mask: radial-gradient(circle, transparent 58%, #000 61%, #000 68%, transparent 71%);
+  will-change: transform, opacity;
+}
+
+/* ── 机体损毁提示 ── */
+#hud-dead {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 40%;
+  z-index: 11;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+
+#hud-dead.show {
+  opacity: 1;
+}
+
+#hud-dead .title {
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #ff6a4a;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+#hud-dead .hint {
+  margin-top: 14px;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+  color: #e8f4f8;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}

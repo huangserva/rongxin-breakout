@@ -30,6 +30,20 @@ export const SHOT_STEPS = {
     'a-overview-whitebox',
   ],
   3: ['fire-muzzle', 'fire-impact', 'fire-target', 'target-destroy', 'dodge', 'ads'],
+  4: [
+    // 步骤 3 遗留问题的复查镜头（越肩机位修正后重拍）
+    'fix-fire',
+    'fix-target',
+    // 步骤 4 的六个必需场景
+    'enemy-lineup',
+    'swarm',
+    'gunner-telegraph',
+    'roller-explode',
+    'player-hit',
+    'enemy-death',
+    // 附加：头顶血条
+    'enemy-healthbar',
+  ],
 };
 
 /** 连续射击的帧时间测量用这个场景（不拍图，只量 60 秒帧时间） */
@@ -54,6 +68,10 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   reloadTick      在第几个逻辑步按一下换弹（缺省不按）
  *   freezeTick      逻辑步走到这个数之后冻结画面（逻辑不再推进、特效时间停住）
  *   entities        实体 id → { x, z, ... }：把某个靶机摆到指定位置
+ *   ── 步骤 4 新增 ──
+ *   spawn / god / targets   逻辑层开关（刷怪 / 无敌 / 放回 A 区靶机）
+ *   enemies         [{ kind, x, z, ready }]：直接放几只敌人（ready = 跳过出生演出）
+ *   measureLive     截图脚本统计帧时间时让逻辑继续推进（冻结画面里没有 AI 负载）
  *
  * @type {Record<string, object>}
  */
@@ -208,6 +226,139 @@ export const SHOT_SCENES = {
     aim: true,
     freezeTick: 20,
   },
+  // ───────── 步骤 3 遗留问题复查：越肩机位修正后的开火镜头与打靶镜头 ─────────
+  // 参数与步骤 3 的 fire-muzzle / fire-target 相同（机位数值在 src/sim/config.js 的 camera.right）。
+  'fix-fire': {
+    title: '越肩机位复查：开火瞬间（枪口火光从枪口出现，主角在画面左侧）',
+    zone: 'A',
+    x: -19.2,
+    z: 0,
+    yaw: 1.1371,
+    pitch: 0,
+    fire: true,
+    freezeTick: 1,
+  },
+  'fix-target': {
+    title: '越肩机位复查：命中靶机（准星在屏幕正中，主角不挡靶子）',
+    zone: 'A',
+    x: -5,
+    z: 7.5,
+    yaw: 0.0332,
+    pitch: -0.0825,
+    fire: true,
+    freezeTick: 4,
+    targets: true,
+  },
+
+  // ───────── 步骤 4：敌人与生存 ─────────
+  'enemy-lineup': {
+    title: '三种敌人并排站在 A 区灯光下（不在战斗中）',
+    zone: 'A',
+    // 主角站在敌人北侧、面朝南：主光从东南上方照下来，影子朝镜头这边落，脚下才看得见阴影；
+    // 越肩机位下主角落在画面左侧三分之一（屏幕 x≈614），三只敌人分别在 x≈845 / 1136 / 1430，互不遮挡。
+    // 敌人放在离 A 区顶灯（0, 8）6 米远的地方：吊顶聚光不投影，正下方会把主光投出的影子冲掉
+    x: 3.0,
+    z: 10,
+    yaw: Math.PI,
+    pitch: -0.06,
+    enemies: [
+      { kind: 'drone', x: -2.4, z: 14 },
+      { kind: 'gunner', x: 0, z: 14 },
+      { kind: 'roller', x: 2.4, z: 14 },
+    ],
+    freezeTick: 30,
+    // 0.5 秒出生演出刚结束的那一步：模型完全升起、还没开始追击（出生光圈刚好散掉）
+  },
+  swarm: {
+    title: '无敌模式战斗 20 秒后的越肩视角（多只敌人以不同姿态逼近，主角在开火）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    // 朝向是按逻辑层离线跑出来的：20 秒后 10 只存活敌人里有 8 只落在这个朝向的画面内
+    //（都在视锥内、且没有被掩体挡住），5 只在 9 米以内
+    yaw: -0.3491,
+    pitch: -0.05,
+    spawn: true,
+    god: true,
+    fire: true,
+    // 先摆 6 只，其余靠刷怪（每 2.5 秒一只，离玩家至少 12 米）
+    enemies: [
+      { kind: 'drone', x: -17, z: 15, ready: true },
+      { kind: 'gunner', x: 17, z: 15, ready: true },
+      { kind: 'roller', x: -17, z: -15, ready: true },
+      { kind: 'drone', x: 17, z: -15, ready: true },
+      { kind: 'gunner', x: 11, z: -3, ready: true },
+      { kind: 'drone', x: -11, z: 3, ready: true },
+    ],
+    // 19.8 秒：刚好是弹匣里最后一发打出去的那一步（枪口火光与弹道都在画面里），
+    // 再晚一步就进入换弹了
+    freezeTick: 1188,
+    measureLive: true,
+  },
+  'gunner-telegraph': {
+    title: '炮手预警线亮起的瞬间（红色激光 + 末端光点）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.02,
+    god: true,
+    enemies: [{ kind: 'gunner', x: 1.5, z: -1.5, ready: true }],
+    freezeTick: 9,
+  },
+  'roller-explode': {
+    title: '滚雷爆炸瞬间（闪光、火球、冲击环、碎屑）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.08,
+    god: true,
+    enemies: [{ kind: 'roller', x: 0.6, z: 8.2, ready: true }],
+    // 引信 0.8 秒：第 60 步爆炸，再过 8 步（0.13 秒）白闪已经收掉，
+    // 橙色火球、冲击环、碎屑、上升的烟都看得清
+    freezeTick: 68,
+  },
+  'player-hit': {
+    title: '玩家受伤瞬间（方向弧形指示、画面边缘泛红）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.05,
+    enemies: [{ kind: 'drone', x: 2.2, z: 10.4, ready: true }],
+    // 第 12 步开始前摇、第 30 步咬到：再过 1 步，方向弧与泛红都在最亮的时候
+    freezeTick: 31,
+  },
+  'enemy-death': {
+    title: '敌人死亡过程中（死亡动画 + 火花 + 烟 + 地面焦痕）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    // 准星正好指着工蜂的身体（tests/helpers.js 的 aimAt 解出）
+    yaw: -0.1897,
+    pitch: -0.3527,
+    fire: true,
+    // 出生演出期间不移动：4 发打死（40 生命 / 12 伤害，第 21 步击毁），
+    // 再过 9 步（0.15 秒）：死亡动画播到一半、火花散开、烟冒出来
+    enemies: [{ kind: 'drone', x: 1.5, z: 8 }],
+    freezeTick: 30,
+  },
+
+  // 附加场景（不在六个必需场景里）：验证「受伤后才显示、朝向相机」的头顶血条
+  'enemy-healthbar': {
+    title: '敌人受伤后的头顶血条（附加场景）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: -0.1897,
+    pitch: -0.3527,
+    fire: true,
+    // 与 enemy-death 同一只工蜂：第 2 发与第 9 发命中，冻结时生命 16 / 40
+    enemies: [{ kind: 'drone', x: 1.5, z: 8 }],
+    freezeTick: 10,
+  },
+
   /** 连续射击 60 秒的帧时间测量（不拍图） */
   [SUSTAIN_SCENE]: {
     title: '连续射击 60 秒（帧时间测量）',
@@ -243,6 +394,11 @@ export function applyShotScene(game, scene) {
   if (scene.entities) {
     for (const [id, patch] of Object.entries(scene.entities)) {
       game.placeEntity(id, patch.x, patch.z, patch);
+    }
+  }
+  if (scene.enemies) {
+    for (const e of scene.enemies) {
+      game.spawnEnemy(e.kind, e.x, e.z, { ready: e.ready === true });
     }
   }
 }

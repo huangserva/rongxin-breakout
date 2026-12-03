@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "《熔芯突围》素材清单。每个文件一条：path 相对 public/assets/。由 scripts/check-assets.mjs 校验。",
-  "totalBytes": 26754639,
+  "totalBytes": 29625347,
   "files": [
     {
       "path": "audio/impact-sounds/footstep_concrete_000.ogg",
@@ -872,6 +872,48 @@
       "author": "ambientCG (ambientcg.com)",
       "license": "CC0 1.0",
       "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "models/enemies/drone-robot-enemy.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/1gNo5ezvmr"
+    },
+    {
+      "path": "models/enemies/gunner-mech.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/o3Ps8z8ByP"
+    },
+    {
+      "path": "models/enemies/roller-spiky-ball.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/HEKBGK7iIk"
+    },
+    {
+      "path": "models/enemies/reserve/robot-enemy-large.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/mPDR0L5uKx"
+    },
+    {
+      "path": "models/enemies/reserve/tank.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/uYHpj7lz1J"
+    },
+    {
+      "path": "models/enemies/reserve/turret-cannon.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/mNJ6poH7Cp"
     }
   ]
 }

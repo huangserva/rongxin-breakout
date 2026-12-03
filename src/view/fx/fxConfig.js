@@ -200,4 +200,127 @@ export const FX = Object.freeze({
 
   /** 命中标记 */
   hitMarker: { life: 0.12, killScale: 1.4 },
+
+  // ═════════════ 步骤 4：敌人特效与玩家生存反馈 ═════════════
+  /** 敌人特效（全部由逻辑层事件驱动，见 enemyFx.js） */
+  enemy: {
+    /** 出生：地面橙色光圈升起 + 火花（0.5 秒，与逻辑层的出生演出等长） */
+    spawn: {
+      ring: { radiusFrom: 0.45, radiusTo: 1.5, life: 0.46, innerRatio: 0.82, color: [2.8, 0.95, 0.2] },
+      glow: { size: 0.8, life: 0.42, color: [1.5, 0.5, 0.12] },
+      sparks: { count: 14, speedMin: 1.5, speedMax: 4.5, lifeMin: 0.25, lifeMax: 0.55, size: 0.018, stretch: 0.03 },
+      light: { color: 0xff7a2c, intensity: 16, duration: 0.32, distance: 7 },
+    },
+
+    /** 工蜂撕咬：命中时的爪击弧光 */
+    claw: {
+      /** 弧光由几段亮带拼成，沿弧线排开 */
+      segments: 3,
+      radius: 0.8,
+      arcDeg: 74,
+      height: 0.5,
+      width: 0.085,
+      len: 0.44,
+      life: 0.15,
+      color: [2.6, 0.8, 0.2],
+      sparks: { count: 8, speedMin: 2, speedMax: 6, lifeMin: 0.14, lifeMax: 0.34, size: 0.016, stretch: 0.026 },
+    },
+
+    /** 炮手：预警线、炮口闪光 */
+    gunner: {
+      /** 红色激光预警线：宽度是半宽（米），亮度远高于泛光阈值 */
+      telegraph: {
+        /** 亮度压在泛光阈值之上一点：再高就会被色调映射洗成白色，看不出是红色激光 */
+        width: 0.018,
+        color: [1.9, 0.07, 0.04],
+        /** 末端光点 */
+        dotSize: 0.12,
+        dotColor: [2.4, 0.3, 0.1],
+        /** 炮口处的蓄能光斑 */
+        chargeSize: 0.3,
+        chargeColor: [1.8, 0.2, 0.06],
+      },
+      muzzle: {
+        size: 0.55,
+        life: 0.07,
+        color: [2.8, 1.2, 0.36],
+        sparks: { count: 7, speedMin: 3, speedMax: 9, lifeMin: 0.12, lifeMax: 0.3, size: 0.018, stretch: 0.024 },
+      },
+      light: { color: 0xff7a2c, intensity: 24, duration: 0.1, distance: 9 },
+    },
+
+    /** 能量弹 */
+    bolt: {
+      /** 核心光球（实例化网格） */
+      core: { radius: 0.17, color: [3.4, 1.35, 0.3] },
+      /** 每帧补一个光晕粒子（寿命极短，叠出拖尾） */
+      halo: { size: 0.44, life: 0.07, color: [1.9, 0.66, 0.15] },
+      trail: { count: 2, life: 0.26, size: 0.075, sizeEnd: 0.012, color: [1.6, 0.5, 0.1], stretch: 0.02 },
+      /** 跟随能量弹的点光（数量有限，池里有空位才给） */
+      light: { color: 0xff7a2c, intensity: 15, distance: 7 },
+      /** 视觉上从肩炮炮口渐变到逻辑轨迹的时间（秒）：不改逻辑、不增加穿墙风险 */
+      blendTime: 0.25,
+      /** 撞墙 / 命中：火花、闪光、弹痕 */
+      hit: {
+        sparks: { count: 14, speedMin: 3, speedMax: 9, lifeMin: 0.2, lifeMax: 0.5, size: 0.02, stretch: 0.024 },
+        flash: { size: 0.45, life: 0.12, color: [2.4, 1.0, 0.3] },
+        decal: { size: 0.55, color: [0.004, 0.0018, 0.001], alpha: 1.0, life: 9 },
+        light: { color: 0xff7a2c, intensity: 18, duration: 0.14, distance: 8 },
+      },
+      /** 飞满寿命消失：一小团散开的余光 */
+      expire: { size: 0.34, life: 0.2, color: [1.4, 0.5, 0.14], sparks: 6 },
+    },
+
+    /** 滚雷爆炸（成品级：白闪核心 + 多层火球 + 冲击环 + 碎屑 + 烟 + 焦痕 + 点光 + 震屏） */
+    explosion: {
+      core: { size: 0.75, sizeEnd: 1.5, life: 0.11, color: [2.4, 2.1, 1.7] },
+      flare: { size: 1.7, life: 0.14, color: [1.6, 1.0, 0.5] },
+      /** 多层火球：层数、每层几个精灵（加色叠加，亮度压低才不会叠成一片白） */
+      fireball: { layers: 3, perLayer: 3, sizeMin: 0.7, sizeMax: 1.5, sizeEndFactor: 1.9, lifeMin: 0.32, lifeMax: 0.62, color: [1.5, 0.5, 0.1], colorHot: [1.9, 1.0, 0.4] },
+      ring: { radiusFrom: 0.6, radiusTo: 4.6, life: 0.34, innerRatio: 0.92, color: [2.2, 1.0, 0.34], alpha: 0.7 },
+      sparks: { count: 34, speedMin: 5, speedMax: 16, lifeMin: 0.35, lifeMax: 0.95, size: 0.024, stretch: 0.024 },
+      debris: { count: 14, speedMin: 4, speedMax: 11, lifeMin: 1.0, lifeMax: 1.6 },
+      smoke: { count: 9, size: 0.7, sizeEnd: 2.3, lifeMin: 1.2, lifeMax: 2.0, alpha: 0.3, rise: 1.1 },
+      scorch: { size: 2.6, color: [0.003, 0.0016, 0.001], alpha: 1.0, life: 14 },
+      light: { color: 0xff8a3c, intensity: 180, duration: 0.25, distance: 20 },
+      /** 震屏：离相机这么远以内才有，越近越强 */
+      shakeDistance: 26,
+      shakeMax: 1,
+    },
+
+    /** 工蜂 / 炮手死亡：火花、烟、地面焦痕、一次小闪光 */
+    death: {
+      flash: { size: 0.7, life: 0.12, color: [2.4, 1.2, 0.4] },
+      sparks: { count: 22, speedMin: 3, speedMax: 10, lifeMin: 0.3, lifeMax: 0.8, size: 0.02, stretch: 0.024 },
+      debris: { count: 8, speedMin: 3, speedMax: 8, lifeMin: 0.9, lifeMax: 1.4 },
+      smoke: { count: 5, size: 0.4, sizeEnd: 1.2, lifeMin: 0.9, lifeMax: 1.5, alpha: 0.26, rise: 0.8 },
+      scorch: { size: 1.3, color: [0.003, 0.0016, 0.001], alpha: 0.9, life: 10 },
+      light: { color: 0xff8a3c, intensity: 70, duration: 0.18, distance: 11 },
+    },
+  },
+
+  /** 玩家受伤 / 死亡反馈（后期 + HUD + 镜头） */
+  player: {
+    /** 受伤：画面泛红 + 色差 + 震屏，强度按伤害大小缩放（amount / reference） */
+    hurt: {
+      /** 这么多伤害对应满强度 */
+      reference: 35,
+      vignette: 0.75,
+      chroma: 0.014,
+      /** 泛红与色差的衰减时间（秒） */
+      decay: 0.5,
+      shake: 0.55,
+      /** 主角机体的受击抖动（代码补的动作） */
+      flinch: 0.2,
+      flinchTime: 0.24,
+    },
+    /** 护盾被打破：一次明显的青色碎裂闪光 */
+    shieldBreak: { flash: 1.0, decay: 0.55, chroma: 0.02 },
+    /** 生命低于阈值：屏幕边缘持续暗红脉动 */
+    lowHp: { strength: 0.5, rate: 1.5 },
+    /** 死亡：画面变灰 + 放慢 */
+    death: { desat: 1.0, fade: 0.6, timeScale: 0.35 },
+    /** 方向弧形指示 */
+    arc: { life: 0.6, radius: 0.36, spreadDeg: 44, pool: 4 },
+  },
 });

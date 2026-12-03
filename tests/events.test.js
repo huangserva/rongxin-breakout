@@ -16,7 +16,7 @@ import { idle, aimAt, freezeEntity, collectEvents } from './helpers.js';
 const W = CONFIG.weapon;
 
 function setup(targetX = -5, targetZ = 0) {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   game.teleport(0, 12, 0);
   freezeEntity(game, 'target-1', targetX, targetZ);
   const target = game.getEntities().find((e) => e.id === 'target-1');
@@ -186,7 +186,7 @@ test('换弹开始与完成事件、空仓事件', () => {
 });
 
 test('闪避事件只在真正触发时产生', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   game.teleport(0, 0, 0);
 
   // 冷却期间反复按：只有第一次产生事件
@@ -197,7 +197,7 @@ test('闪避事件只在真正触发时产生', () => {
 });
 
 test('重置后事件队列是空的；不推进逻辑就不会产生事件', () => {
-  const game = createGame({ seed: 1 });
+  const game = createGame({ seed: 1, targets: true });
   assert.equal(game.drainEvents().length, 0, '新开一局不应该有事件');
   game.step(FIXED_DT, idle({ fire: true }));
   const first = game.drainEvents();
@@ -210,7 +210,7 @@ test('重置后事件队列是空的；不推进逻辑就不会产生事件', ()
 
 test('同一串输入产生的事件序列完全一致（确定性）', () => {
   function play() {
-    const game = createGame({ seed: 42 });
+    const game = createGame({ seed: 42, targets: true });
     game.teleport(0, 12, 0);
     const out = [];
     for (let i = 0; i < 120; i++) {
