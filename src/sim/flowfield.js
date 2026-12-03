@@ -23,7 +23,7 @@ const DZ = [0, 0, 1, -1, 1, -1, 1, -1];
 /** 敌人低于这个高度时，低于它的碰撞体挡不住它 */
 const MIN_ENEMY_HEIGHT = 0.8;
 
-export function createFlowField(level, { boundaryMargin = -CONFIG.enemy.navInflate } = {}) {
+export function createFlowField(level, { boundaryMargin = 0 } = {}) {
   const cell = CONFIG.flow.cell;
   const inflate = CONFIG.enemy.navInflate;
   const bounds = level.bounds;
@@ -103,7 +103,9 @@ export function createFlowField(level, { boundaryMargin = -CONFIG.enemy.navInfla
     // 还没算过距离场：全部标成「走不到」，不要留一堆假的 0
     dist.fill(Infinity);
 
-    // 地图之外
+    // 地图之外。注意这里不能用负的 margin 去「收缩」地图：isInsideMap 的 margin 是允许的误差，
+    // 负值会把通道口那条墙厚带（区域与通道的交界）也算成地图外，通道就和区域断开了。
+    // 贴近墙的格子由下面的碰撞体膨胀负责标成不可走。
     for (let iz = 0; iz < rows; iz++) {
       const cz = bounds.minZ + (iz + 0.5) * cell;
       for (let ix = 0; ix < cols; ix++) {
@@ -257,7 +259,10 @@ export function createFlowField(level, { boundaryMargin = -CONFIG.enemy.navInfla
       }
       if (nd >= here) continue;
       const inv = k >= 4 ? Math.SQRT1_2 : 1;
-      const drop = here - nd;
+      // 自己这一格走不到（被挤到了膨胀带里），邻格却走得到：只认方向，权重都给 1。
+      // 不能用 here - nd：Infinity - 有限值会让加权和变成 ±Infinity，再相除就是 NaN，
+      // 敌人的移动方向一旦变成 NaN 就再也恢复不了。
+      const drop = here === Infinity ? 1 : here - nd;
       sumX += DX[k] * inv * drop;
       sumZ += DZ[k] * inv * drop;
       if (nd < bestDist) {
@@ -275,7 +280,7 @@ export function createFlowField(level, { boundaryMargin = -CONFIG.enemy.navInfla
     }
 
     const len = Math.hypot(sumX, sumZ);
-    if (len > 1e-6) {
+    if (len > 1e-6 && Number.isFinite(len)) {
       out.x = sumX / len;
       out.z = sumZ / len;
     } else {

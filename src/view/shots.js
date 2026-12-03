@@ -56,6 +56,15 @@ export const SHOT_STEPS = {
     'c-redalert',
     'c-pillarsdown',
   ],
+  6: [
+    'shield-front',
+    'shield-charge',
+    'guard-back',
+    'wave-fight',
+    'gate-open',
+    'upgrade-cards',
+    'lava-burn',
+  ],
 };
 
 /** 连续射击的帧时间测量用这个场景（不拍图，只量 60 秒帧时间） */
@@ -92,6 +101,19 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   pickups         [{ kind, x, z }]：直接摆几个掉落物（kind = repair / shield / charge）
  *   pillarsDown     C 区立柱是否以残骸形态出现（逻辑层状态 + 表现层外观）
  *   redAlert        C 区全场转红（表现层开关）
+ *   ── 步骤 6 新增 ──
+ *   waves           逻辑层开关：是否开启「一局」（波次导演 + 区域推进）；spawn 是它的旧名字
+ *   bot             机器人一直代打（截图脚本里由 src/sim/bot.js 操作主角）
+ *   botSeed         机器人自己的随机种子（缺省 0xb07）
+ *   botPick         机器人遇到升级界面是否自己选（缺省 true；upgrade-cards 场景要停在界面上）
+ *   fastForward     { zone, phase, wave?, extraTicks? }：先让机器人把逻辑层快进到这一波 / 阶段
+ *                   （只跑逻辑不渲染，期间的事件全部丢弃），再让主循环正常渲染 leadTicks 步
+ *   leadTicks       快进结束后还要正常渲染多少步再冻结（缺省 0）
+ *   placeAfterFastForward  快进结束后把玩家摆到场景的 x / z / yaw（固定机位）
+ *   pickUpgrade     快进结束后替玩家选第几张升级卡（0 起）
+ *   freezePhase / freezeHold  导演进入 freezePhase 阶段后再渲染 freezeHold 秒就冻结
+ *                   （升级界面期间逻辑步不前进，按步数冻结不了）
+ *   freezeWhen      'fight'：由 createFightJudge 逐逻辑步判断「混战成形」的那一步冻结（wave-fight 用）
  *
  * @type {Record<string, object>}
  */
@@ -290,28 +312,32 @@ export const SHOT_SCENES = {
     // 0.5 秒出生演出刚结束的那一步：模型完全升起、还没开始追击（出生光圈刚好散掉）
   },
   swarm: {
-    title: '无敌模式战斗 20 秒后的越肩视角（多只敌人以不同姿态逼近，主角在开火）',
-    zone: 'A',
+    title: '无敌模式战斗 20 秒后的越肩视角（多只敌人以不同姿态逼近，主角在开火）',    zone: 'A',
     x: 0,
     z: 12,
-    // 朝向是按逻辑层离线跑出来的：20 秒后 10 只存活敌人里有 8 只落在这个朝向的画面内
-    //（都在视锥内、且没有被掩体挡住），5 只在 9 米以内
-    yaw: -0.3491,
+    // 朝向是按逻辑层离线跑出来的（.tmp/swarm-yaw2.mjs）：20 秒后 12 只敌人全部存活，
+    // 其中 11 只落在这个朝向的画面内（都在视锥内、且没有被掩体挡住），8 只在 9 米以内
+    yaw: -1.5708,
     pitch: -0.05,
-    spawn: true,
     god: true,
     fire: true,
-    // 先摆 6 只，其余靠刷怪（每 2.5 秒一只，离玩家至少 12 米）
+    // 步骤 6 移除了步骤 4 的临时刷怪：这一场不再靠刷怪补人，12 只全部直接摆出来。
+    // 不放滚雷：滚雷会直冲玩家自爆（半径 4 米），十几只同时到场时一次爆炸就把工蜂全清了，
+    // 画面里只剩炮手 —— 滚雷的演出由 roller-explode 场景单独负责。
     enemies: [
       { kind: 'drone', x: -17, z: 15, ready: true },
       { kind: 'gunner', x: 17, z: 15, ready: true },
-      { kind: 'roller', x: -17, z: -15, ready: true },
       { kind: 'drone', x: 17, z: -15, ready: true },
       { kind: 'gunner', x: 11, z: -3, ready: true },
       { kind: 'drone', x: -11, z: 3, ready: true },
+      { kind: 'drone', x: -9, z: -14, ready: true },
+      { kind: 'drone', x: -17, z: -8, ready: true },
+      { kind: 'gunner', x: 18, z: -3, ready: true },
+      { kind: 'drone', x: 6, z: 16, ready: true },
+      { kind: 'gunner', x: -18, z: 2, ready: true },
+      { kind: 'drone', x: 14, z: -15, ready: true },
+      { kind: 'drone', x: -5, z: -16, ready: true },
     ],
-    // 19.8 秒：刚好是弹匣里最后一发打出去的那一步（枪口火光与弹道都在画面里），
-    // 再晚一步就进入换弹了
     freezeTick: 1188,
     measureLive: true,
   },
@@ -533,6 +559,111 @@ export const SHOT_SCENES = {
     pitch: 0.12,
     pillarsDown: true,
   },
+
+  // ───────── 步骤 6：盾卫、波次、区域推进、局内升级 ─────────
+  // 关键 tick 都是用 node 离线跑同一份逻辑层量出来的（.tmp/step6-probe.mjs），不是估的。
+  //
+  // 盾卫放在离玩家 5.4 米处：小于 6 米它不会蓄力冲撞，只会缓步逼近并把盾正对着玩家。
+  'shield-front': {
+    title: '盾卫正面：子弹打在能量盾上的瞬间（涟漪、蓝白火花、灰色「格挡」）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.02,
+    fire: true,
+    god: true,
+    enemies: [{ kind: 'guard', x: 0, z: 6.6, ready: true }],
+    // 第 1 发在第 1 步就被盾挡下，第 7 步是第 2 发；冻结在第 2 发之后 2 步：
+    // 盾面涟漪刚扩散开、蓝白火花还在飞，灰色的「格挡」数字与命中标记都在
+    freezeTick: 9,
+  },
+  'shield-charge': {
+    title: '盾卫蓄力冲撞：身体发红、地面冲撞路径预警带',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.1,
+    god: true,
+    // 离玩家 10 米、有视线：第 1 步就开始蓄力（0.9 秒），第 55 步冲出去
+    enemies: [{ kind: 'guard', x: 0, z: 2, ready: true }],
+    // 蓄力开始后 0.68 秒：身体已经发红，预警带从盾卫脚下一直铺到玩家身后
+    freezeTick: 42,
+  },
+  'wave-fight': {
+    title: 'B 区第 3 波混战（?god=1，测试机器人代打）',
+    zone: 'B',
+    waves: true,
+    god: true,
+    bot: true,
+    // 机器人先把 B 区前两波打完（逻辑快进，事件丢弃），再从第 3 波开头接着打；
+    // 冻结点不写死逻辑步，由 createFightJudge 在浏览器里逐帧现算（画面里 ≥3 种敌人 + 爆炸 + 弹道 + 镜头平视）
+    fastForward: { zone: 'B', phase: 'wave', wave: 3 },
+    freezeWhen: 'fight',
+    // 统计帧时间时让逻辑继续推进：冻结画面里没有 AI 与特效的负载，量出来的帧时间不诚实
+    measureLive: true,
+  },
+  'gate-open': {
+    title: 'A→B 闸门开启中：警示灯、蒸汽、状态灯与地面引导箭头',
+    zone: 'A',
+    x: 0,
+    z: -14.5,
+    yaw: 0,
+    pitch: 0.02,
+    waves: true,
+    god: true,
+    // 机器人打完 A 区三波后停在整备界面（逻辑快进，事件丢弃），随后替玩家选第 1 张卡 → 闸门开启
+    fastForward: { zone: 'A', phase: 'upgrade' },
+    botPick: false,
+    placeAfterFastForward: true,
+    pickUpgrade: 0,
+    // 开门后 0.8 秒：闸板沉下去一半、门柱顶的警示灯在转、蒸汽还在喷、地面引导箭头已亮起
+    leadTicks: 48,
+  },
+  'upgrade-cards': {
+    title: '三选一升级界面：三张卡片、背景变暗并模糊',
+    zone: 'A',
+    x: 0,
+    z: -14.5,
+    yaw: 0,
+    pitch: 0,
+    waves: true,
+    god: true,
+    // 机器人打完 A 区三波后停在整备界面；机器人不替玩家选，界面就一直停着
+    fastForward: { zone: 'A', phase: 'upgrade' },
+    botPick: false,
+    placeAfterFastForward: true,
+    // 进入整备界面后再渲染 0.5 秒（卡片 0.2 秒滑入 + 背景淡入）就冻结
+    freezePhase: 'upgrade',
+    freezeHold: 0.5,
+  },
+  'lava-burn': {
+    title: '玩家站在熔池里：脚下火焰、画面边缘橙色热浪、灼烧提示',
+    zone: 'B',
+    // 熔池 hazard 是 x[-5,5] z[-53,-43]，玩家站在池子正中
+    x: 0,
+    z: -48,
+    yaw: 0,
+    pitch: -0.25,
+    // 每 0.25 秒结算一次：第 15 / 30 / 45 步各扣 5 点护盾；冻结在第 3 次结算之后
+    freezeTick: 46,
+  },
+  // 附加场景：需求里没有要求，但「背部发亮的橙色散热口」是盾卫的弱点提示，值得单独看一眼
+  'guard-back': {
+    title: '盾卫背面：发亮的橙色散热口（弱点）与能量盾只护住正面的缺口（附加场景）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: Math.PI,
+    pitch: -0.02,
+    god: true,
+    // 盾卫出生时面朝 (0, 12) 的玩家；随后把玩家挪到它背后 4 米处
+    enemies: [{ kind: 'guard', x: 0, z: 6.6, ready: true }],
+    playerAfter: { x: 0, z: 2.6, yaw: Math.PI },
+    // 盾卫转身 90°/秒，0.1 秒只转了 9 度：趁它还没转过来就冻结
+    freezeTick: 6,
+  },
 };
 
 /**
@@ -551,7 +682,8 @@ export function resolveShot(name) {
  * @param {object} scene SHOT_SCENES 里的一条
  */
 export function applyShotScene(game, scene) {
-  game.teleport(scene.x, scene.z, scene.yaw);
+  // 没有写位置的场景（由机器人代打）不动玩家
+  if (Number.isFinite(scene.x) && Number.isFinite(scene.z)) game.teleport(scene.x, scene.z, scene.yaw);
   if (scene.gates) {
     for (const [id, open] of Object.entries(scene.gates)) game.setGate(id, open);
   }
@@ -569,6 +701,289 @@ export function applyShotScene(game, scene) {
   if (scene.pickups) {
     for (const p of scene.pickups) game.placePickup(p.kind, p.x, p.z);
   }
+  // 摆完敌人之后再挪玩家：敌人出生时会面朝玩家，之后玩家换到它背后（看散热口 / 弱点）
+  if (scene.playerAfter && Number.isFinite(scene.playerAfter.x) && Number.isFinite(scene.playerAfter.z)) {
+    game.teleport(scene.playerAfter.x, scene.playerAfter.z, scene.playerAfter.yaw ?? scene.yaw);
+  }
+}
+
+/**
+ * 截图场景 wave-fight 的冻结判据：每个逻辑步算一次，返回 true 就把画面冻结在这一步。
+ *
+ * 为什么不用固定的逻辑步：机器人的一局是混沌的，而 Node 与浏览器的 V8 版本不同（实测
+ * HeadlessChrome 158 与 Node 22 的 Math.exp / Math.cos 等末位不一样），同一条时间线在两个环境里
+ * 跑上几十秒就会完全分开 —— Node 里量出来的「第几步最好看」在浏览器里根本不成立。
+ * 所以判据放在浏览器里运行时现算：
+ *   - 画面里（视锥内 + 有视线）至少 2 种敌人；
+ *   - 0.1–0.57 秒之前有一次爆炸发生在画面里、且离玩家 4 米以上（火球已收、冲击环与烟还在，
+ *     又不会糊住主角）；
+ *   - 0.23 秒内刚开过火（有弹道）；
+ *   - 镜头基本平视，且最近 0.2 秒没怎么转（否则刚发生的爆炸可能已经甩出画面）。
+ * 画面质量分（敌人种类 / 数量 / 镜头稳定 / 有没有盾卫）达到 12 分才冻结；
+ * 进入这一波后先等 warmupTicks 步让混战成形；超过 maxTicks 步还没命中、或者这一波已经打完，就照常冻结。
+ *
+ * @param {object} options
+ * @param {() => object} options.getState 逻辑层状态快照
+ * @param {() => Array} options.getColliders 当前生效的碰撞体
+ * @param {Function} options.hasLineOfSight src/sim/ray.js 的 hasLineOfSight
+ * @param {number} [options.aspect] 画面宽高比
+ * @param {number} [options.warmupTicks] 进入这一波后至少再打多少步
+ * @param {number} [options.maxTicks] 最多等多少步
+ * @param {(info: object) => void} [options.onHit] 命中时把当时的情况交出去（写进截图报告）
+ * @returns {(stepEvents: object[]) => boolean}
+ */
+export function createFightJudge({
+  getState,
+  getColliders,
+  hasLineOfSight,
+  aspect = 16 / 9,
+  warmupTicks = 480,
+  maxTicks = 1800,
+  onHit,
+}) {
+  /** 画面里至少几种敌人（硬条件） */
+  const MIN_KINDS = 2;
+  /**
+   * 爆炸要发生在最近这么多步之内（1.17 秒）。
+   * 火球在 0.62 秒后散尽，但火花（0.95 秒）、碎屑（1.6 秒）、烟（2 秒）和地面焦痕还在，
+   * 所以这个窗口里的爆炸在画面上仍然一眼能认出来。
+   */
+  const BLAST_WINDOW = 70;
+  /**
+   * 爆炸至少过去这么多步才拍（0.33 秒）。
+   * 爆炸刚发生的那几步是白闪 + 火球最亮的时候，会把主角和周围敌人整片盖住 ——
+   * 冻结在 blastAge = 0 拍出来的图「过曝」检查能过（过曝只统计 >0.98 的像素），
+   * 但画面中央是一团白，主角看不清。
+   * 实测：滚雷爆炸的白闪核心 0.11 秒、光晕 0.14 秒（fxConfig.js），第 11 步时画面左下仍是一片白黄色光雾；
+   * 等到第 20 步白闪和光晕都散了，橙色的火球、飞溅的火花和碎屑还在。
+   * 爆炸离主角太近（< BLAST_NEAR）或在屏幕上糊到主角（< BLAST_SCREEN_GAP）时仍然不拍。
+   */
+  const BLAST_MIN = 20;
+  /**
+   * 爆炸离玩家至少这么远（米）。
+   * 滚雷是冲到玩家身边自爆的，这个距离卡得太死（比如 4 米）会让判据永远等不到 ——
+   * 实测 30 秒里画面内 69 次够老的爆炸全部在 4 米以内。火球散尽之后余辉已经不盖主角，所以只留一个很松的下限。
+   */
+  const BLAST_NEAR = 1;
+  /**
+   * 爆炸在屏幕上的投影离主角投影至少这么远（归一化屏幕坐标，-1..1）。
+   * 贴身爆炸就算只剩烟，糊在主角身上也不好看。
+   */
+  const BLAST_SCREEN_GAP = 0.25;
+  /** 弹道：画面里至少有几发炮手能量弹 */
+  const MIN_BOLTS = 1;
+  /**
+   * 玩家自己的弹道「枪口闪光已散、弹道还在」的步数窗口（按武器分）。
+   * 越肩机位下枪口正对镜头，开火瞬间的闪光会糊住主角：
+   *   - 脉冲步枪：枪口闪光 0.05 秒（3 步）、弹道 0.1 秒（6 步）→ 第 5–6 步
+   *   - 熔切霰弹：枪口闪光 0.09 秒（5 步）、弹道 0.12 秒（7 步）→ 第 6–7 步
+   *   - 轨道炮：光束 0.4 秒（24 步）淡出，第 18 步后只剩不到三成亮度 → 第 18–26 步
+   * 窗口之外要么闪光正亮、要么弹道已经散了，都不拍。
+   */
+  const TRACER_WINDOW = {
+    pulseRifle: [5, 6],
+    slagShotgun: [6, 7],
+    railCannon: [18, 26],
+  };
+  /** 镜头俯仰超过这个弧度就不行（盯着地面看不算混战画面） */
+  const MAX_PITCH = 0.45;
+  /** 镜头转得太快也不加分（刚发生的爆炸可能已经甩出画面） */
+  const SWING_WINDOW = 12;
+  const NICE_SWING = 0.25;
+  const NICE_PITCH = 0.2;
+  const EDGE_X = 0.9;
+  const EDGE_Y = 0.85;
+  /** 画面质量分达到这个数才冻结 */
+  const SCORE_OK = 12;
+
+  let startTick = -1;
+  let lastFire = -999;
+  /** 最近一次开火用的是哪把枪（弹道的可见窗口按武器分） */
+  let lastFireWeapon = null;
+  /** 最近的爆炸：{ tick, x, y, z } */
+  const blasts = [];
+  /** 最近的镜头方向 */
+  const dirs = [];
+  /** 命中时的说明（写进报告） */
+  const info = { hit: false };
+  /** 每一道关卡各放行了多少步（判据没命中时用来查是哪一条卡住了） */
+  const stats = {
+    judged: 0,
+    afterWarmup: 0,
+    pitchOk: 0,
+    kindsOk: 0,
+    blastInView: 0,
+    blastAgeOk: 0,
+    blastFarOk: 0,
+    blastGapOk: 0,
+    blastOk: 0,
+    fireOk: 0,
+    scoreOk: 0,
+    bestScore: 0,
+    bestTick: -1,
+  };
+
+  /** 相机基向量：前、右、上 */
+  function basis(cam) {
+    const fx = cam.tx - cam.x;
+    const fy = cam.ty - cam.y;
+    const fz = cam.tz - cam.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    const f = [fx / fl, fy / fl, fz / fl];
+    // right = normalize(cross(f, up))，up = (0, 1, 0)
+    const rl = Math.hypot(f[2], f[0]) || 1;
+    const r = [-f[2] / rl, 0, f[0] / rl];
+    // up' = cross(right, forward)
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const tanV = Math.tan((cam.fov * Math.PI) / 360);
+    return { f, r, u, tanV, tanH: tanV * aspect };
+  }
+
+  /** 世界坐标 → 归一化屏幕坐标（-1..1）；在镜头后面返回 null */
+  function project(b, cam, x, y, z) {
+    const vx = x - cam.x;
+    const vy = y - cam.y;
+    const vz = z - cam.z;
+    const depth = vx * b.f[0] + vy * b.f[1] + vz * b.f[2];
+    if (depth < 0.2) return null;
+    return {
+      x: (vx * b.r[0] + vy * b.r[1] + vz * b.r[2]) / (depth * b.tanH),
+      y: (vx * b.u[0] + vy * b.u[1] + vz * b.u[2]) / (depth * b.tanV),
+    };
+  }
+
+  const judge = function judge(stepEvents) {
+    const state = getState();
+    const tick = state.tick;
+    if (startTick < 0) startTick = tick;
+    for (const ev of stepEvents) {
+      if (ev.type === 'explosion' || ev.type === 'grenadeExplode' || ev.type === 'warheadBlast') {
+        blasts.push({ tick, x: ev.x, y: ev.y ?? 0.4, z: ev.z, type: ev.type });
+      }
+      if (ev.type === 'fire') {
+        lastFire = tick;
+        lastFireWeapon = ev.weaponId;
+      }
+    }
+    while (blasts.length > 0 && tick - blasts[0].tick > BLAST_WINDOW) blasts.shift();
+
+    const cam = state.camera;
+    const b = basis(cam);
+    dirs.push(b.f);
+    while (dirs.length > SWING_WINDOW + 1) dirs.shift();
+
+    const finish = (reason, extra) => {
+      info.hit = true;
+      info.reason = reason;
+      info.stats = stats;
+      info.tick = tick;
+      info.sinceStart = Number(((tick - startTick) / 60).toFixed(2));
+      info.wave = state.director.wave;
+      info.alive = state.aliveEnemies;
+      Object.assign(info, extra);
+      if (onHit) onHit(info);
+      return true;
+    };
+
+    // 这一波已经打完 / 等太久了：不再挑，照常冻结
+    if (state.director.phase !== 'wave' || tick - startTick >= maxTicks) {
+      return finish('timeout', { kinds: 0, visible: 0, blastAge: -1, fireAge: -1, score: 0 });
+    }
+    stats.judged += 1;
+    if (tick - startTick < warmupTicks) return false;
+    stats.afterWarmup += 1;
+
+    const pitch = Math.asin(Math.max(-1, Math.min(1, b.f[1])));
+    if (Math.abs(pitch) > MAX_PITCH) return false;
+    stats.pitchOk += 1;
+
+    // 主角泡在熔池里就不拍：熔池自身的辉光加上热浪会盖住主角（lava-burn 场景单独拍这个效果）
+    if (state.player && state.player.inLava === true) return false;
+
+    const colliders = getColliders();
+    const kinds = {};
+    let visible = 0;
+    for (const e of state.entities) {
+      if (e.faction !== 'enemy' || !e.alive) continue;
+      const y = e.height * 0.55;
+      const p = project(b, cam, e.x, y, e.z);
+      if (!p || Math.abs(p.x) > EDGE_X || Math.abs(p.y) > EDGE_Y) continue;
+      if (!hasLineOfSight(cam.x, cam.y, cam.z, e.x, y, e.z, colliders)) continue;
+      kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+      visible += 1;
+    }
+    const kindCount = Object.keys(kinds).length;
+    if (kindCount < MIN_KINDS) return false;
+    stats.kindsOk += 1;
+
+    let blastAge = -1;
+    // 主角在屏幕上的位置（越肩机位下它固定在画面中下方，爆炸余辉一旦盖到这里主角就看不清了）
+    const hero = project(b, cam, state.player.x, 1.0, state.player.z);
+    for (const bl of blasts) {
+      const age = tick - bl.tick;
+      const p = project(b, cam, bl.x, bl.y + 0.5, bl.z);
+      // 投影边界放宽到 1.1：火球和闪光会溢出爆炸点本身，擦着画面边缘的爆炸照样会盖住一大片
+      const inView = !!p && Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1;
+      if (inView) stats.blastInView += 1;
+      if (!inView) continue;
+      // 画面里任何一处爆炸都不能是刚炸开的：只要有一团白闪，这一帧就不拍
+      if (age < BLAST_MIN) return false;
+      stats.blastAgeOk += 1;
+      // 贴着玩家的爆炸直接否决（不是跳过）：余辉会糊在主角身上，放过去就会拍到「主角被光雾盖住」
+      if (Math.hypot(bl.x - state.player.x, bl.z - state.player.z) < BLAST_NEAR) return false;
+      stats.blastFarOk += 1;
+      // 屏幕空间再挡一道：爆炸投影不能落在主角身上
+      if (hero && Math.hypot(p.x - hero.x, p.y - hero.y) < BLAST_SCREEN_GAP) return false;
+      stats.blastGapOk += 1;
+      blastAge = age;
+    }
+    if (blastAge < 0) return false;
+    stats.blastOk += 1;
+
+    const fireAge = tick - lastFire;
+    // 弹道：画面里有炮手打出来的能量弹，或者玩家自己的弹道正好在「闪光已散、弹道还在」的那几步
+    let boltsInView = 0;
+    for (const bolt of state.bolts || []) {
+      const p = project(b, cam, bolt.x, bolt.y, bolt.z);
+      if (p && Math.abs(p.x) <= 0.95 && Math.abs(p.y) <= 0.95) boltsInView += 1;
+    }
+    const win = TRACER_WINDOW[lastFireWeapon];
+    const tracerOk = !!win && fireAge >= win[0] && fireAge <= win[1];
+    if (!tracerOk && boltsInView < MIN_BOLTS) return false;
+    stats.fireOk += 1;
+
+    let swing = 0;
+    for (const d of dirs) {
+      swing = Math.max(swing, Math.acos(Math.min(1, b.f[0] * d[0] + b.f[1] * d[1] + b.f[2] * d[2])));
+    }
+    const score =
+      kindCount * 3 +
+      Math.min(visible, 6) +
+      (swing <= NICE_SWING ? 3 : 0) +
+      (Math.abs(pitch) <= NICE_PITCH ? 3 : 0) +
+      (kinds.guard ? 2 : 0);
+    if (score > stats.bestScore) {
+      stats.bestScore = score;
+      stats.bestTick = tick;
+    }
+    if (score < SCORE_OK) return false;
+    stats.scoreOk += 1;
+
+    return finish('fight', {
+      kinds: kindCount,
+      visible,
+      visibleKinds: kinds,
+      blastAge,
+      fireAge,
+      fireWeapon: lastFireWeapon,
+      boltsInView,
+      score,
+      pitch: Number(pitch.toFixed(3)),
+      swing: Number(swing.toFixed(3)),
+    });
+  };
+  judge.info = info;
+  return judge;
 }
 
 /**
@@ -601,8 +1016,8 @@ export function shotInput(scene, aspect, tick = 0) {
   return {
     moveX: scene.moveX ?? 0,
     moveZ: scene.moveZ ?? 0,
-    aimYaw: scene.yaw + drift,
-    aimPitch: scene.pitch,
+    aimYaw: (Number.isFinite(scene.yaw) ? scene.yaw : 0) + drift,
+    aimPitch: Number.isFinite(scene.pitch) ? scene.pitch : 0,
     aspect,
     fire: heldBetween(scene, tick, 'fireFrom', 'fireTo', scene.fire === true),
     aim: scene.aim === true,

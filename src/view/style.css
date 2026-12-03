@@ -116,6 +116,20 @@ body {
   top: -7px;
 }
 
+/* 弱点扫描暴击：黄色 */
+#crosshair .hitmarker.crit i {
+  background: #f2c230;
+  height: 13px;
+  top: -6.5px;
+}
+
+/* 被能量盾挡下：灰色 */
+#crosshair .hitmarker.blocked i {
+  background: #8fa3b3;
+  height: 11px;
+  top: -5.5px;
+}
+
 /* ── 伤害数字（对象池：节点固定，位置与透明度每帧改） ── */
 #hud-damage {
   position: fixed;
@@ -138,6 +152,24 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   will-change: transform, opacity;
+}
+
+/* 弱点扫描暴击：黄色并放大 */
+#hud-damage .dmg.crit {
+  font-size: 30px;
+  color: #f2c230;
+  text-shadow: 0 0 6px rgba(242, 194, 48, 0.55), 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+/* 被能量盾挡下：灰色的「格挡」（比数字略小，但要一眼能看清） */
+#hud-damage .dmg.blocked {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #b6c6d2;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 1),
+    0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
 /* ── 右下角：脉冲雷冷却圆环 + 武器栏（三把枪的名称与弹匣，当前武器高亮）+ 换弹进度 ── */

@@ -9,11 +9,13 @@
  *
  * 网址参数（见 src/params.js）：
  *   ?zone=A|B|C   ?seed=数字   ?fx=low|mid|high   ?whitebox=1   ?debug=1   ?shot=场景名
- *   ?spawn=0（关刷怪）  ?god=1（无敌）  ?targets=1（放回 A 区靶机）
+ *   ?waves=0（沙盒）  ?god=1（无敌）  ?targets=1（放回 A 区靶机）
  *   ?pillarsdown=1（C 区立柱残骸）  ?redalert=1（C 区全场转红）
  */
 
 import { createGame } from './sim/game.js';
+import { createBot, botInput } from './sim/bot.js';
+import { hasLineOfSight } from './sim/ray.js';
 import { FIXED_DT, CONFIG } from './sim/config.js';
 import { FX } from './view/fx/fxConfig.js';
 import { createInput } from './input/keyboardMouse.js';
@@ -42,6 +44,7 @@ import {
   shotInput,
   SHOT_SEED,
   SHOT_SETTLE_FRAMES,
+  createFightJudge,
 } from './view/shots.js';
 
 const params = parseParams(window.location.search);
@@ -59,7 +62,7 @@ const demo = platform.demo && !shot;
 const touch = platform.touch && !shot && !demo;
 const soundEnabled = !demo || platform.sound;
 const clean = platform.clean || query.get('clean') === '';
-const direct = demo || ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert']
+const direct = demo || ['zone', 'boss', 'debug', 'waves', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert']
   .some((key) => query.has(key)) || clean;
 const settings = demo ? { ...DEFAULTS, quality: platform.quality } : loadSettings(platform.quality);
 const menuGame = createGame({ startZone: 'A' });
@@ -72,8 +75,9 @@ const gameOptions = { // [ui-audio]
   seed: shot ? SHOT_SEED : params.seed,
   startZone: shot ? shot.zone : params.zone,
   // 截图场景按场景定义开关；普通游玩默认开刷怪、移除靶机（?spawn=0 / ?god=1 / ?targets=1 可改）
-  spawn: shot ? shot.spawn === true : params.spawn,
-  god: shot ? shot.god === true : params.god,
+  waves: shot ? (shot.waves ?? shot.spawn) === true : params.waves,
+  // 演示沿用正式波次与闸门规则，默认开启无敌，避免无人录制中断。
+  god: shot ? shot.god === true : params.god || (demo && params.waves && !query.has('god')),
   targets: shot ? shot.targets === true : params.targets,
   pillarsDown: shot ? shot.pillarsDown === true : params.pillarsDown,
 };
@@ -128,6 +132,7 @@ const session = createSession({
   getGame: () => game,
   newRun(difficulty, training) {
     game = createGame({ ...gameOptions, difficulty, training });
+    input.resetRoute?.(game);
     window.__rongxin.game = game;
     resetView = true;
   },
@@ -208,7 +213,45 @@ let frameMs = 0;
 let frameCount = 0;
 
 /** 截图场景：逻辑步走到这个数之后冻结画面（不再推进逻辑，特效时间也停住） */
-const freezeTick = shot && Number.isFinite(shot.freezeTick) ? shot.freezeTick : null;
+let freezeTick = shot && Number.isFinite(shot.freezeTick) ? shot.freezeTick : null;
+const freezePhase = shot?.freezePhase;
+let phaseHoldLeft;
+let shotBot;
+let freezeJudge;
+const freezeReached = () =>
+  (freezeTick !== null && game.getTick() >= freezeTick) ||
+  (phaseHoldLeft !== undefined && phaseHoldLeft <= 0);
+
+function prepareShot() {
+  applyShotScene(game, shot);
+  if (shot.bot || shot.fastForward) {
+    const bot = createBot({ seed: shot.botSeed, pickUpgrades: shot.botPick !== false });
+    if (shot.fastForward) {
+      const target = shot.fastForward;
+      let extra = target.extraTicks ?? 0;
+      let reached = false;
+      for (let i = 0; i < 15 * 60 * 60; i++) {
+        const director = game.getState().director;
+        reached ||= director.zone === target.zone && director.phase === target.phase &&
+          (target.wave === undefined || director.wave === target.wave);
+        if (reached && extra-- <= 0) break;
+        game.step(FIXED_DT, botInput(bot, game, FIXED_DT, aspect));
+        game.drainEvents();
+      }
+      if (!reached) console.warn(`[shots] 机器人没能快进到 ${JSON.stringify(target)}`);
+      if (!shot.freezeWhen && !freezePhase) freezeTick = game.getTick() + (shot.leadTicks ?? 0);
+      if (shot.placeAfterFastForward) game.teleport(shot.x, shot.z, shot.yaw);
+      if (Number.isInteger(shot.pickUpgrade)) game.chooseUpgrade(shot.pickUpgrade);
+    }
+    if (shot.bot) shotBot = bot;
+  }
+  if (shot.freezeWhen === 'fight') {
+    freezeJudge = createFightJudge({
+      getState: () => game.getState(), getColliders: () => game.getColliders(), hasLineOfSight,
+      aspect, onHit(info) { window.__shotJudge = info; },
+    });
+  }
+}
 let frozenFrames = 0;
 
 /** 截图脚本请求的帧时间 / 像素统计 */
@@ -266,11 +309,36 @@ function finishMeasure(mr, now) {
       dead: state.player.dead,
       bolts: state.bolts.length,
       options: state.options,
+      zone: state.zone,
+      gates: state.gates,
+      director: state.director,
+      upgrades: state.upgrades.levels,
+      inLava: state.player.inLava,
+      judge: window.__shotJudge ?? null,
     },
     audio: { ...audio.stats(), score: liveMix.stats() }, // [ui-audio]
     sfx: { ...sfx.counts },
     report: view.report,
   });
+}
+
+function syncDirector(state, events) {
+  const director = state.director;
+  session.setWave(director.enabled && {
+    current: director.wave || (director.phase === 'countdown' ? 1 : undefined),
+    total: director.waves,
+    remaining: director.remaining,
+    intermission: director.phase !== 'wave' && director.phase !== 'core',
+    phase: director.phase,
+  });
+  for (const event of events) {
+    if (event.type === EVENT.WAVE_START) session.ui.queueNotice(`第 ${event.wave} 波 · ${event.count} 个敌人`);
+    if (event.type === EVENT.WAVE_CLEARED) {
+      session.ui.queueNotice(`第 ${event.wave} 波已清除${event.last ? ' · 区域已肃清' : ''}`);
+    }
+    if (event.type === EVENT.GATE_OPEN) session.ui.queueNotice(`闸门已开启 · 前往${event.nextZoneName}`);
+    if (event.type === EVENT.GATE_CLOSE) session.ui.queueNotice('身后的闸门已关闭');
+  }
 }
 
 function frame(now) {
@@ -311,25 +379,34 @@ function frame(now) {
   // 截图脚本统计帧时间时，有些场景（swarm）要求逻辑继续推进：
   // 冻结画面里没有 AI 与特效的负载，量出来的帧时间不诚实。
   const measureLive = measureRequest !== null && shot && shot.measureLive === true;
-  let frozen = freezeTick !== null && game.getTick() >= freezeTick && !measureLive;
+  let frozen = freezeReached() && !measureLive;
+  const judgedEvents = [];
   let steps = 0;
   if (!frozen && !lifecycle.blocked && session.flow.state === 'playing') { // [ui-audio]
     // [ui-audio] 只缩放累加时间，模拟持续使用固定步长。旧截图保持相同定帧语义。
     accumulator += (shot ? frameDt : hitstop.advance(frameDt)) * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
-      // 截图场景喂脚本化输入，普通游玩喂真实输入
-      if (!session.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample(FIXED_DT))) break; // [ui-audio]
+      const packet = shotBot ? botInput(shotBot, game, FIXED_DT, aspect)
+        : shot ? shotInput(shot, aspect, game.getTick()) : input.sample(FIXED_DT);
+      if (!session.step(FIXED_DT, packet)) break;
       accumulator -= FIXED_DT;
       steps += 1;
-      if (!shot && game.isPlayerDead()) break; // [ui-audio]
-      if (freezeTick !== null && game.getTick() >= freezeTick && !measureLive) {
+      if (freezeJudge) {
+        const events = game.drainEvents();
+        judgedEvents.push(...events);
+        if (freezeJudge(events)) {
+          freezeTick = game.getTick();
+          freezeJudge = null;
+        }
+      }
+      if (game.isUpgrading() || (!shot && game.isPlayerDead()) || (freezeReached() && !measureLive)) {
         accumulator = 0;
         break;
       }
     }
     // 补满 5 步还有积压：直接丢掉，宁可慢也不要越追越慢
     if (accumulator >= FIXED_DT) accumulator = 0;
-    frozen = freezeTick !== null && game.getTick() >= freezeTick && !measureLive;
+    frozen = freezeReached() && !measureLive;
   } else {
     accumulator = 0;
     frozenFrames += 1;
@@ -339,10 +416,23 @@ function frame(now) {
   // 整帧只取一次完整状态快照，后面所有表现层共用这一份
   // [ui-audio]
   const batch = game.drainEvents();
-  const events = resetView ? [{ type: EVENT.RESTART }, ...batch] : batch;
+  const events = judgedEvents.concat(batch);
+  if (resetView) events.unshift({ type: EVENT.RESTART });
+  for (const event of events) {
+    if (event.type === EVENT.DESTROY && event.kind === 'guard') event.elite = true;
+  }
   resetView = false;
   const state = game.getState();
+  if (freezePhase && state.director.phase === freezePhase && phaseHoldLeft === undefined) {
+    phaseHoldLeft = shot.freezeHold ?? 0;
+  }
+  if (phaseHoldLeft > 0) phaseHoldLeft -= frameDt;
+
+  syncDirector(state, events);
   session.update(state, events, frameDt);
+  if (state.director.offer && !shotBot?.pickUpgrades && session.showUpgradeChoice(state.director.offer) && demo) {
+    session.chooseUpgrade(input.chooseUpgrade(state.director.offer));
+  }
   // 声音按与相机的距离衰减、按相对相机的左右方位做声像：先告诉音频层相机在哪
   if (view.listener) {
     const l = view.listener();
@@ -353,8 +443,9 @@ function frame(now) {
   if (soundEnabled) {
     sfx.handleEvents(events);
     liveMix.events(events);
-    liveMix.update(state, session);
   }
+  if (!shot && events.some((event) => event.type === EVENT.VICTORY)) session.onRunEnd('victory');
+  if (soundEnabled) liveMix.update(state, session);
   if (!shot && session.flow.state === 'playing') applyHitstop(events, hitstop);
   if (events.some((event) => event.type === EVENT.RESTART)) hud.clear(); // [ui-audio]
   hud.handleEvents(events);
@@ -376,14 +467,11 @@ function frame(now) {
       session.ui.queueNotice(`已自动切换至${QUALITY[next].label}画质`);
     }
   }
-  const renderState = session.presentation(state, renderDt, aspect, menuState);
-  view.render(renderState, alpha, renderDt);
-  hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
-
+  const restarting = events.some((event) => event.type === EVENT.RESTART);
   // 闸门状态变了才通知表现层
   for (const id of Object.keys(state.gates)) {
     if (state.gates[id] !== gateSnapshot[id]) {
-      view.setGate(id, state.gates[id]);
+      view.setGate(id, state.gates[id], restarting);
       gateSnapshot[id] = state.gates[id];
     }
   }
@@ -393,6 +481,10 @@ function frame(now) {
     view.setPillarsDown(pillarsDownNow);
     pillarsDownSnapshot = pillarsDownNow;
   }
+
+  const renderState = session.presentation(state, renderDt, aspect, menuState);
+  view.render(renderState, alpha, renderDt);
+  hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
 
   if (frameDt > 0) {
     const instant = 1 / frameDt;
@@ -430,7 +522,8 @@ function frame(now) {
   }
 
   // 画面稳定之后才通知截图脚本（冻结场景要等冻结后的几帧也画完）
-  if (shot && frameCount >= SHOT_SETTLE_FRAMES && (freezeTick === null || frozenFrames >= 6)) {
+  const needsFreeze = freezePhase || freezeTick !== null || freezeJudge;
+  if (shot && frameCount >= SHOT_SETTLE_FRAMES && (!needsFreeze || frozenFrames >= 6)) {
     window.__shotReady = true;
   }
 }
@@ -448,9 +541,10 @@ async function start() {
   debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
   debugHud.setVisible(params.debug && !shot && !clean && !platform.minimalHud);
   if (soundEnabled) view.setFootstepHandler((side) => sfx.footstep(side, game.getPlayerSpeed()));
-  if (shot) applyShotScene(game, shot);
+  for (const [id, open] of Object.entries(gateSnapshot)) view.setGate(id, open, true);
   window.addEventListener('resize', syncViewport);
   syncViewport();
+  if (shot) prepareShot();
   window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session, liveMix, platform };
   if (clean) session.ui.setClean(true);
   session.ready();

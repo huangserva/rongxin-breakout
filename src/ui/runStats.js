@@ -14,9 +14,9 @@ export function rateRun({ time, damage, accuracy }) {
 }
 
 export function createRunStats() {
-  let shots, hits, damage, lastKill, streak, maxStreak, epoch, killBase, upgrades;
+  let shots, hits, damage, lastKill, streak, maxStreak, epoch, killBase, upgrades, wavesCleared;
   const reset = (time = 0, kills = 0) => {
-    shots = hits = damage = streak = maxStreak = 0;
+    shots = hits = damage = streak = maxStreak = wavesCleared = 0;
     lastKill = -Infinity;
     epoch = time;
     killBase = kills;
@@ -33,6 +33,8 @@ export function createRunStats() {
           shots += 1;
           if (event.pellets?.some((pellet) => pellet.hit?.entityId) ||
               event.pierce?.hits?.length || event.hit?.entityId) hits += 1;
+        } else if (event.type === EVENT.WAVE_CLEARED) {
+          wavesCleared += 1;
         } else if (event.type === EVENT.HURT) {
           damage += event.applied ?? event.amount;
         } else if (event.type === EVENT.DESTROY &&
@@ -52,6 +54,7 @@ export function createRunStats() {
         accuracy: shots > 0 ? hits / shots : null,
         damage,
         maxStreak,
+        wavesCleared,
         zone: state.zone?.name,
         upgrades: upgrades?.slice() ?? null,
       };

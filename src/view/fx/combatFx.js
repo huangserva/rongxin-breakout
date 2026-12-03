@@ -901,6 +901,8 @@ export function createCombatFx({
   }
 
   function onHitEntity(ev) {
+    // 被盾卫的能量盾挡下：蓝白火花与盾面涟漪由 enemyFx 的 SHIELD_BLOCK 负责，这里不重复画
+    if (ev.blocked) return;
     const th = FX.targetHit;
     const p = ev.point;
     const n = _n.set(ev.normal.x, ev.normal.y, ev.normal.z).normalize();

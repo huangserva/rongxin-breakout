@@ -1,3 +1,4 @@
+import { botInput, createBot } from '../sim/bot.js';
 import { angleDelta, wrapAngle } from '../sim/camera.js';
 import { circleHitsAny } from '../sim/collision.js';
 import { CONFIG, AIM_PITCH_MIN, AIM_PITCH_MAX } from '../sim/config.js';
@@ -87,21 +88,20 @@ function chooseMovement(player, dx, dz, distance, enemies, colliders, hazards, d
 export function createAutopilot(game, difficulty = 'demo') {
   const style = Object.prototype.hasOwnProperty.call(STYLES, difficulty) ? STYLES[difficulty] : STYLES.demo;
   let aspect = 16 / 9;
+  let progressionBot;
   // 区域与通道的交界沿实墙判定净宽，避免分别收缩两个区域而断路。
-  const route = createFlowField(game.level, { boundaryMargin: 0 });
+  let route = createFlowField(game.level, { boundaryMargin: 0 });
   const direction = {};
   const preview = { points: [], land: {} };
   let routeColliders;
   let region;
   let destination;
   let enteredAt;
-  let enteredKills;
 
   function enterRegion(id, state) {
     region = id;
     destination = undefined;
     enteredAt = state.time;
-    enteredKills = state.kills;
   }
 
   function travel(state, colliders) {
@@ -114,8 +114,7 @@ export function createAutopilot(game, difficulty = 'demo') {
     }
     const next = NEXT_ZONE[region];
     const elapsed = state.time - enteredAt;
-    if (!destination && next && elapsed >= 12 &&
-        (!state.options.spawn || state.kills - enteredKills >= 2 || elapsed >= 22)) {
+    if (!destination && next && elapsed >= 12) {
       const gate = game.level.gates.find((item) => item.corridor === region + next);
       if (gate && state.gates[gate.id]) destination = next;
     }
@@ -130,13 +129,25 @@ export function createAutopilot(game, difficulty = 'demo') {
     return move.reachable ? move : null;
   }
 
+  function resetRoute(nextGame = game) {
+    if (nextGame.level !== game.level) {
+      route = createFlowField(nextGame.level, { boundaryMargin: 0 });
+      routeColliders = undefined;
+    }
+    game = nextGame;
+    region = undefined;
+    progressionBot = createBot({ seed: game.getState().seed, pickUpgrades: false, reposition: true });
+  }
+  resetRoute();
+
   return {
     setAspect(value) {
       if (Number.isFinite(value) && value > 0) aspect = value;
     },
     setAim() {},
     isLocked: () => false,
-    resetRoute() { region = undefined; },
+    resetRoute,
+    chooseUpgrade(options) { return progressionBot.rng.int(0, options.length - 1); },
     sample(dt = 1 / 60) {
       const state = game.getState();
       const { player, camera, entities, weapon, arsenal, grenade, dodge, time } = state;
@@ -144,6 +155,13 @@ export function createAutopilot(game, difficulty = 'demo') {
       if (player.dead) return idle;
 
       const enemies = entities.filter(isActiveEnemy);
+      if (state.director.enabled && (
+        style === STYLES.demo || state.director.phase === 'travel' || state.director.phase === 'core' ||
+        enemies.some((enemy) => enemy.kind === 'guard')
+      )) {
+        return botInput(progressionBot, game, dt, aspect);
+      }
+      if (state.director.enabled && state.zone.kind === 'zone' && state.zone.id !== region) enterRegion(state.zone.id, state);
       const colliders = game.getColliders();
       let nearest;
       let nearestVisible;
@@ -163,7 +181,7 @@ export function createAutopilot(game, difficulty = 'demo') {
 
       const target = nearestVisible || nearest;
       const visible = target !== undefined && target === nearestVisible;
-      const transit = travel(state, colliders);
+      const transit = state.director.enabled ? null : travel(state, colliders);
       const desiredWeapon = visible ? preferredWeapon(target, closestVisible) : weapon.id;
       const selectedWeapon = arsenal.slots.find((slot) => slot.id === desiredWeapon);
       const switchWeapon = desiredWeapon !== weapon.id && !arsenal.switching && !weapon.charging

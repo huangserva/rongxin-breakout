@@ -308,13 +308,15 @@ test('死亡与重开：生命归零进入死亡状态、输入失效；重开�
   assert.ok(state.player.z < spawn.z - 0.5, '重开后应该能正常移动');
 });
 
-// ───────────────────────── 临时刷怪 ─────────────────────────
+// ───────────────────────── 波次导演（原地站着不动的一局） ─────────────────────────
 
-test('无敌玩家在 A 区原地站 60 秒：无异常、无 NaN、敌人不超上限、不在墙内或地图外', () => {
-  const game = createGame({ seed: 7, god: true, spawn: true });
+test('无敌玩家在 A 区原地站 60 秒：第 1 波 8 只工蜂分批出生，无异常、无 NaN、不在墙内或地图外', () => {
+  const game = createGame({ seed: 7, god: true, waves: true });
   const level = game.level;
   const colliders = game.getColliders();
   const kinds = { drone: 0, gunner: 0, roller: 0 };
+  /** 每个出生批次：第几个逻辑步、这一批几只 */
+  const batches = [];
   let maxAlive = 0;
   let maxTotal = 0;
 
@@ -332,7 +334,7 @@ test('无敌玩家在 A 区原地站 60 秒：无异常、无 NaN、敌人不超
     assert.equal(p.dead, false);
 
     maxAlive = Math.max(maxAlive, state.aliveEnemies);
-    assert.ok(state.aliveEnemies <= CONFIG.spawner.maxAlive, `第 ${i} 步存活敌人 ${state.aliveEnemies} 超过上限`);
+    assert.ok(state.aliveEnemies <= CONFIG.director.maxAlive, `第 ${i} 步存活敌人 ${state.aliveEnemies} 超过上限`);
 
     const entities = game.getEntities();
     let total = 0;
@@ -350,24 +352,49 @@ test('无敌玩家在 A 区原地站 60 秒：无异常、无 NaN、敌人不超
       );
     }
     maxTotal = Math.max(maxTotal, total);
-    assert.ok(total <= CONFIG.spawner.maxAlive + 4, `第 ${i} 步敌人实体数 ${total} 异常（死亡的表现期最多 4 只）`);
+    assert.ok(total <= CONFIG.director.maxAlive + 4, `第 ${i} 步敌人实体数 ${total} 异常（死亡的表现期最多 4 只）`);
 
     for (const ev of game.drainEvents()) {
-      if (ev.type === 'enemySpawn') kinds[ev.kind] += 1;
+      if (ev.type === 'enemySpawn') {
+        kinds[ev.kind] += 1;
+        const last = batches[batches.length - 1];
+        if (last && last.tick === i) last.size += 1;
+        else batches.push({ tick: i, size: 1 });
+      }
       assert.notEqual(ev.type, 'hurt', '无敌时不应该有受伤事件');
     }
   }
 
-  const spawner = game.getSpawner();
-  assert.ok(spawner.spawned >= 14, `60 秒应该刷出不少敌人，实际 ${spawner.spawned}`);
-  // 滚雷会自爆并波及周围的敌人，所以同屏数会上下波动：只要求「顶到过上限」且从不超限
+  const d = game.getDirector();
+  assert.equal(d.phase, 'wave', '站着不动打不完第 1 波，应该一直停在 wave 阶段');
+  assert.equal(d.waveIndex, 0);
+  assert.equal(d.queue.length, 0, '这一波应该已经全部出生');
+  assert.equal(d.spawned, 8, `第 1 波配置是工蜂 ×8，实际出生 ${d.spawned}`);
+  assert.equal(kinds.drone, 8, '第 1 波只有工蜂');
+  assert.equal(kinds.gunner + kinds.roller, 0);
+
+  // 分批：每批 3–5 只，批次间隔 2–3 秒（多等一步的误差）
+  assert.ok(batches.length >= 2, `8 只应该分 2–3 批出生，实际 ${batches.length} 批`);
+  for (let b = 0; b < batches.length; b++) {
+    assert.ok(
+      batches[b].size >= CONFIG.director.batchMin && batches[b].size <= CONFIG.director.batchMax,
+      `第 ${b + 1} 批 ${batches[b].size} 只，超出每批 3–5 只`,
+    );
+    if (b > 0) {
+      const gap = (batches[b].tick - batches[b - 1].tick) * FIXED_DT;
+      assert.ok(
+        gap >= CONFIG.director.batchIntervalMin - 1e-6 && gap <= CONFIG.director.batchIntervalMax + FIXED_DT + 1e-6,
+        `第 ${b} 批与第 ${b + 1} 批间隔 ${gap.toFixed(3)} 秒，超出 2–3 秒`,
+      );
+    }
+  }
+  // 第 1 波在进入区域 2 秒后开始
   assert.ok(
-    maxAlive >= 10 && maxAlive <= CONFIG.spawner.maxAlive,
-    `同屏最多 ${maxAlive} 只，应该逼近上限 ${CONFIG.spawner.maxAlive} 但不超限`,
+    batches[0].tick * FIXED_DT >= CONFIG.director.firstWaveDelay - 1e-6 &&
+      batches[0].tick * FIXED_DT <= CONFIG.director.firstWaveDelay + FIXED_DT + 1e-6,
+    `第 1 波应该从第 2 秒开始，实际 ${(batches[0].tick * FIXED_DT).toFixed(3)} 秒`,
   );
-  assert.ok(kinds.drone > 0 && kinds.gunner > 0 && kinds.roller > 0, `三种敌人都应该出现：${JSON.stringify(kinds)}`);
-  const sum = kinds.drone + kinds.gunner + kinds.roller;
-  const ratio = kinds.drone / sum;
-  assert.ok(ratio > 0.35 && ratio < 0.75, `工蜂占比 ${ratio.toFixed(2)} 应该接近 55%`);
+  assert.ok(maxAlive >= 3 && maxAlive <= CONFIG.director.maxAlive, `同屏最多 ${maxAlive} 只`);
+  assert.ok(maxTotal <= CONFIG.director.maxAlive, `敌人实体数最多 ${maxTotal}`);
   assert.ok(game.getFlow().recomputes <= 60 / CONFIG.flow.updateInterval + 2, '玩家不动时流场最多重算一次');
 });

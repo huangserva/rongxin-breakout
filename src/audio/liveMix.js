@@ -20,7 +20,8 @@ export function createLiveMix(audio) {
       let priority = false;
       let explosion = false;
       for (const event of events) {
-        if (event.type === EVENT.EXPLOSION || event.type === EVENT.GRENADE_EXPLODE) explosion = true;
+        if (event.type === EVENT.EXPLOSION || event.type === EVENT.GRENADE_EXPLODE ||
+            (event.type === EVENT.DESTROY && event.elite)) explosion = true;
         if (event.type === EVENT.FIRE || event.type === EVENT.DAMAGE) priority = true;
         if (event.type === EVENT.ENEMY_SPAWN && audio.ready) {
           audio.synth('enemySpawn', 0.14, (ctx, out, t) => {
@@ -39,9 +40,11 @@ export function createLiveMix(audio) {
       score.update({ mode, zone: mode === 'menu' ? 'A' : state.zone.id,
         alive: state.aliveEnemies, wave: session.wave, phase: session.boss?.phase });
       if (mode === 'playing') {
-        if (lastMode === 'playing' && lastZone !== state.zone.id && state.zone.kind === 'zone') sound('zone');
+        if (!state.director?.enabled && lastMode === 'playing' && lastZone !== state.zone.id && state.zone.kind === 'zone') {
+          sound('zone');
+        }
         for (const id of Object.keys(state.gates)) {
-          if (gates && gates[id] !== state.gates[id]) sound('gate');
+          if (!state.director?.enabled && gates && gates[id] !== state.gates[id]) sound('gate');
         }
         const shield = state.player.shield;
         if (shield > (lastShield ?? shield) && state.player.sinceHurt >= CONFIG.survival.shieldRegenDelay && !shieldCharging) {

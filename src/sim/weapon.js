@@ -27,12 +27,32 @@ import { aimDirection } from './camera.js';
 import { castRay, rayCylinder } from './ray.js';
 import { damageEntity, knockbackEntity } from './entities.js';
 import { EVENT } from './events.js';
+import { NO_MODS } from './upgrades.js';
+import { shieldBlocks, shieldHitPoint } from './enemies.js';
 
 const DEG = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
+}
+
+/**
+ * 局内升级对枪械数值的修正（缺省 mods = 没有升级，数值与配置一致）：
+ *   扩容弹匣  弹匣容量 = 向上取整(基础 × 倍率)
+ *   快速装填  换弹时间 = 基础 × 倍率
+ *   高速供弹  开火间隔 = 1 / (射速 × 倍率)
+ */
+export function magazineSizeOf(def, mods = NO_MODS) {
+  return Math.ceil(def.magazineSize * mods.magazineMul);
+}
+
+export function reloadTimeOf(def, mods = NO_MODS) {
+  return def.reloadTime * mods.reloadMul;
+}
+
+export function fireIntervalOf(def, mods = NO_MODS) {
+  return 1 / (def.fireRate * mods.fireRateMul);
 }
 
 /** 新建一把枪的状态（满弹匣）。数值全部来自 weapons.js 的配置。 */
@@ -288,15 +308,20 @@ function falloffFactor(def, dist) {
   return 1 + (f.minFactor - 1) * k;
 }
 
-/** 开始换弹 */
-export function startReload(weapon, events) {
+/**
+ * 开始换弹
+ * @param {object} [mods] 升级修正系数
+ */
+export function startReload(weapon, events, mods = NO_MODS) {
   if (weapon.reloading) return false;
   const def = WEAPONS[weapon.id];
-  if (weapon.magazine >= def.magazineSize) return false;
+  const size = magazineSizeOf(def, mods);
+  if (weapon.magazine >= size) return false;
+  const duration = reloadTimeOf(def, mods);
   weapon.reloading = true;
-  weapon.reloadLeft = def.reloadTime;
+  weapon.reloadLeft = duration;
   if (events) {
-    events.push(EVENT.RELOAD_START, { weaponId: weapon.id, duration: def.reloadTime });
+    events.push(EVENT.RELOAD_START, { weaponId: weapon.id, duration });
   }
   return true;
 }
@@ -442,6 +467,7 @@ function stepWeapon(weapon, switching, ctx, h, tick, events) {
   const s = def.spread;
   const r = def.recoil;
   const fire = ctx.fire === true;
+  const mods = ctx.mods || NO_MODS;
 
   weapon.sinceShot += h;
   if (weapon.dryFireCooldown > 0) weapon.dryFireCooldown -= h;
@@ -471,11 +497,12 @@ function stepWeapon(weapon, switching, ctx, h, tick, events) {
     if (weapon.reloadLeft <= 1e-9) {
       weapon.reloading = false;
       weapon.reloadLeft = 0;
-      weapon.magazine = def.magazineSize;
-      events.push(EVENT.RELOAD_END, { weaponId: weapon.id, magazineSize: def.magazineSize });
+      const size = magazineSizeOf(def, mods);
+      weapon.magazine = size;
+      events.push(EVENT.RELOAD_END, { weaponId: weapon.id, magazineSize: size });
     }
   } else if (ctx.reload && !switching) {
-    startReload(weapon, events);
+    startReload(weapon, events, mods);
   }
 
   // ── 开火 ──
@@ -496,10 +523,10 @@ function stepWeapon(weapon, switching, ctx, h, tick, events) {
         if (weapon.cooldown <= 0) {
           const spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
           fireOnce(weapon, def, ctx, spreadDeg, tick, events);
-          weapon.cooldown += 1 / def.fireRate;
+          weapon.cooldown += fireIntervalOf(def, mods);
         }
       } else {
-        dryFire(weapon, def, events);
+        dryFire(weapon, def, events, mods);
       }
     }
   }
@@ -513,12 +540,12 @@ function stepWeapon(weapon, switching, ctx, h, tick, events) {
 }
 
 /** 空仓扣扳机：报一次空仓，然后按配置自动换弹 */
-function dryFire(weapon, def, events) {
+function dryFire(weapon, def, events, mods = NO_MODS) {
   if (weapon.dryFireCooldown <= 0) {
     events.push(EVENT.DRY_FIRE, { weaponId: weapon.id });
     weapon.dryFireCooldown = 0.25;
   }
-  if (def.autoReload) startReload(weapon, events);
+  if (def.autoReload) startReload(weapon, events, mods);
 }
 
 /**
@@ -533,7 +560,7 @@ function stepChargeWeapon(weapon, def, fire, ctx, h, tick, events) {
   if (fire) {
     if (weapon.magazine <= 0) {
       cancelCharge(weapon, events, 'empty');
-      dryFire(weapon, def, events);
+      dryFire(weapon, def, events, ctx.mods);
       return;
     }
     if (weapon.cooldown > 0) {
@@ -563,7 +590,7 @@ function stepChargeWeapon(weapon, def, fire, ctx, h, tick, events) {
     weapon.chargeFull = false;
     const spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
     fireOnce(weapon, def, ctx, spreadDeg, tick, events);
-    weapon.cooldown += 1 / def.fireRate;
+    weapon.cooldown += fireIntervalOf(def, ctx.mods);
   } else {
     cancelCharge(weapon, events, 'release');
   }
@@ -676,7 +703,7 @@ function hitInfoOf(hit) {
 }
 
 /** 扣血 + 生成伤害 / 击毁事件（先攒着，等开火事件推出去之后再按顺序推）；返回是否击毁 */
-function damageAndReport(entity, amount, point, tick, out, weaponId) {
+function damageAndReport(entity, amount, point, tick, out, weaponId, crit = false) {
   const result = damageEntity(entity, amount, tick);
   if (!result) return false;
   out.push({
@@ -687,8 +714,10 @@ function damageAndReport(entity, amount, point, tick, out, weaponId) {
     hpLeft: entity.hp,
     killed: result.killed,
     weaponId,
+    crit,
   });
   if (result.killed) {
+    if (entity.ai) entity.ai.deathWeapon = weaponId;
     out.push({
       type: EVENT.DESTROY,
       entityId: entity.id,
@@ -701,6 +730,67 @@ function damageAndReport(entity, amount, point, tick, out, weaponId) {
     });
   }
   return result.killed;
+}
+
+/**
+ * 一次命中打在实体上该结算多少伤害：基础伤害 × 过载弹芯 × 距离衰减 ×（弱点扫描暴击 ×2）。
+ * 只有选了弱点扫描才会掷随机数（没选时不消耗 rng，之前的随机序列不变）。
+ * @returns {number} 伤害值
+ */
+function rollDamage(def, dist, ctx, out) {
+  const mods = ctx.mods || NO_MODS;
+  let damage = def.damage * mods.damageMul * falloffFactor(def, dist);
+  out.crit = false;
+  if (mods.critChance > 0 && ctx.rng.chance(mods.critChance)) {
+    damage *= mods.critMul;
+    out.crit = true;
+  }
+  return damage;
+}
+
+const _roll = { crit: false };
+const _shieldPoint = { x: 0, y: 0, z: 0 };
+
+/**
+ * 子弹被能量盾挡下：把命中点换到盾面上，生成「格挡」事件（灰色命中标记 + 「格挡」数字 + 涟漪 + 金属声）。
+ * @returns {object} 改写后的命中信息
+ */
+function blockOnShield(hit, muzzle, dir, weaponId, pellet, followUps) {
+  const e = hit.entity;
+  shieldHitPoint(e, muzzle, dir, hit.point, _shieldPoint);
+  const info = hitInfoOf(hit);
+  info.surface = 'entity';
+  info.colliderId = null;
+  info.point.x = _shieldPoint.x;
+  info.point.y = _shieldPoint.y;
+  info.point.z = _shieldPoint.z;
+  // 盾面法线：从盾卫中心指向命中点（水平方向）
+  let nx = _shieldPoint.x - e.x;
+  let nz = _shieldPoint.z - e.z;
+  const len = Math.hypot(nx, nz) || 1;
+  nx /= len;
+  nz /= len;
+  info.normal.x = nx;
+  info.normal.y = 0;
+  info.normal.z = nz;
+  followUps.push({
+    type: EVENT.HIT,
+    ...info,
+    weaponId,
+    pellet,
+    blocked: true,
+  });
+  followUps.push({
+    type: EVENT.SHIELD_BLOCK,
+    entityId: e.id,
+    weaponId,
+    point: { x: info.point.x, y: info.point.y, z: info.point.z },
+    normal: { x: info.normal.x, y: info.normal.y, z: info.normal.z },
+    dirX: dir.x,
+    dirY: dir.y,
+    dirZ: dir.z,
+  });
+  return info;
 }
 
 /**
@@ -730,26 +820,34 @@ function firePellets(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
       dir: { x: _pelletDir.x, y: _pelletDir.y, z: _pelletDir.z },
       hit: null,
       damage: 0,
+      crit: false,
     };
 
     if (hit) {
-      const info = hitInfoOf(hit);
-      pellet.hit = info;
-      followUps.push({
-        type: EVENT.HIT,
-        ...info,
-        weaponId: weapon.id,
-        pellet: i,
-      });
+      if (hit.entity && shieldBlocks(hit.entity, _pelletDir.x, _pelletDir.y, _pelletDir.z)) {
+        // 正面打在能量盾上：子弹停在盾面，不掉血、不击退
+        pellet.hit = blockOnShield(hit, muzzle, _pelletDir, weapon.id, i, followUps);
+      } else {
+        const info = hitInfoOf(hit);
+        pellet.hit = info;
+        followUps.push({
+          type: EVENT.HIT,
+          ...info,
+          weaponId: weapon.id,
+          pellet: i,
+          blocked: false,
+        });
 
-      if (hit.entity) {
-        const damage = def.damage * falloffFactor(def, hit.t);
-        pellet.damage = damage;
-        damageAndReport(hit.entity, damage, info.point, tick, followUps, weapon.id);
+        if (hit.entity) {
+          const damage = rollDamage(def, hit.t, ctx, _roll);
+          pellet.damage = damage;
+          pellet.crit = _roll.crit;
+          damageAndReport(hit.entity, damage, info.point, tick, followUps, weapon.id, _roll.crit);
 
-        const kb = def.knockback;
-        if (kb && hit.t <= kb.maxRange && !knockTargets.has(hit.entity)) {
-          knockTargets.set(hit.entity, { x: hit.entity.x - muzzle.x, z: hit.entity.z - muzzle.z });
+          const kb = def.knockback;
+          if (kb && hit.t <= kb.maxRange && !knockTargets.has(hit.entity)) {
+            knockTargets.set(hit.entity, { x: hit.entity.x - muzzle.x, z: hit.entity.z - muzzle.z });
+          }
         }
       }
     }
@@ -806,23 +904,38 @@ function firePiercing(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
 
   const followUps = [];
   const hits = [];
+  let endT = tWall;
+  let blocked = false;
   for (const { entity, t } of struck) {
+    if (shieldBlocks(entity, dir.x, dir.y, dir.z)) {
+      // 轨道炮打在能量盾上：光束停在这里，后面的目标不再被击中
+      _shotHit.entity = entity;
+      _shotHit.point.x = muzzle.x + dir.x * t;
+      _shotHit.point.y = muzzle.y + dir.y * t;
+      _shotHit.point.z = muzzle.z + dir.z * t;      const info = blockOnShield(_shotHit, muzzle, dir, weapon.id, 0, followUps);
+      hits.push({ entityId: entity.id, kind: entity.kind, point: info.point, killed: false, damage: 0, blocked: true });
+      endT = t;
+      blocked = true;
+      break;
+    }
     const point = {
       x: muzzle.x + dir.x * t,
       y: muzzle.y + dir.y * t,
       z: muzzle.z + dir.z * t,
     };
-    const killed = damageAndReport(entity, def.damage, point, tick, followUps, weapon.id);
-    hits.push({ entityId: entity.id, kind: entity.kind, point, killed, damage: def.damage });
+    const damage = rollDamage(def, t, ctx, _roll);
+    const killed = damageAndReport(entity, damage, point, tick, followUps, weapon.id, _roll.crit);
+    hits.push({ entityId: entity.id, kind: entity.kind, point, killed, damage, blocked: false });
   }
 
-  const wallInfo = wall ? hitInfoOf(wall) : null;
+  const wallInfo = wall && !blocked ? hitInfoOf(wall) : null;
   if (wallInfo) {
     followUps.unshift({
       type: EVENT.HIT,
       ...wallInfo,
       weaponId: weapon.id,
       pellet: 0,
+      blocked: false,
     });
   }
 
@@ -835,12 +948,14 @@ function firePiercing(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
     hit: wallInfo,
     pellets: null,
     pierce: {
-      /** 光束的终点（墙面 / 地面上的点，或射程尽头） */
+      /** 光束的终点（墙面 / 地面上的点、能量盾面上的点，或射程尽头） */
       end: {
-        x: muzzle.x + dir.x * tWall,
-        y: muzzle.y + dir.y * tWall,
-        z: muzzle.z + dir.z * tWall,
+        x: muzzle.x + dir.x * endT,
+        y: muzzle.y + dir.y * endT,
+        z: muzzle.z + dir.z * endT,
       },
+      /** 光束是否被能量盾挡下 */
+      blocked,
       /** 沿途被击中的目标，按离枪口由近到远 */
       hits,
     },

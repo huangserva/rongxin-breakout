@@ -10,8 +10,12 @@
  *   炮手  移动 Walk · 攻击 Shoot_Big · 受击 HitRecieve_1/2 · 死亡 Death ← 模型自带
  *         出生 · 预警时的后坐预备与开火后坐 · 闪白                         ← 代码补
  *   滚雷  无骨骼无动画：滚动（按实际位移转）、闪烁（两档共享材质切换）        ← 全部代码补
+ *   盾卫  逼近 Walk · 蓄力 Attack 前 0.2 秒（后缩）慢放 · 冲撞 Run · 眩晕 Jump 前 0.13 秒（下蹲）定格
+ *         · 死亡 Death                                                ← 模型自带
+ *         出生 · 受击（抖动 + 闪白）· 蓄力发红 · 冲撞前倾 · 能量盾与冲撞预警带  ← 代码补
  *
  * 同种敌人用 SkeletonUtils.clone 复制（共享几何体与材质），实例走对象池，循环里不新建任何东西。
+ * 盾卫是例外：机身材质每个实例克隆一份（蓄力时要单独发红），再加一面能量盾和一条预警带。
  */
 
 import * as THREE from 'three';
@@ -19,18 +23,35 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from '../../sim/config.js';
 import { EVENT } from '../../sim/events.js';
 import { ENEMY_COLORS } from './enemyModels.js';
+import { createGuardShield, createChargeStrip, WINDUP_RED } from './guardFx.js';
 
 const E = CONFIG.enemy;
+const G = CONFIG.enemies.guard;
 /** 动画交叉淡入淡出（秒） */
 const FADE = 0.12;
 /** 离相机超过这个距离，动画更新频率减半（每两帧更新一次，dt 翻倍） */
 const LOD_DISTANCE = 35;
 /** 攻击动画至少播这么久才允许切回移动（工蜂的撕咬只有 0.12 秒，不留的话动作会被切掉） */
-const ATTACK_HOLD = { drone: 0.36, gunner: 0.34, roller: 0 };
+const ATTACK_HOLD = { drone: 0.36, gunner: 0.34, roller: 0, guard: 0 };
+/** Attack 片段里「身体后缩到最低点」的时刻（秒）：蓄力时慢慢播到这里 */
+const GUARD_WINDUP_POSE = 0.2;
+/** Jump 片段里「下蹲到最低点」的时刻（秒）：眩晕时定格在这里 */
+const GUARD_STUN_POSE = 0.13;
+/**
+ * 预热数量：按同屏上限与各波次里同时出现的最大数量给。
+ * 盾卫同时最多 2 只（B 区第 3 波），所以只备 2 个。
+ */
+const PREWARM = {
+  drone: Math.ceil(CONFIG.director.maxAlive * 0.55) + 1,
+  gunner: Math.ceil(CONFIG.director.maxAlive * 0.2) + 1,
+  roller: Math.ceil(CONFIG.director.maxAlive * 0.3) + 1,
+  guard: 2,
+};
 
 const _axis = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _euler = new THREE.Euler();
+const _v = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 function clamp(v, lo, hi) {
@@ -166,7 +187,7 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
   /** @type {Map<string, object>} 正在用的实例（实体 id → 实例） */
   const active = new Map();
   /** @type {Record<string, object[]>} 空闲实例池 */
-  const pools = { drone: [], gunner: [], roller: [] };
+  const pools = { drone: [], gunner: [], roller: [], guard: [] };
   const root = new THREE.Group();
   root.name = 'enemies';
   scene.add(root);
@@ -175,19 +196,16 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
   const stats = { created: 0, reused: 0, released: 0 };
 
   /**
-   * 预热对象池：加载阶段就按同屏上限把三种敌人的实例各建够。
+   * 预热对象池：加载阶段就按同屏上限把四种敌人的实例各建够。
    *
    * 克隆一个带骨骼的模型要新建骨架、骨骼贴图和动画混合器；放到刷怪那一刻做，
    * 那一帧会掉帧。所以加载时一次建好，之后 acquire 只从池里取，循环里不再新建任何东西。
-   * 数量按刷怪比例向上取整再多备 1 个：同屏上限内不管怎么抽都不会不够。
    */
   function prewarm() {
-    const total = CONFIG.spawner.maxAlive;
-    const weights = CONFIG.spawner.weights;
     for (const kind of Object.keys(pools)) {
       const proto = protos[kind];
       if (!proto) continue;
-      const n = Math.ceil(total * (weights[kind] || 0)) + 1;
+      const n = PREWARM[kind] || 1;
       for (let i = 0; i < n; i++) pools[kind].push(createInstance(proto));
     }
   }
@@ -205,10 +223,32 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
     const meshes = [];
     let eye = null;
     model.traverse((o) => {
-      if (!o.isMesh) return;
+      // 散热口之类的部件不参与闪白 / 发红
+      if (!o.isMesh || o.userData.noFlash) return;
       meshes.push({ mesh: o, base: o.material });
       if (o.userData.enemyEye) eye = { mesh: o, base: o.material, hot: proto.eyeHot };
     });
+
+    /**
+     * 蓄力发红用的机身材质：每个实例克隆一份（否则一只盾卫发红会把所有敌人一起染红）。
+     * 眼睛本身是自发光材质，不参与。
+     */
+    let tints = null;
+    if (proto.tintable) {
+      tints = [];
+      const cloned = new Map();
+      for (const m of meshes) {
+        if (eye && m.mesh === eye.mesh) continue;
+        let c = cloned.get(m.base);
+        if (!c) {
+          c = m.base.clone();
+          c.name = `${m.base.name}:instance`;
+          cloned.set(m.base, c);
+          tints.push({ material: c, emissive: c.emissive.clone(), intensity: c.emissiveIntensity });
+        }
+        m.base = c;
+      }
+    }
 
     let mixer = null;
     const actions = {};
@@ -224,6 +264,16 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       }
     }
 
+    // 盾卫专属：能量盾（挂在实例根节点上，跟着朝向转）与地面冲撞预警带（挂在场景里）
+    let shield = null;
+    let strip = null;
+    if (proto.kind === 'guard') {
+      shield = createGuardShield();
+      group.add(shield.mesh);
+      strip = createChargeStrip();
+      root.add(strip.mesh);
+    }
+
     stats.created += 1;
     return {
       proto,
@@ -235,6 +285,9 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       actions,
       meshes,
       eye,
+      tints,
+      shield,
+      strip,
       /** 当前播的是哪个动作 */
       animKey: null,
       /** 正在淡出的动作 */
@@ -249,6 +302,10 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       lean: 0,
       leanTarget: 0,
       leanTimer: 0,
+      /** 蓄力发红程度（0..1） */
+      tint: 0,
+      /** 预警带不透明度（0..1） */
+      stripAlpha: 0,
       /** 滚雷：累积的滚动旋转 */
       spin: new THREE.Quaternion(),
       /** 滚雷：是否处于引爆闪烁 */
@@ -276,6 +333,7 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
     // 复位
     inst.animKey = null;
     inst.lastState = null;
+    inst.stunned = false;
     inst.fading.length = 0;
     inst.hold = 0;
     inst.flash = 0;
@@ -293,6 +351,13 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
     inst.tilt.position.set(0, 0, 0);
     inst.tilt.scale.setScalar(1);
     inst.group.visible = true;
+    if (inst.shield) inst.shield.reset();
+    if (inst.strip) {
+      inst.tint = 0;
+      inst.stripAlpha = 0;
+      applyTint(inst, 0);
+      inst.strip.hide();
+    }
     /** 还没被 updateInstance 摆过位置：炮口世界坐标此时不可用 */
     inst.placed = false;
     if (inst.mixer) inst.mixer.stopAllAction();
@@ -302,9 +367,31 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
 
   function release(inst) {
     root.remove(inst.group);
+    if (inst.strip) inst.strip.hide();
     if (inst.mixer) inst.mixer.stopAllAction();
     pools[inst.kind].push(inst);
     stats.released += 1;
+  }
+
+  /** 蓄力发红：k = 0 复原，k = 1 整只通红 */
+  function applyTint(inst, k) {
+    if (!inst.tints) return;
+    for (let i = 0; i < inst.tints.length; i++) {
+      const t = inst.tints[i];
+      t.material.emissive.copy(t.emissive).lerp(WINDUP_RED, k);
+      t.material.emissiveIntensity = t.intensity + k * 1.3;
+    }
+  }
+
+  /** 在某个盾卫的能量盾上激起一圈涟漪（命中点是世界坐标） */
+  function shieldRipple(entityId, point) {
+    const inst = active.get(entityId);
+    if (!inst || !inst.shield) return false;
+    inst.group.updateMatrixWorld();
+    _v.set(point.x, point.y, point.z);
+    inst.group.worldToLocal(_v);
+    inst.shield.ripple(_v);
+    return true;
   }
 
   /** 按当前状态把材质刷一遍（闪白 / 眼睛变亮 / 复原） */
@@ -347,8 +434,64 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
     return true;
   }
 
+  /** 播某个动作并定格在指定时刻（秒）：动作暂停在那一刻，权重照常参与淡入淡出 */
+  function freeze(inst, key, time) {
+    if (!play(inst, key, { restart: true, fade: 0.08 })) return false;
+    const action = inst.actions[key];
+    action.time = time;
+    action.paused = true;
+    return true;
+  }
+
+  /** 盾卫：逻辑状态 → 该播哪个动作 */
+  function chooseGuardAnimation(inst, e) {
+    const ai = e.ai;
+    const natural = inst.proto.natural;
+    const entered = inst.lastState !== ai.state;
+    inst.lastState = ai.state;
+
+    // 眩晕（撞墙 / 脉冲雷）：下蹲姿势定格 + 抖动，能量盾消失（盾由 updateInstance 关掉）
+    if (e.stunLeft > 0) {
+      if (!inst.stunned) {
+        inst.stunned = true;
+        freeze(inst, 'stun', GUARD_STUN_POSE);
+      }
+      return;
+    }
+    if (inst.stunned) inst.stunned = false;
+
+    switch (ai.state) {
+      case 'windup':
+        // 蓄力：Attack 的前 0.2 秒（身体后缩）按蓄力时长慢慢播完，冲撞开始时正好停在最低点
+        if (entered || inst.animKey !== 'windup') {
+          play(inst, 'windup', { restart: true, timeScale: GUARD_WINDUP_POSE / G.chargeWindup, fade: 0.1 });
+        }
+        break;
+      case 'charge':
+        play(inst, 'run', { timeScale: clamp(ai.speed / (natural.run || 3), 0.6, 3) });
+        break;
+      case 'recover':
+        // 冲撞结束后的硬直：慢速待机
+        play(inst, 'idle', { timeScale: 0.6 });
+        break;
+      default: {
+        // 缓步逼近（chase）
+        if (ai.speed > 0.35) {
+          play(inst, 'move', { timeScale: clamp(ai.speed / (natural.move || 1.5), 0.45, 2.5) });
+        } else {
+          play(inst, 'idle');
+        }
+        break;
+      }
+    }
+  }
+
   /** 逻辑状态 → 该播哪个动作 */
   function chooseAnimation(inst, e) {
+    if (inst.kind === 'guard') {
+      chooseGuardAnimation(inst, e);
+      return;
+    }
     const ai = e.ai;
     const natural = inst.proto.natural;
 
@@ -429,6 +572,15 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       const shrink = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
       inst.tilt.scale.setScalar(Math.max(0.001, shrink));
       inst.tilt.position.y = -rise - (1 - shrink) * spec.height * 0.4;
+      if (inst.shield) {
+        inst.shield.update(dt, 0);
+        inst.strip.hide();
+        inst.stripAlpha = 0;
+        if (inst.tint !== 0) {
+          inst.tint = 0;
+          applyTint(inst, 0);
+        }
+      }
       if (inst.mixer) inst.mixer.update(dt);
       return;
     }
@@ -512,6 +664,42 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       inst.tilt.position.set(0, -rise, 0);
     }
 
+    // ── 盾卫：能量盾、蓄力发红、地面冲撞预警带 ──
+    if (inst.shield) {
+      // 眩晕（撞墙 / 脉冲雷）时盾消失；逻辑层同一时刻不再挡子弹
+      inst.shield.update(dt, e.stunLeft > 0 ? 0 : 1);
+
+      const windup = ai.state === 'windup';
+      const progress = windup ? clamp(ai.t / G.chargeWindup, 0, 1) : 0;
+      // 蓄力：身体发红，越到后面越红
+      const tintTarget = windup ? 0.3 + 0.7 * progress : 0;
+      const tintNext = inst.tint + (tintTarget - inst.tint) * (1 - Math.exp(-16 * dt));
+      if (Math.abs(tintNext - inst.tint) > 1e-4) {
+        inst.tint = tintNext;
+        applyTint(inst, inst.tint);
+      }
+      if (windup !== inst.eyeHotOn) {
+        inst.eyeHotOn = windup;
+        inst.dirty = true;
+      }
+      if (ai.state === 'charge') {
+        // 冲撞：躯干前倾
+        inst.leanTarget = -0.2;
+        inst.leanTimer = 0.1;
+      }
+
+      // 预警带：跟着朝向与可冲撞距离走，蓄力进度决定哪一段已经点亮
+      const length = ai.chargeLength || G.chargeDistance;
+      if (windup) {
+        inst.stripAlpha = Math.min(1, inst.stripAlpha + dt / 0.1);
+        inst.strip.set(x, z, ai.yaw, length, progress, inst.stripAlpha);
+      } else if (inst.stripAlpha > 0) {
+        inst.stripAlpha = Math.max(0, inst.stripAlpha - dt / 0.18);
+        inst.strip.set(x, z, ai.yaw, length, 1, inst.stripAlpha * 0.5);
+      }
+      inst.strip.update(dt);
+    }
+
     // ── 闪白 ──
     if (inst.flash > 0) {
       inst.flash -= dt;
@@ -591,6 +779,29 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
               }
             }
             break;
+          case EVENT.SHIELD_BLOCK:
+            // 子弹 / 轨道炮打在盾面上：盾面在命中点激起一圈涟漪
+            if (inst && inst.shield && ev.point) shieldRipple(ev.entityId, ev.point);
+            break;
+          case EVENT.GUARD_WINDUP:
+            // 蓄力：眼睛变亮、躯干再往后仰一点（发红与预警带在 updateInstance 里按进度推进）
+            if (inst) {
+              inst.leanTarget = 0.1;
+              inst.leanTimer = ev.duration ?? G.chargeWindup;
+              inst.eyeHotOn = true;
+              inst.dirty = true;
+            }
+            break;
+          case EVENT.GUARD_CHARGE:
+            if (inst) {
+              inst.eyeHotOn = false;
+              inst.dirty = true;
+            }
+            break;
+          case EVENT.GUARD_WALL_HIT:
+            // 撞墙：整只抖一下（烟尘、碎屑与震屏在 enemyFx 里）
+            if (inst) inst.jolt = 1;
+            break;
           default:
             break;
         }
@@ -626,7 +837,7 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
             inst.group.position.x,
             spec.height + 0.32,
             inst.group.position.z,
-            e.kind === 'gunner' ? 1.3 : 0.9,
+            e.kind === 'gunner' ? 1.3 : e.kind === 'guard' ? 1.7 : 0.9,
             0.09,
             clamp(e.hp / e.maxHp, 0, 1),
             1,
@@ -652,7 +863,7 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
         pool[kind] = pools[kind].length;
         pooled += pools[kind].length;
       }
-      const inUse = { drone: 0, gunner: 0, roller: 0 };
+      const inUse = { drone: 0, gunner: 0, roller: 0, guard: 0 };
       for (const inst of active.values()) inUse[inst.kind] += 1;
       return {
         inUse,
@@ -681,6 +892,39 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
       return true;
     },
 
+    /**
+     * 在某个盾卫的能量盾上激起一圈涟漪（世界坐标的命中点）。
+     * @param {string} entityId
+     * @param {{x:number, y:number, z:number}} point
+     * @returns {boolean} 找不到实例时返回 false
+     */
+    shieldRipple,
+
+    /**
+     * 某个盾卫在世界坐标里的关键点（散热口 / 背部 / 头顶），截图与特效用。
+     * @param {string} entityId
+     * @param {'vent'|'back'|'top'} which
+     * @param {THREE.Vector3} out
+     * @returns {boolean}
+     */
+    guardPoint(entityId, which, out) {
+      const inst = active.get(entityId);
+      if (!inst || inst.kind !== 'guard') return false;
+      inst.group.updateMatrixWorld();
+      if (which === 'vent') {
+        let found = false;
+        inst.model.traverse((o) => {
+          if (!found && o.name === 'guardVentCore') {
+            out.setFromMatrixPosition(o.matrixWorld);
+            found = true;
+          }
+        });
+        return found;
+      }
+      if (which === 'top') return out.set(0, G.height, 0).applyMatrix4(inst.group.matrixWorld), true;
+      return out.set(0, G.height * 0.5, G.radius).applyMatrix4(inst.group.matrixWorld), true;
+    },
+
     /** 立刻回收全部实例（重开时用） */
     clear() {
       for (const [id, inst] of active) {
@@ -692,11 +936,13 @@ export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars =
     },
 
     dispose() {
-      for (const inst of active.values()) {
+      const all = [...active.values()];
+      for (const kind of Object.keys(pools)) all.push(...pools[kind]);
+      for (const inst of all) {
         if (inst.mixer) inst.mixer.uncacheRoot(inst.model);
-      }
-      for (const kind of Object.keys(pools)) {
-        for (const inst of pools[kind]) if (inst.mixer) inst.mixer.uncacheRoot(inst.model);
+        if (inst.shield) inst.shield.dispose();
+        if (inst.strip) inst.strip.dispose();
+        if (inst.tints) for (const t of inst.tints) t.material.dispose();
       }
       active.clear();
       scene.remove(root, bars.mesh);

@@ -64,7 +64,7 @@ function settingField([key, label, min, max, step], settings) {
   return `<label class="rx-field"><span>${label}</span>${control}</label>`;
 }
 
-export function createInterface({ settings, records, action, onSetting, sound, touch }) {
+export function createInterface({ settings, records, action, onSetting, sound, touch, onUpgrade, autoplay }) {
   const layer = document.createElement('div');
   layer.id = 'rx-ui';
   layer.className = 'rx-screen';
@@ -87,6 +87,7 @@ export function createInterface({ settings, records, action, onSetting, sound, t
   let mode = 'loading';
   let subpage = '';
   let result = {};
+  let upgradeOptions = [];
   let status = '';
   let cardTime = 0;
   let noticeTime = 0;
@@ -133,6 +134,7 @@ export function createInterface({ settings, records, action, onSetting, sound, t
     const metrics = [
       ['时长', formatTime(result.time)],
       ['击杀', result.kills],
+      ['清除波次', result.wavesCleared],
       ['命中率', Number.isFinite(result.accuracy) ? `${Math.round(result.accuracy * 100)}%` : null],
       ['累计受伤', Number.isFinite(result.damage) ? Math.round(result.damage) : null],
       ['最高连杀', result.maxStreak],
@@ -149,6 +151,19 @@ export function createInterface({ settings, records, action, onSetting, sound, t
       <div class="rx-actions">${won ? primary('again', '再来一局') : primary('retry', '从本区重试')}
         ${button('menu', '返回主菜单')}</div>
       <p class="rx-status" role="status" ${status ? '' : 'hidden'}>${escapeHtml(status)}</p>`, true);
+  }
+
+  function upgradePage() {
+    return shell('行动整备', `
+      <p class="rx-subtitle">选择一项升级</p>
+      <div class="rx-upgrade-grid">${upgradeOptions.map(({ name, desc, level, maxLevel }, index) => `
+        <button type="button" class="rx-upgrade-card" data-upgrade="${index}" ${touch ? '' : `aria-keyshortcuts="${index + 1}"`}>
+          <span class="rx-upgrade-level">第 ${level + 1} 层 / ${maxLevel} 层</span>
+          <strong>${escapeHtml(name)}</strong><span class="rx-upgrade-desc">${escapeHtml(desc)}</span>
+          <span class="rx-upgrade-pips" aria-hidden="true">${Array.from({ length: maxLevel }, (_, i) =>
+            `<i class="${i < level ? 'acquired' : i === level ? 'offered' : ''}"></i>`).join('')}</span>
+          ${touch ? '' : `<kbd>${index + 1}</kbd>`}
+        </button>`).join('')}</div>`, true);
   }
 
   function page() {
@@ -175,6 +190,7 @@ export function createInterface({ settings, records, action, onSetting, sound, t
       ${primary('resume', '继续行动')}${button('retry', '重新开始本区')}${button('settings', '设置')}
       ${button('controls', '操作说明')}${button('confirm', '返回主菜单')}
       </div><p class="rx-status" role="status" ${status ? '' : 'hidden'}>${escapeHtml(status)}</p>`);
+    if (mode === 'upgrade') return upgradePage();
     if (mode === 'death' || mode === 'victory') return resultPage(mode === 'victory');
     return '';
   }
@@ -182,7 +198,7 @@ export function createInterface({ settings, records, action, onSetting, sound, t
   function render() {
     layer.dataset.mode = mode;
     document.body.dataset.rxMode = mode;
-    layer.hidden = mode === 'playing' || mode === 'upgrade';
+    layer.hidden = mode === 'playing' || (autoplay && (mode === 'upgrade' || (clean && mode === 'victory')));
     const hideHud = clean || mode !== 'playing';
     hud.hidden = hideHud;
     combat.forEach((element) => { element.hidden = hideHud; });
@@ -200,6 +216,12 @@ export function createInterface({ settings, records, action, onSetting, sound, t
   }
 
   layer.addEventListener('click', (event) => {
+    const card = event.target.closest('button[data-upgrade]');
+    if (card) {
+      sound('click');
+      onUpgrade(Number(card.dataset.upgrade));
+      return;
+    }
     const clicked = event.target.closest('button[data-action]');
     if (!clicked) return;
     const id = clicked.dataset.action;
@@ -235,9 +257,10 @@ export function createInterface({ settings, records, action, onSetting, sound, t
 
   render();
   return {
-    setMode(value, stats) {
+    setMode(value, stats, options) {
       mode = value;
       result = stats ?? {};
+      upgradeOptions = options ?? [];
       subpage = status = '';
       returnToSettings = false;
       render();
@@ -281,11 +304,15 @@ export function createInterface({ settings, records, action, onSetting, sound, t
     update(state, dt, streak, tutorial, wave) {
       if (hud.hidden) return;
       text(objective, `${state.zone.name}${wave?.current != null ? ` · 第 ${wave.current}${wave.total ? ` / ${wave.total}` : ''} 波` : ''}`);
-      text(objectiveInfo, `敌人 ${wave?.remaining ?? state.aliveEnemies}`);
+      const objectiveText = {
+        countdown: '波次即将开始', intermission: '等待下一波', travel: '穿过已开启的闸门', core: '击毁核心',
+      };
+      text(objectiveInfo, state.player.inLava ? '熔池灼烧' :
+        objectiveText[wave?.phase] ?? `敌人 ${wave?.remaining ?? state.aliveEnemies}`);
       combo.hidden = streak < 2;
       if (streak >= 2) text(combo, `连杀 ×${streak}`);
       let arrowIndex = 0;
-      if (state.aliveEnemies > 0 && state.aliveEnemies <= arrows.length) {
+      if (state.director.enabled ? state.director.showArrows : state.aliveEnemies > 0 && state.aliveEnemies <= arrows.length) {
         const { x, z, yaw } = state.player;
         for (const enemy of state.entities) {
           if (!enemy.alive || enemy.faction !== 'enemy' || arrowIndex >= arrows.length) continue;

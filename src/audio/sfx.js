@@ -48,6 +48,26 @@
  *   掉落物出现    文件 forceField_004 + 合成提示音
  *   掉落物拾取    文件 forceField_004 + 合成两声上行提示音（三种掉落物音高不同）
  *   掉落物消失    文件 forceField_003 + 合成下滑提示音
+ *
+ * 步骤 6 新增（波次 / 区域推进 / 盾卫 / 局内升级）：
+ *   能量盾格挡    文件 impactMetal_heavy_000 + impactPlate_medium_000 + 合成一声高频「叮」（按距离衰减）
+ *   盾卫蓄力      文件 spaceEngineLow_000 + 合成上行蓄能音（0.9 秒，按距离衰减）
+ *   盾卫冲撞      文件 thrusterFire_000 + 合成气流 + 一记低频
+ *   盾卫撞墙      文件 impactMetal_heavy_000 + lowFrequency_explosion_001 + explosionCrunch_000 + 很沉的闷响
+ *   盾卫撞到玩家  文件 impactMetal_heavy_000 + 合成闷响（受伤的声音仍由 HURT 事件负责）
+ *   盾卫被击毁    文件 lowFrequency_explosion_001 + explosionCrunch_000 + impactMetal_heavy_000（比普通敌人重一档）
+ *   爆裂弹头      文件 explosionCrunch_001/002 + 合成低频冲击（比滚雷爆炸轻）
+ *   闸门开启      文件 spaceEngineLow_000 + engineCircular_000 + impactPlate_heavy + 合成低频与蒸汽嘶声
+ *   闸门关闭      文件 spaceEngineLow_000 + impactMetal_heavy_000 + 合成低频（落地的闷响）
+ *   一波开始      文件 forceField_000 + 合成两声警报滴滴
+ *   一波清除      合成两声上行提示音
+ *   升级三选一    文件 forceField_002 + 合成提示音
+ *   升级确认      文件 forceField_004 + 合成确认音
+ *   熔池灼烧      合成嘶声 + 一记很轻的低频（每 0.25 秒一次）
+ *   进入新区域    文件 engineCircular_000 + 合成低频
+ *   占位靶出现    文件 forceField_001 + 合成上行蓄能音
+ *   通关          文件 impactBell_heavy_004 + 合成一串上行提示音
+ *   玩家被击退    合成气流
  */
 
 import { EVENT } from '../sim/events.js';
@@ -153,6 +173,59 @@ export const SFX = Object.freeze({
   pickupCollect: { fileVolume: 0.34, peak: 0.26 },
   /** 掉落物到时间消失 */
   pickupExpire: { fileVolume: 0.16, peak: 0.12, refDistance: 8, maxDistance: 36 },
+
+  // ── 步骤 6：波次 / 区域推进 / 盾卫 / 局内升级 ──
+  /** 能量盾格挡：重金属 + 一声清脆的高频「叮」 */
+  guardBlock: { metal: 0.46, plate: 0.3, ping: 0.24, frequency: 2100, refDistance: 10, maxDistance: 50 },
+  /** 盾卫蓄力（0.9 秒）：低沉的引擎声 + 一路上行的蓄能音 */
+  guardWindup: { engine: 0.34, charge: 0.24, from: 110, to: 640, refDistance: 12, maxDistance: 60 },
+  /** 盾卫冲出去：推进器 + 气流 + 一记低频 */
+  guardCharge: { thruster: 0.5, whoosh: 0.34, thump: 0.5, refDistance: 12, maxDistance: 60 },
+  /** 盾卫撞墙：重金属 + 低频爆炸 + 碎裂 + 一记很沉的闷响 */
+  guardWallHit: {
+    metal: 0.7,
+    low: 0.66,
+    crunch: 0.4,
+    thump: 0.7,
+    refDistance: 14,
+    maxDistance: 80,
+  },
+  /** 盾卫撞到玩家：厚重的一记闷响 + 金属（受伤提示音仍由 HURT 事件负责） */
+  guardPlayerHit: { metal: 0.5, thump: 0.62 },
+  /** 盾卫被击毁：比普通敌人重一档 */
+  guardDeath: { low: 0.7, crunch: 0.6, metal: 0.5, thump: 0.6, refDistance: 12, maxDistance: 70 },
+  /** 爆裂弹头的小爆炸 */
+  warhead: { crunch: 0.42, thump: 0.42, refDistance: 10, maxDistance: 55 },
+  /** 闸门开启：低沉引擎 + 机械声 + 蒸汽嘶声 */
+  gateOpen: {
+    engine: 0.5,
+    circular: 0.4,
+    plate: 0.4,
+    thump: 0.4,
+    steam: 0.2,
+    refDistance: 14,
+    maxDistance: 70,
+  },
+  /** 闸门关闭：低沉引擎 + 机械声 + 落地的闷响 */
+  gateClose: { engine: 0.46, metal: 0.44, thump: 0.56, refDistance: 14, maxDistance: 70 },
+  /** 一波开始：两声警报似的滴滴 + 力场声 */
+  waveStart: { fileVolume: 0.3, beep: 0.2 },
+  /** 一波清除：两声上行提示音 */
+  waveCleared: { ping: 0.26 },
+  /** 升级三选一出现 */
+  upgradeOffer: { fileVolume: 0.3, ping: 0.2 },
+  /** 升级确认：确认音 + 力场声 */
+  upgradePicked: { fileVolume: 0.42, confirm: 0.42 },
+  /** 熔池灼烧（每 0.25 秒结算一次）：嘶声 + 一记很轻的低频 */
+  lavaBurn: { scrape: 0.2, thump: 0.22 },
+  /** 进入新区域 */
+  zoneEnter: { fileVolume: 0.3, thump: 0.3 },
+  /** C 区占位靶出现 */
+  coreSpawn: { fileVolume: 0.34, charge: 0.2 },
+  /** 通关：钟声 + 一串上行提示音 */
+  victory: { bell: 0.42, ping: 0.3 },
+  /** 玩家被击退 */
+  knockback: { whoosh: 0.28 },
 });
 
 const LASERS = ['laserA', 'laserB', 'laserC'];
@@ -227,6 +300,25 @@ export function createSfx(audio) {
     pickupDrop: 0,
     pickupCollect: 0,
     pickupExpire: 0,
+    // ── 步骤 6 ──
+    guardBlock: 0,
+    guardWindup: 0,
+    guardCharge: 0,
+    guardWallHit: 0,
+    guardPlayerHit: 0,
+    guardDeath: 0,
+    warhead: 0,
+    gateOpen: 0,
+    gateClose: 0,
+    waveStart: 0,
+    waveCleared: 0,
+    upgradeOffer: 0,
+    upgradePicked: 0,
+    lavaBurn: 0,
+    zoneEnter: 0,
+    coreSpawn: 0,
+    victory: 0,
+    knockback: 0,
   };
 
   /** 听者（相机）位置与右向量：算距离衰减与左右声像用 */
@@ -344,6 +436,20 @@ export function createSfx(audio) {
             if (isEnemyKind(ev.kind)) {
               // 滚雷的死亡就是爆炸本身（EXPLOSION 事件负责发声）
               if (ev.kind === 'roller') break;
+              if (ev.kind === 'guard') {
+                // 盾卫被击毁：比普通敌人重一档（低频爆炸 + 碎裂 + 重金属 + 一记闷响）
+                const s = SFX.guardDeath;
+                const at = spatial(ev.x ?? ev.point.x, ev.z ?? ev.point.z, s);
+                if (!at) break;
+                counts.guardDeath += 1;
+                audio.play('explosionLow', { volume: s.low, ...at });
+                audio.play('explosionCrunch', { volume: s.crunch, pitch: jitter(0.04) * 0.9, ...at });
+                audio.play('metalHeavy', { volume: s.metal, delay: 0.04, ...at });
+                audio.synth('guardDeath', 0.6, (ctx, out, t) => {
+                  thump(ctx, out, t, { from: 110, to: 28, duration: 0.5, peak: s.thump });
+                }, at);
+                break;
+              }
               const s = SFX.enemyDeath;
               const at = spatial(ev.x ?? ev.point.x, ev.z ?? ev.point.z, s);
               if (!at) break;
@@ -721,6 +827,207 @@ export function createSfx(audio) {
           case EVENT.RESTART: {
             counts.restart += 1;
             audio.play('forceFieldA', { volume: SFX.restart.fileVolume });
+            break;
+          }
+
+          // ── 步骤 6：盾卫 ──
+          case EVENT.SHIELD_BLOCK: {
+            // 能量盾格挡：重金属 + 一声高频「叮」（连射时同类去重会把它们并成一声）
+            const s = SFX.guardBlock;
+            const at = spatial(ev.point.x, ev.point.z, s);
+            if (!at) break;
+            counts.guardBlock += 1;
+            audio.play('metalHeavy', { volume: s.metal, pitch: jitter(0.06) * 1.25, ...at });
+            audio.play('plateMedium', { volume: s.plate, pitch: jitter(0.06) * 1.1, ...at });
+            audio.synth('guardBlock', 0.16, (ctx, out, t) => {
+              ping(ctx, out, t, { frequency: s.frequency * jitter(0.05), duration: 0.14, peak: s.ping });
+            }, at);
+            break;
+          }
+          case EVENT.GUARD_WINDUP: {
+            // 蓄力：低沉引擎 + 一路上行的蓄能音（时长 = 蓄力时长）
+            const s = SFX.guardWindup;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.guardWindup += 1;
+            const duration = ev.duration ?? 0.9;
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.85, ...at });
+            audio.synth('guardWindup', duration + 0.1, (ctx, out, t) => {
+              charge(ctx, out, t, { duration, peak: s.charge, from: s.from, to: s.to });
+            }, at);
+            break;
+          }
+          case EVENT.GUARD_CHARGE: {
+            const s = SFX.guardCharge;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.guardCharge += 1;
+            audio.play('thrusterFire', { volume: s.thruster, pitch: 0.8, ...at });
+            audio.synth('guardCharge', 0.5, (ctx, out, t) => {
+              whoosh(ctx, out, t, { from: 300, to: 1800, duration: 0.45, peak: s.whoosh });
+              thump(ctx, out, t, { from: 140, to: 40, duration: 0.3, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.GUARD_WALL_HIT: {
+            // 撞墙：重金属 + 低频爆炸 + 碎裂 + 一记很沉的闷响
+            const s = SFX.guardWallHit;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.guardWallHit += 1;
+            audio.play('metalHeavy', { volume: s.metal, ...at });
+            audio.play('explosionLow', { volume: s.low, delay: 0.02, ...at });
+            audio.play('crunchB', { volume: s.crunch, pitch: 0.9, ...at });
+            audio.synth('guardWallHit', 0.6, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 100, to: 26, duration: 0.5, peak: s.thump });
+              click(ctx, out, t, { frequency: 1500, q: 1.2, duration: 0.08, peak: 0.24 });
+            }, at);
+            break;
+          }
+          case EVENT.GUARD_PLAYER_HIT: {
+            const s = SFX.guardPlayerHit;
+            counts.guardPlayerHit += 1;
+            audio.play('metalHeavy', { volume: s.metal, pitch: 0.9 });
+            audio.synth('guardPlayerHit', 0.4, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 130, to: 34, duration: 0.32, peak: s.thump });
+            });
+            break;
+          }
+          case EVENT.WARHEAD_BLAST: {
+            // 爆裂弹头的小爆炸：比滚雷爆炸轻一档
+            const s = SFX.warhead;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.warhead += 1;
+            audio.play(pick(['crunchB', 'crunchC']), { volume: s.crunch, pitch: jitter(0.06) * 1.15, ...at });
+            audio.synth('warhead', 0.3, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 170, to: 48, duration: 0.22, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.PLAYER_KNOCKBACK: {
+            const s = SFX.knockback;
+            counts.knockback += 1;
+            audio.synth('knockback', 0.3, (ctx, out, t) => {
+              whoosh(ctx, out, t, { from: 900, to: 300, duration: 0.26, peak: s.whoosh });
+            });
+            break;
+          }
+
+          // ── 步骤 6：波次与区域推进 ──
+          case EVENT.WAVE_START: {
+            // 一波开始：两声警报似的滴滴
+            const s = SFX.waveStart;
+            counts.waveStart += 1;
+            audio.play('forceFieldA', { volume: s.fileVolume, pitch: 0.9 });
+            audio.synth('waveStart', 0.4, (ctx, out, t) => {
+              beep(ctx, out, t, { frequency: 740, duration: 0.09, peak: s.beep });
+              beep(ctx, out, t + 0.14, { frequency: 990, duration: 0.12, peak: s.beep });
+            });
+            break;
+          }
+          case EVENT.WAVE_CLEARED: {
+            // 一波清除：两声上行提示音（最后一波更高）
+            const s = SFX.waveCleared;
+            counts.waveCleared += 1;
+            const base = ev.last ? 880 : 660;
+            audio.synth('waveCleared', 0.4, (ctx, out, t) => {
+              ping(ctx, out, t, { frequency: base, duration: 0.12, peak: s.ping });
+              ping(ctx, out, t + 0.11, { frequency: base * 1.5, duration: 0.2, peak: s.ping });
+            });
+            break;
+          }
+          case EVENT.GATE_OPEN: {
+            // 闸门开启：低沉引擎 + 机械声 + 蒸汽嘶声（1.4 秒）
+            const s = SFX.gateOpen;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.gateOpen += 1;
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.8, ...at });
+            audio.play('engineCircular', { volume: s.circular, pitch: 0.75, delay: 0.05, ...at });
+            audio.play(pick(PLATE_HEAVY), { volume: s.plate, delay: 0.14, ...at });
+            audio.synth('gateOpen', 1.7, (ctx, out, t) => {
+              thump(ctx, out, t + 0.14, { from: 90, to: 34, duration: 0.5, peak: s.thump });
+              click(ctx, out, t, { frequency: 700, q: 1.4, duration: 0.08, peak: 0.26 });
+              whoosh(ctx, out, t + 0.1, { from: 3200, to: 1100, duration: 1.4, peak: s.steam });
+            }, at);
+            break;
+          }
+          case EVENT.GATE_CLOSE: {
+            // 闸门关闭：低沉引擎 + 机械声 + 落地的闷响
+            const s = SFX.gateClose;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.gateClose += 1;
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.95, ...at });
+            audio.play('metalHeavy', { volume: s.metal, delay: 1.1, ...at });
+            audio.synth('gateClose', 1.5, (ctx, out, t) => {
+              click(ctx, out, t, { frequency: 600, q: 1.4, duration: 0.08, peak: 0.24 });
+              thump(ctx, out, t + 1.1, { from: 96, to: 28, duration: 0.42, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.ZONE_ENTER: {
+            const s = SFX.zoneEnter;
+            counts.zoneEnter += 1;
+            audio.play('engineCircular', { volume: s.fileVolume, pitch: 0.7 });
+            audio.synth('zoneEnter', 0.6, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 80, to: 30, duration: 0.5, peak: s.thump });
+            });
+            break;
+          }
+          case EVENT.CORE_SPAWN: {
+            const s = SFX.coreSpawn;
+            counts.coreSpawn += 1;
+            audio.play('forceFieldB', { volume: s.fileVolume, pitch: 0.8 });
+            audio.synth('coreSpawn', 0.9, (ctx, out, t) => {
+              charge(ctx, out, t, { duration: 0.8, peak: s.charge, from: 90, to: 420 });
+            });
+            break;
+          }
+          case EVENT.VICTORY: {
+            // 通关：钟声 + 一串上行提示音
+            const s = SFX.victory;
+            counts.victory += 1;
+            audio.play('bellHeavy', { volume: s.bell });
+            audio.synth('victory', 1.2, (ctx, out, t) => {
+              [523, 659, 784, 1047].forEach((frequency, i) => {
+                ping(ctx, out, t + i * 0.13, { frequency, duration: 0.3, peak: s.ping });
+              });
+            });
+            break;
+          }
+          case EVENT.LAVA_BURN: {
+            // 熔池灼烧：每 0.25 秒一声嘶响 + 很轻的低频
+            const s = SFX.lavaBurn;
+            counts.lavaBurn += 1;
+            audio.synth('lavaBurn', 0.28, (ctx, out, t) => {
+              scrape(ctx, out, t, { duration: 0.24, peak: s.scrape, from: 5200, to: 2600 });
+              thump(ctx, out, t, { from: 90, to: 44, duration: 0.18, peak: s.thump });
+            });
+            break;
+          }
+
+          // ── 步骤 6：局内升级 ──
+          case EVENT.UPGRADE_OFFER: {
+            const s = SFX.upgradeOffer;
+            counts.upgradeOffer += 1;
+            audio.play('forceFieldC', { volume: s.fileVolume, pitch: 0.9 });
+            audio.synth('upgradeOffer', 0.3, (ctx, out, t) => {
+              ping(ctx, out, t, { frequency: 784, duration: 0.12, peak: s.ping });
+              ping(ctx, out, t + 0.1, { frequency: 1175, duration: 0.16, peak: s.ping });
+            });
+            break;
+          }
+          case EVENT.UPGRADE_PICKED: {
+            // 升级确认：确认音 + 力场声
+            const s = SFX.upgradePicked;
+            counts.upgradePicked += 1;
+            audio.play('forceFieldE', { volume: s.fileVolume, pitch: 1.2 });
+            audio.synth('upgradePicked', 0.5, (ctx, out, t) => {
+              confirm(ctx, out, t, { peak: s.confirm });
+              ping(ctx, out, t + 0.16, { frequency: 1568, duration: 0.24, peak: 0.24 });
+            });
             break;
           }
           default:

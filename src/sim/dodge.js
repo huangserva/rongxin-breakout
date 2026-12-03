@@ -50,12 +50,14 @@ export function createDodge() {
  * @param {number} ctx.forwardZ 瞄准方向的水平分量（z）
  * @param {object} ctx.player 会被 moveCircle 原地移动
  * @param {Array} ctx.colliders
+ * @param {number} [ctx.cooldownMul] 冷却倍率（矢量喷口升级）；缺省 1
  * @param {number} h 本步时长
  * @param {object} events 事件队列
  * @returns {boolean} 本步是否处于冲刺中（含刚起步的那一步）
  */
 export function stepDodge(dodge, ctx, h, events) {
   const d = CONFIG.dodge;
+  const cooldownMul = ctx.cooldownMul > 0 ? ctx.cooldownMul : 1;
 
   if (dodge.cooldownLeft > 0) dodge.cooldownLeft = Math.max(0, dodge.cooldownLeft - h);
   if (dodge.invulnerableLeft > 0) dodge.invulnerableLeft = Math.max(0, dodge.invulnerableLeft - h);
@@ -77,7 +79,7 @@ export function stepDodge(dodge, ctx, h, events) {
     dodge.timeLeft = d.duration;
     dodge.dirX = dx;
     dodge.dirZ = dz;
-    dodge.cooldownLeft = d.cooldown;
+    dodge.cooldownLeft = d.cooldown * cooldownMul;
     dodge.invulnerableLeft = d.invulnerableTime;
     dodge.travelled = 0;
     dodge.count += 1;

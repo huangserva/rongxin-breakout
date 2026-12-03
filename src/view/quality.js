@@ -62,7 +62,13 @@ export const QUALITY = {
     id: 'high',
     label: '高',
     pixelRatioMax: 2,
-    shadowMapSize: 2048,
+    /**
+     * 阴影贴图边长。
+     * 2048 时阴影相机覆盖 50 米见方，每米 41 像素；降到 1536 是每米 31 像素，
+     * 阴影边缘从 2.4 厘米粗到 3.3 厘米，肉眼看不出差别，但阴影那一遍的填充量少了四成多。
+     * 实测 B 区第 3 波混战（wave-fight）在 2048 下平均帧时间贴着 18 毫秒的线上下抖。
+     */
+    shadowMapSize: 1536,
     shadowRange: 50,
     bloom: { strength: 0.6, radius: 0.4, threshold: 0.9, resolutionScale: 0.55 }, // [ui-audio] 泛光低分辨率计算；主场景保留原分辨率。
     msaaSamples: 0,

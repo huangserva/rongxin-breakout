@@ -10,7 +10,12 @@
  * 也不使用运行时的非确定性随机源 —— 同一个种子 + 同一串输入必然得到完全相同的结果。
  *
  * 一个逻辑步的顺序：
- *   瞄准 → 输入意图 → 精确瞄准过渡 → 闪避冲刺 → 常规移动 → 相机 → 武器 → 实体
+ *   瞄准 → 输入意图 → 精确瞄准过渡 → 闪避冲刺 → 常规移动 → 击退 → 熔池 → 相机 → 武器 → 实体
+ *
+ * 「一局」的规则（步骤 6）：
+ *   - waves: true 时进入「一局」：开局所有闸门关闭，由波次导演（director.js）驱动区域推进；
+ *   - 升级界面期间游戏暂停（step 直接返回），等 chooseUpgrade()；
+ *   - 玩家死亡后按 R：从当前区域的第 1 波重来，已获得的升级保留。
  */
 
 import { CONFIG, FIXED_DT, AIM_PITCH_MIN, AIM_PITCH_MAX } from './config.js';
@@ -19,14 +24,25 @@ import { LEVEL, zoneAt, buildActiveColliders } from './level.js';
 import { moveCircle } from './collision.js';
 import { computeCamera, wrapAngle, aimDirection } from './camera.js';
 import { createEventQueue, EVENT } from './events.js';
-import { createArsenal, activeWeapon, stepArsenal, effectiveAim } from './weapon.js';
+import {
+  createArsenal,
+  activeWeapon,
+  stepArsenal,
+  effectiveAim,
+  magazineSizeOf,
+} from './weapon.js';
 import { WEAPONS, WEAPON_ORDER, WEAPON_SWITCH } from './weapons.js';
-import { createGrenadeSkill, stepGrenade } from './grenade.js';
+import { createGrenadeSkill, stepGrenade, grenadeReady, setGrenadeCharges } from './grenade.js';
 import { createPickups, rollDrops, spawnPickup, stepPickups } from './pickups.js';
 import { createDodge, stepDodge, snapshotDodge } from './dodge.js';
 import { createEntity, updateEntity, snapshotEntity } from './entities.js';
 import { createFlowField } from './flowfield.js';
-import { initSurvival, stepSurvival, damagePlayer } from './survival.js';
+import {
+  initSurvival,
+  stepSurvival,
+  damagePlayer,
+  raiseShieldCap,
+} from './survival.js';
 import {
   createEnemy,
   stepEnemies,
@@ -35,9 +51,23 @@ import {
   stepBolts,
   countAliveEnemies,
 } from './enemies.js';
-import { createSpawner, stepSpawner } from './spawner.js';
-// [ui-audio] 难度和训练延迟由调用方提供。
 import { difficultyFor } from './difficulty.js';
+import {
+  createDirector,
+  stepDirector,
+  pickUpgrade,
+  resumeAfterUpgrade,
+  restartZone,
+  snapshotDirector,
+} from './director.js';
+import {
+  createUpgradeLevels,
+  computeMods,
+  getUpgrade,
+  levelOf,
+  rollOffer,
+  applyUpgrade,
+} from './upgrades.js';
 
 const DEFAULT_ASPECT = 16 / 9;
 
@@ -49,12 +79,24 @@ function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
 
+/** 玩家脚下是不是熔池危险区 */
+function inHazard(level, x, z) {
+  const list = level.hazards;
+  if (!list) return false;
+  for (let i = 0; i < list.length; i++) {
+    const hz = list[i];
+    if (x >= hz.minX && x <= hz.maxX && z >= hz.minZ && z <= hz.maxZ) return true;
+  }
+  return false;
+}
+
 /**
  * @param {object} [options]
  * @param {number} [options.seed] 随机种子
  * @param {'A'|'B'|'C'} [options.startZone] 玩家从哪个区域的出生点开始
  * @param {object} [options.level] 关卡数据，默认用 LEVEL
- * @param {boolean} [options.spawn] 是否开启临时刷怪（默认关；游戏入口会打开）
+ * @param {boolean} [options.waves] 是否开启「一局」（波次导演 + 区域推进；默认关 = 沙盒）。
+ *        游戏入口会打开；旧的 spawn 选项等同于此。
  * @param {boolean} [options.god] 玩家无敌（调试用）
  * @param {boolean} [options.targets] 是否放置 A 区的靶机（默认关；?targets=1 打开）
  * @param {boolean} [options.pillarsDown] C 区立柱是否已是残骸形态（默认否；?pillarsdown=1 预览）
@@ -69,10 +111,17 @@ export function createGame(options = {}) {
   const rng = createRng(seed);
   const withTargets = options.targets === true;
   const god = options.god === true;
+  /** 「一局」模式：波次导演驱动；默认是沙盒（不刷怪、闸门按关卡默认） */
+  const runMode = (options.waves ?? options.spawn) === true;
 
-  // 闸门状态是可变的规则数据；变化时重建生效碰撞体
+  /** 局内升级：层数表 + 由它换算出来的修正系数 */
+  const upgradeLevels = createUpgradeLevels();
+  let mods = computeMods(upgradeLevels);
+
+  // 闸门状态是可变的规则数据；变化时重建生效碰撞体。
+  // 「一局」开局时所有闸门关闭；沙盒沿用关卡数据里的默认值。
   const gateOpen = {};
-  for (const gate of level.gates) gateOpen[gate.id] = gate.open;
+  for (const gate of level.gates) gateOpen[gate.id] = runMode ? false : gate.open;
   /** C 区立柱是否已被撞毁（?pillarsdown=1 预览；以后由 Boss 战触发） */
   let pillarsDown = options.pillarsDown === true;
   let colliders = buildActiveColliders(level, gateOpen, pillarsDown);
@@ -107,11 +156,20 @@ export function createGame(options = {}) {
     /** 后坐偏移合计（弧度）：表现层算有效朝向你直接用 yaw + recoilYaw */
     recoilYaw: 0,
     recoilPitch: 0,
+    /** 被击退（盾卫冲撞）：还要被推开多远、方向与速度；位移带碰撞 */
+    kbLeft: 0,
+    kbDirX: 0,
+    kbDirZ: 0,
+    kbSpeed: 0,
+    /** 脚下是不是熔池（表现层据此画火焰粒子与热浪） */
+    inLava: false,
+    /** 站在熔池里累计了多久（每满 0.25 秒结算一次伤害） */
+    lavaTime: 0,
   };
-  initSurvival(player, god);
+  initSurvival(player, god, mods);
 
   const arsenal = createArsenal();
-  const grenade = createGrenadeSkill();
+  const grenade = createGrenadeSkill(mods.grenadeCharges);
   const pickups = createPickups();
   const dodge = createDodge();
   const events = createEventQueue();
@@ -132,14 +190,16 @@ export function createGame(options = {}) {
 
   /** 炮手的能量弹 */
   const bolts = [];
-  const spawner = createSpawner(options.spawn === true);
-  // [ui-audio]
   const difficulty = difficultyFor(options.difficulty);
   let training = options.training === true;
+  /** 敌人编号 */
+  let enemySeq = 1;
   /** 累计击杀数（只算玩家打死的） */
   let kills = 0;
-  /** 玩家最近一次所在的区域（通道里沿用上一个区域）：刷怪与重开都用它 */
+  /** 玩家最近一次所在的区域（通道里沿用上一个区域）：重开用 */
   let spawnZone = startZone;
+  /** 波次导演 */
+  const director = createDirector({ enabled: runMode, zone: startZone });
 
   /** 敌人系统用的上下文：都是逻辑层自己的对象，不产生额外拷贝 */
   const enemyCtx = {
@@ -155,7 +215,7 @@ export function createGame(options = {}) {
     rng,
     level,
     nextBoltId: 1,
-    difficulty, // [ui-audio]
+    difficulty,
     get kills() {
       return kills;
     },
@@ -165,6 +225,95 @@ export function createGame(options = {}) {
     get spawnZone() {
       return spawnZone;
     },
+    get mods() {
+      return mods;
+    },
+    /** 把玩家击退（盾卫冲撞）：沿 (dirX, dirZ) 推开 distance 米，用时 duration 秒 */
+    knockbackPlayer(dirX, dirZ, distance, duration) {
+      const len = Math.hypot(dirX, dirZ);
+      if (player.dead || !(len > 1e-6) || !(distance > 0)) return false;
+      player.kbDirX = dirX / len;
+      player.kbDirZ = dirZ / len;
+      player.kbLeft = distance;
+      player.kbSpeed = distance / Math.max(1e-3, duration);
+      events.push(EVENT.PLAYER_KNOCKBACK, {
+        x: player.x,
+        z: player.z,
+        dirX: player.kbDirX,
+        dirZ: player.kbDirZ,
+        distance,
+        duration,
+      });
+      return true;
+    },
+  };
+
+  /** 导演用的上下文 */
+  const directorCtx = {
+    player,
+    level,
+    get colliders() {
+      return colliders;
+    },
+    flow,
+    entities,
+    events,
+    rng,
+    difficulty,
+    get zone() {
+      return zone;
+    },
+  };
+
+  /**
+   * 把某个升级升一层并立刻生效；返回升完之后的层数（已满级 / 未知升级返回 0）。
+   * 三选一界面（chooseUpgrade）与调试 / 测试（grantUpgrade）都走这一个入口。
+   */
+  function grantUpgrade(id) {
+    const before = mods;
+    const level = applyUpgrade(upgradeLevels, id);
+    if (level === 0) return 0;
+    mods = computeMods(upgradeLevels);
+    // 立刻生效的几项：护盾上限、护盾回复等待、脉冲雷充能数、弹匣与换弹时间
+    if (mods.shieldBonus > before.shieldBonus) {
+      raiseShieldCap(player, mods.shieldBonus - before.shieldBonus);
+    }
+    player.shieldRegenDelay = mods.regenDelay;
+    if (mods.grenadeCharges > before.grenadeCharges) {
+      setGrenadeCharges(grenade, mods.grenadeCharges);
+    }
+    for (const weaponId of WEAPON_ORDER) {
+      const w = arsenal.weapons[weaponId];
+      const def = WEAPONS[weaponId];
+      if (w.reloading) {
+        if (mods.reloadMul !== before.reloadMul) {
+          w.reloadLeft *= mods.reloadMul / before.reloadMul;
+        }
+      } else {
+        w.magazine = magazineSizeOf(def, mods);
+      }
+    }
+    return level;
+  }
+
+  /** 导演能对宿主做的操作（开关闸门、放敌人、放占位靶、发升级） */
+  const host = {
+    setGate,
+    gateOpen: (id) => gateOpen[id] === true,
+    spawnEnemy: (kind, x, z) => spawnEnemy(kind, x, z),
+    spawnCore,
+    rollOffer: () =>
+      rollOffer(upgradeLevels, rng).map((id) => {
+        const def = getUpgrade(id);
+        return {
+          id,
+          name: def.name,
+          desc: def.desc,
+          level: levelOf(upgradeLevels, id),
+          maxLevel: def.maxLevel,
+        };
+      }),
+    applyUpgrade: grantUpgrade,
   };
 
   const _aim = { yaw: 0, pitch: 0 };
@@ -202,6 +351,8 @@ export function createGame(options = {}) {
   function step(dt, input = {}) {
     const h = clamp(num(dt, FIXED_DT), 0, CONFIG.sim.maxDt);
     if (h <= 0) return;
+    // 升级界面期间游戏暂停：逻辑步不推进，等 chooseUpgrade()
+    if (director.phase === 'upgrade') return;
 
     player.prevX = player.x;
     player.prevY = player.y;
@@ -273,11 +424,31 @@ export function createGame(options = {}) {
           forwardZ: -cosY,
           player,
           colliders,
+          cooldownMul: mods.dodgeCooldownMul,
         },
         h,
         events,
       );
       player.invulnerable = dodge.invulnerableLeft > 0;
+
+      // ── 被击退（盾卫冲撞）：带碰撞地被推开，叠加在常规移动之上 ──
+      if (player.kbLeft > 0) {
+        const push = Math.min(player.kbLeft, player.kbSpeed * h);
+        const fromX = player.x;
+        const fromZ = player.z;
+        moveCircle(
+          player,
+          CONFIG.player.radius,
+          CONFIG.player.height,
+          colliders,
+          player.kbDirX * push,
+          player.kbDirZ * push,
+          CONFIG.player,
+        );
+        player.distance += Math.hypot(player.x - fromX, player.z - fromZ);
+        player.kbLeft -= push;
+        if (player.kbLeft <= 1e-6) player.kbLeft = 0;
+      }
 
       // ── 常规移动：加减速 + 带碰撞的位移（冲刺期间由冲刺接管） ──
       if (dashing) {
@@ -288,13 +459,15 @@ export function createGame(options = {}) {
         player.distance += Math.hypot(player.x - player.prevX, player.z - player.prevZ);
       } else {
         const { maxSpeed, accelTime, decelTime } = CONFIG.player;
+        // 液压关节：移动速度 +8% / 层
+        const topSpeed = maxSpeed * mods.speedMul;
         // 精确瞄准时移动速度降为 moveFactor（60%）；轨道炮蓄力时再降为 70%
         const charging = activeWeapon(arsenal).charging;
         const chargeFactor = charging && weaponDef.charge ? weaponDef.charge.moveFactor : 1;
-        const speedLimit = maxSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend) * chargeFactor;
+        const speedLimit = topSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend) * chargeFactor;
         const targetVx = wishX * speedLimit;
         const targetVz = wishZ * speedLimit;
-        const rate = (ml > 1e-6 ? speedLimit / accelTime : maxSpeed / decelTime) * h;
+        const rate = (ml > 1e-6 ? speedLimit / accelTime : topSpeed / decelTime) * h;
         const dvx = targetVx - player.vx;
         const dvz = targetVz - player.vz;
         const dv = Math.hypot(dvx, dvz);
@@ -350,6 +523,26 @@ export function createGame(options = {}) {
       player.aimBlend = Math.max(0, player.aimBlend - h / CONFIG.weapon.ads.blendTime);
     }
 
+    // ── 熔池：站在里面每 0.25 秒结算一次（每秒 20 点），无视闪避无敌 ──
+    player.inLava = !player.dead && inHazard(level, player.x, player.z);
+    if (player.inLava) {
+      const L = CONFIG.lava;
+      player.lavaTime += h;
+      while (player.lavaTime >= L.tick - 1e-9) {
+        player.lavaTime -= L.tick;
+        const amount = L.damagePerSecond * L.tick;
+        if (damagePlayer(player, amount, player.x, player.z, 'lava', events, true)) {
+          events.push(EVENT.LAVA_BURN, {
+            amount,
+            x: player.x,
+            z: player.z,
+            shieldLeft: player.shield,
+            hpLeft: player.hp,
+          });
+        }
+      }
+    }
+
     // ── 相机：用含后坐的有效瞄准角 ──
     effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     player.recoilYaw = _aim.yaw - player.yaw;
@@ -383,6 +576,7 @@ export function createGame(options = {}) {
         colliders,
         entities,
         rng,
+        mods,
       },
       h,
       tick,
@@ -423,8 +617,8 @@ export function createGame(options = {}) {
     separateEnemies(enemyCtx, h);
     stepBolts(enemyCtx, h);
 
-    // ── 临时刷怪 ──
-    if (!training) stepSpawner(spawner, enemyCtx, h); // [ui-audio]
+    // ── 波次导演：批次出生、清空判定、升级、闸门、区域推进 ──
+    if (!training && !player.dead) stepDirector(director, directorCtx, host, h);
 
     // ── 玩家护盾回复与死亡计时 ──
     stepSurvival(player, h);
@@ -438,10 +632,10 @@ export function createGame(options = {}) {
     }
     stepPickups(pickups, { player, grenade }, h, events);
 
-    // ── 移除已经演完死亡表现的敌人（靶机留在数组里等重生） ──
+    // ── 移除已经演完死亡表现的敌人（靶机留在数组里等重生；占位靶死了就移除） ──
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i];
-      if (e.faction === 'enemy' && e.removed) entities.splice(i, 1);
+      if (e.removed && (e.faction === 'enemy' || e.kind === 'core')) entities.splice(i, 1);
     }
 
     // ── 后坐偏移：本步开火产生的后坐立刻反映到状态里（相机在武器之前算，
@@ -489,7 +683,7 @@ export function createGame(options = {}) {
             name: def.name,
             slot: index + 1,
             magazine: w.magazine,
-            magazineSize: def.magazineSize,
+            magazineSize: magazineSizeOf(def, mods),
             reloading: w.reloading,
             reloadLeft: w.reloadLeft,
             cooldown: w.cooldown,
@@ -498,11 +692,13 @@ export function createGame(options = {}) {
           };
         }),
       },
-      /** 脉冲雷：冷却、是否正按着 Q、正在飞的那颗 */
+      /** 脉冲雷：充能、冷却、是否正按着 Q、正在飞的那颗 */
       grenade: {
         cooldownLeft: grenade.cooldownLeft,
         cooldown: CONFIG.grenade.cooldown,
-        ready: grenade.cooldownLeft <= 0 && !grenade.active,
+        charges: grenade.charges,
+        maxCharges: grenade.maxCharges,
+        ready: grenadeReady(grenade),
         aiming: grenade.aiming,
         active: grenade.active ? { ...grenade.active } : null,
         /** 落点预览（按住 Q 且技能可用时才有）：points 前 count 个有效，land 是落点 */
@@ -518,9 +714,15 @@ export function createGame(options = {}) {
       kills,
       /** 当前还活着的敌人数 */
       aliveEnemies: countAliveEnemies(entities),
-      spawner: { ...spawner },
-      /** 开关：刷怪 / 无敌 / 靶机 */
-      options: { spawn: spawner.enabled, god: player.god, targets: withTargets },
+      /** 波次导演：阶段、当前波、剩余敌人、升级三选一……（HUD 与表现层读它） */
+      director: snapshotDirector(director, entities, level),
+      /** 局内升级：各升级的层数与换算出来的修正系数 */
+      upgrades: {
+        levels: { ...upgradeLevels },
+        mods: { ...mods },
+      },
+      /** 开关：一局 / 无敌 / 靶机 */
+      options: { waves: runMode, god: player.god, targets: withTargets },
     };
   }
 
@@ -603,8 +805,8 @@ export function createGame(options = {}) {
   }
 
   /**
-   * 直接放一只敌人（测试与截图用；不经过刷怪）。
-   * @param {'drone'|'gunner'|'roller'} kind
+   * 直接放一只敌人（测试与截图用；不经过波次导演）。
+   * @param {'drone'|'gunner'|'roller'|'guard'} kind
    * @param {number} x
    * @param {number} z
    * @param {object} [o]
@@ -612,8 +814,8 @@ export function createGame(options = {}) {
    * @returns {object} 敌人实体
    */
   function spawnEnemy(kind, x, z, o = {}) {
-    const id = `enemy-${spawner.nextId++}`;
-    const e = createEnemy(kind, id, x, z, difficulty.health); // [ui-audio]
+    const id = `enemy-${enemySeq++}`;
+    const e = createEnemy(kind, id, x, z, difficulty.health);
     e.ai.yaw = Math.atan2(-(player.x - x), -(player.z - z));
     // 初始移动方向朝玩家，免得第一帧先背对着走
     const toX = player.x - x;
@@ -633,8 +835,47 @@ export function createGame(options = {}) {
   }
 
   /**
+   * 在 C 区中央放一个固定不动的「核心占位靶」（Boss 在下一步加入）。
+   * 阵营是 neutral：不会移动、不会被敌人系统推挤，但和靶机一样能被任何武器打中。
+   * @returns {object} 占位靶实体
+   */
+  function spawnCore() {
+    const zoneC = level.zones.C;
+    const spec = CONFIG.core;
+    const core = createEntity(
+      {
+        id: 'core',
+        kind: 'core',
+        faction: 'neutral',
+        x: zoneC ? zoneC.cx : 0,
+        z: zoneC ? zoneC.cz : -97,
+        radius: spec.radius,
+        height: spec.height,
+        hp: spec.hp,
+        respawn: false,
+      },
+      0,
+    );
+    entities.push(core);
+    return core;
+  }
+
+  /**
+   * 升级界面选第 index 张卡（0 起）。选完游戏继续，并打开通往下一区的闸门。
+   * @returns {null | {id: string, level: number}} 不在升级阶段或序号无效返回 null
+   */
+  function chooseUpgrade(index) {
+    if (director.phase !== 'upgrade') return null;
+    const picked = pickUpgrade(director, index, host, events);
+    if (!picked) return null;
+    resumeAfterUpgrade(director, directorCtx, host);
+    return picked;
+  }
+
+  /**
    * 机体损毁后重新开始：回到当前区域的出生点，生命护盾回满，敌人与弹丸清空。
    * 目标区域取玩家最近一次所在的区域（死在通道里就回到进通道前的那个区域）。
+   * 已获得的升级保留；「一局」里从当前区域的第 1 波重来，通往下一区的闸门重新关上。
    */
   function restart() {
     const spawn = level.spawns[spawnZone].player;
@@ -658,17 +899,24 @@ export function createGame(options = {}) {
       aimBlend: 0,
       recoilYaw: 0,
       recoilPitch: 0,
+      kbLeft: 0,
+      kbDirX: 0,
+      kbDirZ: 0,
+      kbSpeed: 0,
+      inLava: false,
+      lavaTime: 0,
     });
-    initSurvival(player, god);
+    initSurvival(player, god, mods);
     Object.assign(arsenal, createArsenal());
-    Object.assign(grenade, createGrenadeSkill());
+    Object.assign(grenade, createGrenadeSkill(mods.grenadeCharges));
     pickups.list.length = 0;
     Object.assign(dodge, createDodge());
     for (let i = entities.length - 1; i >= 0; i--) {
-      if (entities[i].faction === 'enemy') entities.splice(i, 1);
+      const e = entities[i];
+      if (e.faction === 'enemy' || e.kind === 'core') entities.splice(i, 1);
     }
     bolts.length = 0;
-    spawner.timer = CONFIG.spawner.interval;
+    restartZone(director, directorCtx, host);
     events.clear();
     events.push(EVENT.RESTART, {});
     effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
@@ -710,6 +958,8 @@ export function createGame(options = {}) {
     getTick: () => tick,
     /** 玩家是否已损毁（零分配） */
     isPlayerDead: () => player.dead === true,
+    /** 是否停在升级三选一界面（零分配；主循环每帧要读） */
+    isUpgrading: () => director.phase === 'upgrade',
     /** 玩家当前朝向（零分配；按 R 重来时用） */
     getPlayerYaw: () => player.yaw,
     /** 玩家当前移动速度（零分配；脚步声回调用） */
@@ -721,8 +971,10 @@ export function createGame(options = {}) {
     aimDir,
     spawnEnemy,
     restart,
-    finishTraining: () => { training = false; }, // [ui-audio]
+    finishTraining: () => { training = false; },
     hurtPlayer,
+    /** 升级界面选第 index 张卡（0 起） */
+    chooseUpgrade,
     /** 静态关卡数据 */
     level,
     /** 逻辑层自己的随机数发生器 */
@@ -750,7 +1002,13 @@ export function createGame(options = {}) {
     getBolts: () => bolts,
     /** 流场（测试用） */
     getFlow: () => flow,
-    /** 刷怪器（测试用） */
-    getSpawner: () => spawner,
+    /** 直接给一个升级（调试与测试用；正常游戏里由三选一界面调用 chooseUpgrade） */
+    grantUpgrade,
+    /** 波次导演状态（测试用） */
+    getDirector: () => director,
+    /** 局内升级的层数表（测试用） */
+    getUpgrades: () => upgradeLevels,
+    /** 当前的升级修正系数（测试用） */
+    getMods: () => mods,
   };
 }

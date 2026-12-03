@@ -1,4 +1,5 @@
 import { EVENT } from '../sim/events.js';
+import { UPGRADES } from '../sim/upgrades.js';
 import { createFlow } from './flow.js';
 import { createCinematic } from './cinematic.js';
 import { createTutorial } from './tutorial.js';
@@ -22,7 +23,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
   let everLocked = false;
   const flow = createFlow((next) => {
     resetFrame(next);
-    ui.setMode(next, result);
+    ui.setMode(next, result, upgradeOptions);
     if (next !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
   });
 
@@ -30,6 +31,14 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     settings[key] = value;
     saveSettings(settings);
     onSettings(key, value);
+  }
+
+  function setUpgrades(values) { stats.setUpgrades(values); }
+
+  function syncUpgrades(state) {
+    const levels = state.upgrades.levels;
+    setUpgrades(UPGRADES.filter(({ id }) => levels[id] > 0).map(({ id, name }) =>
+      levels[id] > 1 ? `${name} ×${levels[id]}` : name));
   }
 
   function begin(action) {
@@ -41,6 +50,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
       getGame().restart();
       const state = getGame().getState();
       stats.reset(state.time, state.kills);
+      syncUpgrades(state);
       lastZone = state.zone.id;
       ui.clearNotices();
       ui.showRegion(lastZone);
@@ -50,6 +60,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
       newRun(settings.difficulty, shouldTrain);
       const state = getGame().getState();
       stats.reset(state.time, state.kills);
+      syncUpgrades(state);
       tutorial.start(state.time, shouldTrain);
       lastZone = state.zone.id;
       input.setAim(state.player.yaw, 0);
@@ -83,8 +94,9 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
   }
 
   const ui = createInterface({
-    settings, records, sound, touch,
+    settings, records, sound, touch, autoplay,
     onSetting,
+    onUpgrade: chooseUpgrade,
     action(action) {
       if (action === 'menu') {
         pending = null;
@@ -98,7 +110,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
 
   function pause() {
     pending = null;
-    return !scripted && !autoplay && flow.move('paused');
+    return !scripted && !autoplay && flow.state === 'playing' && flow.move('paused');
   }
 
   document.addEventListener('pointerlockchange', () => {
@@ -114,7 +126,10 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('blur', pause);
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Escape' && ui.subpage && !event.repeat) {
+    if (flow.state === 'upgrade' && !event.repeat && /^Digit[1-3]$/.test(event.code)) {
+      event.preventDefault();
+      chooseUpgrade(Number(event.code.slice(-1)) - 1);
+    } else if (event.code === 'Escape' && ui.subpage && !event.repeat) {
       event.preventDefault();
       ui.back();
     } else if (event.code === 'Escape' && !input.isLocked()) pause();
@@ -126,7 +141,12 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
 
   function onRunEnd(outcome, overrides = {}) {
     if (flow.state !== 'playing' || !['death', 'victory'].includes(outcome)) return false;
-    result = { ...stats.snapshot(getGame().getState()), difficulty: settings.difficulty, wave: wave?.current, ...overrides };
+    const state = getGame().getState();
+    result = {
+      ...stats.snapshot(state), difficulty: settings.difficulty,
+      zone: state.director.enabled ? state.director.zoneName : state.zone.name,
+      wave: wave?.current, ...overrides,
+    };
     if (outcome === 'victory') {
       result.rating = result.rating ?? rateRun(result);
       const old = records[result.difficulty];
@@ -141,10 +161,32 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     return true;
   }
 
+  function showUpgradeChoice(options) {
+    if (flow.state !== 'playing') return false;
+    upgradeOptions = options;
+    return flow.move('upgrade');
+  }
+
+  function finishUpgradeChoice() {
+    if (flow.state !== 'upgrade') return false;
+    upgradeOptions = undefined;
+    // 键鼠和触控都通过继续按钮恢复，键鼠借此重新取得指针锁定。
+    return flow.move(autoplay ? 'playing' : 'paused');
+  }
+
+  function chooseUpgrade(index) {
+    if (flow.state !== 'upgrade' || !getGame().chooseUpgrade(index)) return false;
+    syncUpgrades(getGame().getState());
+    return finishUpgradeChoice();
+  }
+
   return {
     flow,
     ui,
-    ready() { flow.move(direct || scripted ? 'playing' : 'menu'); },
+    ready() {
+      syncUpgrades(getGame().getState());
+      flow.move(direct || scripted ? 'playing' : 'menu');
+    },
     pause,
     retry() { requestPlay('retry'); },
     step(dt, packet) { return flow.step(getGame(), dt, packet); },
@@ -160,18 +202,10 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     onRunEnd,
     setWave(value) { wave = value; },
     setBossBar(name, hp, phase) { boss = name ? { name, hp, phase } : undefined; },
-    setUpgrades(values) { stats.setUpgrades(values); },
-    showUpgradeChoice(options) {
-      if (flow.state !== 'playing') return false;
-      upgradeOptions = options;
-      return flow.move('upgrade');
-    },
-    finishUpgradeChoice() {
-      if (flow.state !== 'upgrade') return false;
-      upgradeOptions = undefined;
-      // 下一次明确的用户激活重新获取指针锁定。
-      return flow.move('paused');
-    },
+    setUpgrades,
+    showUpgradeChoice,
+    finishUpgradeChoice,
+    chooseUpgrade,
     update(state, events, dt) {
       if (flow.state !== 'playing') return;
       stats.consume(events, state.time);

@@ -297,6 +297,94 @@ export const FX = Object.freeze({
       scorch: { size: 1.3, color: [0.003, 0.0016, 0.001], alpha: 0.9, life: 10 },
       light: { color: 0xff8a3c, intensity: 70, duration: 0.18, distance: 11 },
     },
+
+    /** 盾卫：格挡、蓄力、冲撞、撞墙 */
+    guard: {
+      /** 子弹 / 轨道炮被能量盾挡下：蓝白火花 + 一个小闪光（盾面涟漪在 enemyViews 里） */
+      block: {
+        sparks: { count: 12, speedMin: 3, speedMax: 9, lifeMin: 0.14, lifeMax: 0.36, size: 0.018, stretch: 0.024, color: [1.1, 1.6, 2.2] },
+        flash: { size: 0.4, life: 0.09, color: [0.8, 1.4, 2.0] },
+      },
+      /** 蓄力开始：脚下一圈红环（预警带本身在 enemyViews 里） */
+      windup: { ring: { radiusFrom: 0.6, radiusTo: 2.4, life: 0.5, color: [2.4, 0.3, 0.08], alpha: 0.8 } },
+      /** 冲撞：每帧在脚下补的火花与尘土（叠起来就是一条拖尾），以及起步时的一下 */
+      charge: {
+        sparks: { count: 5, speedMin: 2, speedMax: 7, lifeMin: 0.2, lifeMax: 0.5, size: 0.02, stretch: 0.03 },
+        /** 每秒补多少团尘土 */
+        dustRate: 60,
+        dust: { size: 0.5, sizeEnd: 1.3, lifeMin: 0.4, lifeMax: 0.7, alpha: 0.2 },
+        start: {
+          sparks: { count: 22, speedMin: 3, speedMax: 10, lifeMin: 0.2, lifeMax: 0.5, size: 0.022, stretch: 0.026 },
+          dust: { count: 6, size: 0.6, sizeEnd: 1.6, lifeMin: 0.5, lifeMax: 0.9, alpha: 0.26 },
+        },
+      },
+      /** 撞墙：烟尘、碎屑、焦痕、强震屏 */
+      wallHit: {
+        sparks: { count: 30, speedMin: 5, speedMax: 15, lifeMin: 0.3, lifeMax: 0.8, size: 0.024, stretch: 0.026 },
+        debris: { count: 16, speedMin: 4, speedMax: 10, lifeMin: 1.0, lifeMax: 1.6 },
+        smoke: { count: 10, size: 0.8, sizeEnd: 2.4, lifeMin: 1.1, lifeMax: 1.9, alpha: 0.32, rise: 0.9 },
+        scorch: { size: 2.2, color: [0.003, 0.0016, 0.001], alpha: 0.9, life: 12 },
+        light: { color: 0xff8a3c, intensity: 60, duration: 0.2, distance: 12 },
+        shakeDistance: 30,
+        shakeMax: 1.4,
+      },
+      /** 撞到玩家：一串火花 + 震屏（玩家处于无敌时间时只有火花） */
+      playerHit: {
+        sparks: { count: 20, speedMin: 4, speedMax: 12, lifeMin: 0.2, lifeMax: 0.5, size: 0.022, stretch: 0.026 },
+        shakeDistance: 16,
+        shakeMax: 0.8,
+      },
+    },
+
+    /** 爆裂弹头（升级）击杀后的小爆炸：半径 2.5 米的橙白火球 */
+    warhead: {
+      core: { size: 0.45, sizeEnd: 0.9, life: 0.1, color: [2.2, 1.9, 1.5] },
+      fireball: { layers: 2, perLayer: 2, sizeMin: 0.45, sizeMax: 0.9, sizeEndFactor: 1.8, lifeMin: 0.24, lifeMax: 0.44, color: [1.5, 0.5, 0.1], colorHot: [1.9, 1.0, 0.4] },
+      ring: { radiusFrom: 0.4, radiusTo: 2.5, life: 0.26, color: [2.0, 0.9, 0.3], alpha: 0.6 },
+      sparks: { count: 18, speedMin: 4, speedMax: 12, lifeMin: 0.25, lifeMax: 0.6, size: 0.02, stretch: 0.024 },
+      smoke: { count: 3, size: 0.4, sizeEnd: 1.1, lifeMin: 0.8, lifeMax: 1.3, alpha: 0.24, rise: 0.8 },
+      scorch: { size: 1.6, color: [0.003, 0.0016, 0.001], alpha: 0.85, life: 10 },
+      light: { color: 0xff8a3c, intensity: 70, duration: 0.18, distance: 12 },
+      shakeDistance: 14,
+      shakeMax: 0.35,
+    },
+
+    /** 波次开始：这一波的出生点依次亮起橙色光圈（每个比前一个晚 stagger 秒） */
+    wavePoint: {
+      ring: { radiusFrom: 0.25, radiusTo: 1.25, life: 0.7, color: [2.6, 0.85, 0.18], alpha: 0.9 },
+      stagger: 0.07,
+    },
+  },
+
+  // ═════════════ 步骤 6：一局的演出（熔池灼烧 / 升级光环 / 闸门蒸汽） ═════════════
+  run: {
+    /** 熔池灼烧：站在里面时脚下持续冒火；每 0.25 秒结算一次伤害时再炸一小团 */
+    lava: {
+      flame: { rate: 34, size: 0.34, sizeEnd: 0.75, lifeMin: 0.3, lifeMax: 0.55, riseMin: 1.4, riseMax: 2.6, color: [1.7, 0.62, 0.12] },
+      ember: { chance: 0.5, size: 0.016, stretch: 0.03, lifeMin: 0.35, lifeMax: 0.8, riseMin: 2, riseMax: 4.5 },
+      burst: { flames: 5, embers: 8, lightColor: 0xff7a2c, lightIntensity: 14, lightDuration: 0.16, lightDistance: 7 },
+    },
+    /** 升级光环：主角脚下一圈向外扩开的青色光环 + 一圈上升的光点 */
+    aura: {
+      life: 0.75,
+      radiusFrom: 0.6,
+      radiusTo: 2.6,
+      color: [0.35, 1.6, 1.9],
+      motes: 28,
+      moteSize: 0.02,
+      moteLifeMin: 0.5,
+      moteLifeMax: 0.9,
+      riseMin: 2.2,
+      riseMax: 4.2,
+      lightColor: 0x7feaf5,
+      lightIntensity: 22,
+      lightDuration: 0.3,
+      lightDistance: 9,
+    },
+    /** 闸门开 / 合：门洞两侧与门缝喷出的蒸汽 */
+    gate: {
+      steam: { duration: 1.4, rate: 60, size: 0.4, sizeEnd: 1.5, lifeMin: 0.7, lifeMax: 1.3, alpha: 0.34, speedMin: 1.2, speedMax: 3.2 },
+    },
   },
 
   /** 玩家受伤 / 死亡反馈（后期 + HUD + 镜头） */

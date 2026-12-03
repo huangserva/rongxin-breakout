@@ -163,6 +163,8 @@ export const ENEMY_MODELS = {
   gunner: 'models/enemies/gunner-mech.glb',
   /** 滚雷：Spiky Ball（带刺球体，无骨骼） */
   roller: 'models/enemies/roller-spiky-ball.glb',
+  /** 盾卫：Robot Enemy Large（高腿双足 + 一对前伸钳臂，8 条动画） */
+  guard: 'models/enemies/reserve/robot-enemy-large.glb',
 };
 
 /**

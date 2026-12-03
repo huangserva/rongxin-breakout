@@ -256,3 +256,39 @@ body[data-rx-mode="playing"] #game { cursor: crosshair; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.rx-screen[data-mode="upgrade"] {
+  justify-items: center;
+  background: #041017b0;
+  backdrop-filter: blur(5px);
+}
+.rx-screen[data-mode="upgrade"] .rx-panel { width: min(100%, 960px); }
+.rx-upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 1.2vw, 18px);
+}
+.rx-upgrade-grid .rx-upgrade-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: .55em;
+  min-height: 9em;
+  padding: .85em 1em;
+  text-align: start;
+  border-top: 2px solid var(--rx-ice);
+  background: linear-gradient(150deg, #18313c, #0a1921 75%);
+}
+.rx-upgrade-card strong { color: var(--rx-white); font-size: 1.22em; line-height: 1.2; }
+.rx-upgrade-level, .rx-upgrade-desc { color: var(--rx-muted); font-size: .85em; }
+.rx-upgrade-level { color: var(--rx-ice); }
+.rx-upgrade-pips { display: flex; gap: .25em; margin-top: .35em; }
+.rx-upgrade-pips i { width: 1.25em; height: 4px; border: 1px solid var(--rx-border); }
+.rx-upgrade-pips .acquired { background: #47818d; }
+.rx-upgrade-pips .offered { background: var(--rx-ice); }
+.rx-upgrade-card kbd { position: absolute; bottom: .75em; right: .9em; color: var(--rx-ice); }
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .rx-upgrade-grid { grid-template-columns: 1fr; }
+  .rx-upgrade-grid .rx-upgrade-card { min-height: 0; }
+}

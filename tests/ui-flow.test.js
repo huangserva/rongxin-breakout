@@ -65,3 +65,22 @@ test('每次击发最多计一次命中，穿透、多弹丸和空击可混用',
   assert.equal(rateRun({ time: 900, damage: 100, accuracy: 0.8 }), 'C');
   assert.equal(rateRun({ time: 30, damage: 0, accuracy: null }), null);
 });
+
+
+test('正式导演等待引导结束，并按难度限制同时在场的敌人', () => {
+  const limit = CONFIG.director.maxAlive;
+  for (const difficulty of ['standard', 'meltdown']) {
+    const game = createGame({ waves: true, training: true, difficulty });
+    for (let i = 0; i < 3 / FIXED_DT; i++) game.step(FIXED_DT);
+    assert.equal(game.getDirector().phase, 'idle');
+    assert.equal(game.getState().aliveEnemies, 0);
+    game.finishTraining();
+    while (game.getDirector().phase !== 'wave' && game.getTick() <= 6 / FIXED_DT) game.step(FIXED_DT);
+    assert.equal(game.getDirector().phase, 'wave');
+    for (let i = 0; i < limit; i++) game.spawnEnemy('drone', 0, -12);
+    game.step(FIXED_DT);
+    const { aliveEnemies } = game.getState();
+    if (difficulty === 'standard') assert.equal(aliveEnemies, limit);
+    else assert.ok(aliveEnemies > limit && aliveEnemies <= limit + 4);
+  }
+});

@@ -48,23 +48,46 @@ test('近处滚雷预警触发闪避，阵亡后不再开火', () => {
   assert.ok(!createAutopilot(defeated).sample(FIXED_DT).fire);
 });
 
-test('演示按 A、B、C 顺序实走并使用三把枪和脉冲雷', () => {
-  const game = createGame({ seed: 42, spawn: true });
-  const bot = createAutopilot(game);
-  const regions = [];
-  const guns = new Set();
-  let grenadeInCore = false;
-  for (let i = 0; i < 55 / FIXED_DT; i++) {
-    game.step(FIXED_DT, bot.sample(FIXED_DT));
-    const { zone, player } = game.getState();
-    assert.equal(player.dead, false);
-    if (zone.kind === 'zone' && zone.id !== regions.at(-1)) regions.push(zone.id);
-    for (const event of game.drainEvents()) {
-      if (event.type === EVENT.FIRE) guns.add(event.weaponId);
-      if (event.type === EVENT.GRENADE_THROW && zone.id === 'C') grenadeInCore = true;
-    }
-  }
-  assert.deepEqual(regions, ['A', 'B', 'C']);
-  assert.deepEqual([...guns].sort(), ['pulseRifle', 'railCannon', 'slagShotgun']);
-  assert.equal(grenadeInCore, true);
+test('演示再开一局后，机器人读取新局的状态', () => {
+  const previous = createGame();
+  const bot = createAutopilot(previous);
+  previous.hurtPlayer(10000, 0, 9);
+  assert.equal(bot.sample().moveZ, undefined);
+  const next = createGame();
+  bot.resetRoute(next);
+  const input = bot.sample();
+  assert.ok(Math.hypot(input.moveX, input.moveZ) > 0);
 });
+
+for (const seed of [undefined, 42]) {
+  test(`演示用${seed ?? '默认'}种子清完六波、选卡两次并实走至 C 区击毁占位靶`, () => {
+    const game = createGame({ seed, waves: true, god: true });
+    const bot = createAutopilot(game);
+    const regions = [];
+    const guns = new Set();
+    const gates = [];
+    let waves = 0;
+    let upgrades = 0;
+    let grenades = 0;
+    for (let i = 0; i < 240 / FIXED_DT && !game.getDirector().victory; i++) {
+      const { phase, offer } = game.getDirector();
+      if (phase === 'upgrade') assert.ok(game.chooseUpgrade(bot.chooseUpgrade(offer)));
+      game.step(FIXED_DT, bot.sample(FIXED_DT));
+      for (const event of game.drainEvents()) {
+        if (event.type === EVENT.ZONE_ENTER) regions.push(event.zone);
+        if (event.type === EVENT.FIRE) guns.add(event.weaponId);
+        if (event.type === EVENT.WAVE_CLEARED) waves += 1;
+        if (event.type === EVENT.UPGRADE_PICKED) upgrades += 1;
+        if (event.type === EVENT.GRENADE_THROW) grenades += 1;
+        if (event.type === EVENT.GATE_OPEN) gates.push(event.nextZone);
+      }
+    }
+    assert.equal(game.getDirector().victory, true);
+    assert.deepEqual(regions, ['A', 'B', 'C']);
+    assert.deepEqual(gates, ['B', 'C']);
+    assert.equal(waves, 6);
+    assert.equal(upgrades, 2);
+    assert.deepEqual([...guns].sort(), ['pulseRifle', 'railCannon', 'slagShotgun']);
+    assert.ok(grenades > 0);
+  });
+}

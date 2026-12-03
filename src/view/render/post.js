@@ -51,6 +51,10 @@ const GradeShader = {
     uChroma: { value: 0 },
     /** 死亡后画面变灰（0..1） */
     uDesat: { value: 0 },
+    /** 升级确认时的青色全屏闪光（0..1） */
+    uFlash: { value: 0 },
+    /** 熔池灼烧：画面边缘的橙色热浪（0..1） */
+    uHeat: { value: 0 },
   },
   vertexShader: OutputShader.vertexShader, // [ui-audio]
   fragmentShader: /* glsl */ `
@@ -73,6 +77,8 @@ const GradeShader = {
     uniform float uShield;
     uniform float uChroma;
     uniform float uDesat;
+    uniform float uFlash;
+    uniform float uHeat;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -141,6 +147,17 @@ const GradeShader = {
 
       // [ui-audio] 小幅琥珀色边缘反馈；连续击杀加强，但不遮挡准星。
       color.rgb += vec3(0.23, 0.078, 0.023) * uImpact.x * edge * edge;
+      // 升级确认：一次青色的全屏闪光（整屏均匀，不只是边缘）
+      if (uFlash > 0.001) {
+        color.rgb += vec3(0.1, 0.85, 1.0) * uFlash * 0.5;
+      }
+
+      // 熔池灼烧：画面边缘的橙色热浪（向上翻滚的波纹）
+      if (uHeat > 0.001) {
+        float wave = 0.5 + 0.5 * sin(vUv.y * 34.0 + uTime * 8.0 + sin(vUv.x * 15.0 + uTime * 4.5) * 1.6);
+        float rim = smoothstep(0.42, 1.0, d);
+        color.rgb += vec3(1.0, 0.34, 0.05) * uHeat * rim * (0.3 + 0.7 * wave);
+      }
 
       // 死亡：变灰
       if (uDesat > 0.001) {
@@ -274,6 +291,8 @@ export function createPost({ renderer, scene, camera, quality }) {
       if (v.chroma !== undefined) u.uChroma.value = v.chroma;
       if (v.desat !== undefined) u.uDesat.value = v.desat;
       if (v.lowHpRate !== undefined) u.uLowHpRate.value = v.lowHpRate;
+      if (v.flash !== undefined) u.uFlash.value = v.flash;
+      if (v.heat !== undefined) u.uHeat.value = v.heat;
     },
 
     // [ui-audio]
