@@ -24,6 +24,10 @@ import { createAudio } from './audio/audio.js';
 import { createSfx } from './audio/sfx.js';
 import { QUALITY } from './view/quality.js';
 import { parseParams } from './params.js';
+// [ui-audio] 菜单和会话负责流程，主循环保留输入、事件与渲染接线。
+import { createSession } from './ui/session.js';
+import { loadSettings } from './ui/settings.js';
+import { EVENT } from './sim/events.js';
 import {
   resolveShot,
   applyShotScene,
@@ -40,9 +44,19 @@ if (params.shot && !shot) {
 
 const canvas = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
-hudRoot.textContent = '熔芯突围 · 步骤 5　加载素材中…';
+// [ui-audio]
+const query = new URLSearchParams(window.location.search);
+const direct = ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert']
+  .some((key) => query.has(key));
+const clean = query.has('clean');
+const settings = loadSettings();
+const menuGame = createGame({ startZone: 'A' });
+menuGame.teleport(1.6, 9, Math.PI - 0.35);
+const menuState = menuGame.getState();
+let accumulator = 0;
+let resetView = false;
 
-const game = createGame({
+const gameOptions = { // [ui-audio]
   seed: shot ? SHOT_SEED : params.seed,
   startZone: shot ? shot.zone : params.zone,
   // 截图场景按场景定义开关；普通游玩默认开刷怪、移除靶机（?spawn=0 / ?god=1 / ?targets=1 可改）
@@ -50,7 +64,8 @@ const game = createGame({
   god: shot ? shot.god === true : params.god,
   targets: shot ? shot.targets === true : params.targets,
   pillarsDown: shot ? shot.pillarsDown === true : params.pillarsDown,
-});
+};
+let game = createGame({ ...gameOptions, difficulty: settings.difficulty });
 /** 闸门状态快照：要在截图场景改闸门之前取，这样改动才会通知表现层 */
 let gateSnapshot = { ...game.getState().gates };
 /** C 区立柱形态快照（逻辑层状态 → 表现层外观） */
@@ -58,17 +73,67 @@ let pillarsDownSnapshot = game.getState().pillarsDown === true;
 const input = createInput(canvas, {
   yaw: game.getState().player.yaw,
   pitch: 0,
+  managedLock: true, // [ui-audio]
 });
+input.setPreferences(settings);
 
-const qualityId = shot && shot.fx ? shot.fx : params.quality.id;
+let qualityId = shot?.fx ?? (params.quality.forced ? params.quality.id : settings.quality); // [ui-audio]
 const whitebox = shot ? shot.whitebox === true : params.whitebox;
 
-const view = await createView(canvas, game.level, { qualityId, whitebox });
+// [ui-audio] 在资产开始加载之前挂载界面；AudioContext 仍由用户手势解锁。
+let view;
+let debugHud;
+const audio = createAudio();
+const sfx = createSfx(audio);
+const unlockAudio = () => {
+  if (audio.unlock()) audio.setMasterVolume(settings.master);
+};
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
+function setQuality(id) {
+  view?.setQuality?.(id);
+  qualityId = id;
+  document.body.dataset.rxQuality = id;
+  debugHud?.setQuality(QUALITY[id].label);
+}
+
+const session = createSession({
+  canvas, input, settings, direct, scripted: !!shot,
+  getGame: () => game,
+  newRun(difficulty, training) {
+    game = createGame({ ...gameOptions, difficulty, training });
+    window.__rongxin.game = game;
+    resetView = true;
+  },
+  onSettings(key) {
+    if (key === 'quality') setQuality(settings.quality);
+    input.setPreferences(settings);
+    view?.setShakeScale?.(settings.shake);
+    audio.setMasterVolume(settings.master);
+  },
+  resetFrame: (next) => {
+    accumulator = 0;
+    if (next === 'menu') resetView = true;
+  },
+  sound: () => {}, // [ui-audio] 步骤 9 接入界面音效总线。
+});
+
+try {
+  view = await createView(canvas, game.level, {
+    qualityId, whitebox, onProgress: session.ui.progress,
+  });
+} catch (error) {
+  document.querySelector('#rx-ui p').textContent = '无法加载熔炼站，请检查浏览器的 WebGL 支持后重试。';
+  throw error;
+}
+setQuality(qualityId);
+view.setShakeScale?.(settings.shake);
 /** 红色警戒是表现层开关：?redalert=1 或截图场景指定 */
 if (shot ? shot.redAlert === true : params.redAlert) view.setRedAlert(true);
 if (pillarsDownSnapshot) view.setPillarsDown(true);
-const debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
-debugHud.setVisible(params.debug && !shot);
+debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
+debugHud.setVisible(params.debug && !shot && !clean);
 const hud = createHud({
   crosshair: document.getElementById('crosshair'),
   weapon: document.getElementById('hud-weapon'),
@@ -76,15 +141,7 @@ const hud = createHud({
   damage: document.getElementById('hud-damage'),
   vitals: document.getElementById('hud-vitals'),
   arcs: document.getElementById('hud-arcs'),
-  dead: document.getElementById('hud-dead'),
 });
-
-// ── 音频：AudioContext 要等第一次用户点击之后才能创建并恢复 ──
-const audio = createAudio();
-const sfx = createSfx(audio);
-const unlockAudio = () => audio.unlock();
-window.addEventListener('pointerdown', unlockAudio);
-window.addEventListener('keydown', unlockAudio);
 view.setFootstepHandler((side) => sfx.footstep(side, game.getPlayerSpeed()));
 
 if (shot) {
@@ -111,10 +168,11 @@ window.addEventListener('resize', syncViewport);
 syncViewport();
 
 // 调试句柄：控制台里可以直接看逻辑层状态
-window.__rongxin = { game, input, view, params, shot, audio, sfx, hud };
+window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session }; // [ui-audio]
+session.ready();
+if (clean) session.ui.setClean(true);
 
 let lastTime = performance.now();
-let accumulator = 0;
 let fps = 0;
 let frameMs = 0;
 let frameCount = 0;
@@ -196,15 +254,8 @@ function frame(now) {
   // 切回标签页时第一帧的间隔可能很长：不追帧，避免一口气补很多步
   if (frameDt > 0.25) frameDt = 0.25;
 
-  // 机体损毁后画面放慢（只是把时间放慢，不改任何规则）；按 R 从当前区域出生点满状态重来
-  // 这里读的是零分配访问器：getState() 每次都会把整份状态深拷贝一遍，主循环每帧要读好几处，
-  // 全走 getState() 的话 GC 压力会直接把平均值帧时间拉高。
-  const deadNow = game.isPlayerDead();
-  if (deadNow && !shot && input.consumeRestart()) {
-    game.restart();
-    input.setAim(game.getPlayerYaw(), 0);
-  }
-  const timeScale = deadNow ? FX.player.death.timeScale : 1;
+  // [ui-audio] 暂停与结算时保持固定步进完全停止，结算镜头仍可独立播放。
+  const timeScale = game.isPlayerDead() ? FX.player.death.timeScale : 1;
 
   // ── 固定步长推进逻辑 ──
   // 冻结判定必须在推进之后重新算一次：截图场景里第一帧就可能直接走到冻结步，
@@ -215,13 +266,14 @@ function frame(now) {
   const measureLive = measureRequest !== null && shot && shot.measureLive === true;
   let frozen = freezeTick !== null && game.getTick() >= freezeTick && !measureLive;
   let steps = 0;
-  if (!frozen) {
+  if (!frozen && session.flow.state === 'playing') { // [ui-audio]
     accumulator += frameDt * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
       // 截图场景喂脚本化输入，普通游玩喂真实输入
-      game.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample());
+      if (!session.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample())) break; // [ui-audio]
       accumulator -= FIXED_DT;
       steps += 1;
+      if (!shot && game.isPlayerDead()) break; // [ui-audio]
       if (freezeTick !== null && game.getTick() >= freezeTick && !measureLive) {
         accumulator = 0;
         break;
@@ -237,8 +289,12 @@ function frame(now) {
 
   // ── 事件分发：表现层 / 音频层 / HUD 读完后队列即清空 ──
   // 整帧只取一次完整状态快照，后面所有表现层共用这一份
-  const events = game.drainEvents();
+  // [ui-audio]
+  const batch = game.drainEvents();
+  const events = resetView ? [{ type: EVENT.RESTART }, ...batch] : batch;
+  resetView = false;
   const state = game.getState();
+  session.update(state, events, frameDt);
   // 声音按与相机的距离衰减、按相对相机的左右方位做声像：先告诉音频层相机在哪
   if (view.listener) {
     const l = view.listener();
@@ -251,9 +307,13 @@ function frame(now) {
   // ── 按刷新率渲染（冻结时特效时间也停住：dt = 0）──
   // 截图场景里特效时间跟着逻辑步走：这样「逻辑第 N 步」对应的画面每次都一样，
   // 不会因为无头浏览器这一帧跑了 1 步还是 2 步而让弹道 / 光斑提前或推迟老化。
-  const alpha = frozen ? 1 : accumulator / FIXED_DT;
-  const renderDt = frozen ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
-  view.render(state, alpha, renderDt);
+  // [ui-audio] 保留旧截图定帧语义，同时给暂停与演出提供独立的表现层时间。
+  const mode = session.flow.state;
+  const alpha = frozen || mode !== 'playing' ? 1 : accumulator / FIXED_DT;
+  const renderDt = frozen || mode === 'paused' || mode === 'upgrade'
+    ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
+  const renderState = session.presentation(state, renderDt, aspect, menuState);
+  view.render(renderState, alpha, renderDt);
   hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
 
   // 闸门状态变了才通知表现层
@@ -277,8 +337,8 @@ function frame(now) {
   }
   frameCount += 1;
 
-  const stats = view.renderStats();
-  debugHud.update(state, fps, input.isLocked(), {
+  const stats = params.debug && !shot && !clean ? view.renderStats() : null; // [ui-audio]
+  if (params.debug && !shot && !clean) debugHud.update(state, fps, input.isLocked(), { // [ui-audio]
     frameMs,
     drawCalls: stats.frame.drawCalls,
     triangles: stats.frame.triangles,

@@ -463,6 +463,8 @@ export function createRobotPlayerView({ gltf, materials }) {
         play('death', { once: true });
         const action = actions.death;
         if (action) action.timeScale = 1.1;
+      } else if (state.presentation === 'victory') {
+        play('thumbsUp', { once: true }); // [ui-audio]
       } else if (dodge && dodge.active) {
         // 冲刺：腿按跑步动画快速倒腾，速度由冲刺自己接管
         play('run');

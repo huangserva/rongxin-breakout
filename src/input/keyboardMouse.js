@@ -38,7 +38,10 @@ const MOVE_KEYS = {
  * @param {{yaw?: number, pitch?: number, sensitivity?: number}} [options]
  */
 export function createInput(canvas, options = {}) {
-  const sensitivity = options.sensitivity ?? CONFIG.aim.mouseSensitivity;
+  // [ui-audio] 设置立即生效，保留原有输入 API。
+  let sensitivity = options.sensitivity ?? CONFIG.aim.mouseSensitivity;
+  let invertY = false;
+  let fov;
 
   const keys = new Set();
   let mouseLeft = false;
@@ -63,6 +66,7 @@ export function createInput(canvas, options = {}) {
   const held = (list) => list.some((code) => keys.has(code));
 
   function onKeyDown(event) {
+    if (options.managedLock && !locked) return; // [ui-audio]
     // 阻止空格 / 方向键滚动页面、Tab 抢焦点
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       event.preventDefault();
@@ -81,11 +85,13 @@ export function createInput(canvas, options = {}) {
   }
 
   function onKeyUp(event) {
+    if (options.managedLock && !locked) return; // [ui-audio]
     keys.delete(event.code);
     if (event.code === 'KeyQ' && !event.repeat) grenadeReleasedQueued = true;
   }
 
   function onMouseDown(event) {
+    if (options.managedLock && !locked) return; // [ui-audio]
     if (event.button === 0) {
       mouseLeft = true;
       firePressedQueued = true;
@@ -110,7 +116,7 @@ export function createInput(canvas, options = {}) {
     // 只有指针锁定时才转动视角：鼠标左右转偏航，上下转俯仰
     if (!locked) return;
     aimYaw = wrapAngle(aimYaw - event.movementX * sensitivity);
-    aimPitch = clamp(aimPitch - event.movementY * sensitivity, AIM_PITCH_MIN, AIM_PITCH_MAX);
+    aimPitch = clamp(aimPitch - event.movementY * sensitivity * (invertY ? -1 : 1), AIM_PITCH_MIN, AIM_PITCH_MAX);
   }
 
   function onPointerLockChange() {
@@ -147,6 +153,7 @@ export function createInput(canvas, options = {}) {
   function requestLock() {
     if (locked) return;
     const result = canvas.requestPointerLock?.();
+    if (options.managedLock) return result; // [ui-audio] 交给流程层显示失败状态。
     // 新版浏览器返回 Promise，失败（用户刚按过 Esc）时吞掉异常
     if (result && typeof result.catch === 'function') result.catch(() => {});
   }
@@ -160,7 +167,7 @@ export function createInput(canvas, options = {}) {
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('contextmenu', onContextMenu);
   document.addEventListener('pointerlockchange', onPointerLockChange);
-  canvas.addEventListener('click', requestLock);
+  if (!options.managedLock) canvas.addEventListener('click', requestLock); // [ui-audio]
 
   return {
     /** 采样一份当前输入（每个逻辑步调用一次） */
@@ -193,6 +200,7 @@ export function createInput(canvas, options = {}) {
         grenade: keys.has('KeyQ'),
         grenadeReleased,
         aspect,
+        fov, // [ui-audio]
       };
     },
 
@@ -212,6 +220,13 @@ export function createInput(canvas, options = {}) {
     setAim(yaw, pitch = 0) {
       aimYaw = wrapAngle(yaw);
       aimPitch = clamp(pitch, AIM_PITCH_MIN, AIM_PITCH_MAX);
+    },
+
+    // [ui-audio]
+    setPreferences(settings) {
+      sensitivity = CONFIG.aim.mouseSensitivity * settings.sensitivity;
+      invertY = settings.invertY;
+      fov = settings.fov;
     },
 
     isLocked: () => locked,

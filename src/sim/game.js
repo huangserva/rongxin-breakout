@@ -36,6 +36,8 @@ import {
   countAliveEnemies,
 } from './enemies.js';
 import { createSpawner, stepSpawner } from './spawner.js';
+// [ui-audio] 难度和训练延迟由调用方提供。
+import { difficultyFor } from './difficulty.js';
 
 const DEFAULT_ASPECT = 16 / 9;
 
@@ -131,6 +133,9 @@ export function createGame(options = {}) {
   /** 炮手的能量弹 */
   const bolts = [];
   const spawner = createSpawner(options.spawn === true);
+  // [ui-audio]
+  const difficulty = difficultyFor(options.difficulty);
+  let training = options.training === true;
   /** 累计击杀数（只算玩家打死的） */
   let kills = 0;
   /** 玩家最近一次所在的区域（通道里沿用上一个区域）：刷怪与重开都用它 */
@@ -150,6 +155,7 @@ export function createGame(options = {}) {
     rng,
     level,
     nextBoltId: 1,
+    difficulty, // [ui-audio]
     get kills() {
       return kills;
     },
@@ -357,6 +363,7 @@ export function createGame(options = {}) {
       colliders,
       camera,
       player.aimBlend,
+      input.fov, // [ui-audio]
     );
 
     // ── 武器（机体损毁后不再开火，但后坐等计时照常推进） ──
@@ -416,7 +423,7 @@ export function createGame(options = {}) {
     stepBolts(enemyCtx, h);
 
     // ── 临时刷怪 ──
-    stepSpawner(spawner, enemyCtx, h);
+    if (!training) stepSpawner(spawner, enemyCtx, h); // [ui-audio]
 
     // ── 玩家护盾回复与死亡计时 ──
     stepSurvival(player, h);
@@ -605,7 +612,7 @@ export function createGame(options = {}) {
    */
   function spawnEnemy(kind, x, z, o = {}) {
     const id = `enemy-${spawner.nextId++}`;
-    const e = createEnemy(kind, id, x, z);
+    const e = createEnemy(kind, id, x, z, difficulty.health); // [ui-audio]
     e.ai.yaw = Math.atan2(-(player.x - x), -(player.z - z));
     // 初始移动方向朝玩家，免得第一帧先背对着走
     const toX = player.x - x;
@@ -713,6 +720,7 @@ export function createGame(options = {}) {
     aimDir,
     spawnEnemy,
     restart,
+    finishTraining: () => { training = false; }, // [ui-audio]
     hurtPlayer,
     /** 静态关卡数据 */
     level,

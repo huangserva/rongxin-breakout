@@ -189,25 +189,25 @@ export function createCameraKick() {
      * 叠加到已经摆好的相机上（必须在 lookAt 之后调用）。
      * @param {THREE.PerspectiveCamera} camera
      */
-    apply(camera) {
+    apply(camera, scale = 1) { // [ui-audio]
       if (back !== 0) {
         camera.getWorldDirection(_dir);
-        camera.position.addScaledVector(_dir, -back);
+        camera.position.addScaledVector(_dir, -back * scale);
       }
       if (shakeX !== 0 || shakeY !== 0) {
-        camera.rotateX(shakeX);
-        camera.rotateY(shakeY);
+        camera.rotateX(shakeX * scale);
+        camera.rotateY(shakeY * scale);
       }
       if (fov !== 0) {
-        camera.fov += fov;
+        camera.fov += fov * scale;
         camera.updateProjectionMatrix();
       }
       if (traumaX !== 0 || traumaY !== 0) {
-        camera.rotateX(traumaX);
-        camera.rotateY(traumaY);
+        camera.rotateX(traumaX * scale);
+        camera.rotateY(traumaY * scale);
         // 强震屏带一点前后位移，爆炸的「冲击感」才出来
         camera.getWorldDirection(_dir);
-        camera.position.addScaledVector(_dir, -trauma * trauma * 0.06);
+        camera.position.addScaledVector(_dir, -trauma * trauma * 0.06 * scale);
       }
     },
 

@@ -517,4 +517,9 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main();
+// [ui-audio] 这两步验证真实菜单状态及三区调色。
+const selectedStep = Number(process.argv[process.argv.indexOf('--step') + 1]);
+if ([8, 9].includes(selectedStep)) {
+  const { captureUiAudio } = await import('./ui-audio-shots.mjs');
+  await captureUiAudio(selectedStep, process.argv.slice(2));
+} else main();

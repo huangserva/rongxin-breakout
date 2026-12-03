@@ -1,0 +1,83 @@
+{
+  "machine": "Apple M2",
+  "arch": "arm64",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "checks": [
+    {
+      "name": "main-menu",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "menu"
+    },
+    {
+      "name": "main-menu-720",
+      "overflow": [],
+      "overlap": [],
+      "width": 1280,
+      "height": 720,
+      "mode": "menu"
+    },
+    {
+      "name": "main-menu-1440",
+      "overflow": [],
+      "overlap": [],
+      "width": 2560,
+      "height": 1440,
+      "mode": "menu"
+    },
+    {
+      "name": "settings-1440",
+      "overflow": [],
+      "overlap": [],
+      "width": 2560,
+      "height": 1440,
+      "mode": "menu"
+    },
+    {
+      "name": "settings",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "menu"
+    },
+    {
+      "name": "pause",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "paused"
+    },
+    {
+      "name": "hud-720",
+      "overflow": [],
+      "overlap": [],
+      "width": 1280,
+      "height": 720,
+      "mode": "playing"
+    },
+    {
+      "name": "death",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "death"
+    },
+    {
+      "name": "result",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "victory"
+    }
+  ],
+  "messages": []
+}

@@ -46,7 +46,7 @@ export async function loadAssets(options = {}) {
     done += 1;
     if (options.onProgress) options.onProgress(done, total);
   };
-  manager.onProgress = tick;
+  // [ui-audio] 以已完成的顶层加载任务计数，避免 GLTF 子资源重复计数。
 
   const texLoader = new THREE.TextureLoader(manager);
   const gltfLoader = new GLTFLoader(manager);
@@ -209,7 +209,7 @@ export async function loadAssets(options = {}) {
   }
 
   if (options.onProgress) options.onProgress(0, total);
-  await Promise.all(jobs);
+  await Promise.all(jobs.map((job) => job.then(tick)));
 
   return { textures, hdri, models, fx, weapons, targets, player, enemies, failures };
 }

@@ -46,7 +46,8 @@ export function isEnemyKind(kind) {
  * @param {number} x
  * @param {number} z
  */
-export function createEnemy(kind, id, x, z) {
+// [ui-audio] 难度倍率按对局传入，禁止修改全局敌人配置。
+export function createEnemy(kind, id, x, z, healthScale = 1) {
   const spec = CONFIG.enemies[kind];
   const e = createEntity(
     {
@@ -57,7 +58,7 @@ export function createEnemy(kind, id, x, z) {
       z,
       radius: spec.radius,
       height: spec.height,
-      hp: spec.hp,
+      hp: spec.hp * healthScale,
       respawn: false,
     },
     0,
@@ -209,7 +210,7 @@ function stepDrone(e, ctx, h) {
         dirX: ai.aimX,
         dirZ: ai.aimZ,
       });
-      if (hit) damagePlayer(p, spec.damage, e.x, e.z, 'bite', ctx.events);
+      if (hit) damagePlayer(p, spec.damage * (ctx.difficulty?.damage ?? 1), e.x, e.z, 'bite', ctx.events);
       ai.cooldown = spec.attackInterval - spec.windup;
       setState(ai, 'strike');
     }
@@ -310,7 +311,7 @@ function stepGunner(e, ctx, h) {
       const my = spec.muzzleHeight;
       const mz = e.z + ai.aimDirZ * spec.muzzleForward;
       const boltId = `bolt-${ctx.nextBoltId++}`;
-      ctx.bolts.push(createBolt(boltId, mx, my, mz, ai.aimDirX, ai.aimDirY, ai.aimDirZ));
+      ctx.bolts.push(createBolt(boltId, mx, my, mz, ai.aimDirX, ai.aimDirY, ai.aimDirZ, ctx.difficulty?.damage));
       ctx.events.push(EVENT.ENEMY_FIRE, {
         entityId: e.id,
         boltId,
@@ -416,7 +417,7 @@ export function blast(ctx, x, y, z, source, tick) {
     const d = Math.hypot(p.x - x, p.z - z);
     if (d <= radius && hasLineOfSight(x, y, z, p.x, E.targetHeight, p.z, ctx.colliders)) {
       const factor = 1 - (1 - spec.playerDamageMinFactor) * (d / radius);
-      damagePlayer(p, spec.playerDamage * factor, x, z, 'blast', ctx.events);
+      damagePlayer(p, spec.playerDamage * factor * (ctx.difficulty?.damage ?? 1), x, z, 'blast', ctx.events);
     }
   }
 
@@ -458,7 +459,7 @@ export function blast(ctx, x, y, z, source, tick) {
 
 // ───────────────────────── 能量弹 ─────────────────────────
 
-export function createBolt(id, x, y, z, dx, dy, dz) {
+export function createBolt(id, x, y, z, dx, dy, dz, damageScale = 1) { // [ui-audio]
   const spec = CONFIG.enemies.gunner;
   return {
     id,
@@ -473,7 +474,7 @@ export function createBolt(id, x, y, z, dx, dy, dz) {
     dz,
     speed: spec.boltSpeed,
     radius: spec.boltRadius,
-    damage: spec.boltDamage,
+    damage: spec.boltDamage * damageScale,
     life: spec.boltLife,
   };
 }

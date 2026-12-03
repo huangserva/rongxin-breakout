@@ -56,7 +56,7 @@ function lerp(a, b, t) {
  * @param {boolean} [options.whitebox] 切回步骤 1 的白盒外观
  */
 export async function createView(canvas, level, options = {}) {
-  const quality = QUALITY[options.qualityId] || QUALITY.high;
+  let quality = QUALITY[options.qualityId] || QUALITY.high; // [ui-audio] 运行时切档。
   const whitebox = options.whitebox === true;
 
   /** 汇总给调试面板与截图报告用的信息 */
@@ -181,7 +181,7 @@ export async function createView(canvas, level, options = {}) {
   const scene = new THREE.Scene();
 
   // ── 素材 ──
-  const assets = await loadAssets({ anisotropy: quality.anisotropy });
+  const assets = await loadAssets({ anisotropy: quality.anisotropy, onProgress: options.onProgress }); // [ui-audio]
   report.assetFailures = assets.failures.map((f) => `${f.kind}: ${f.path}（${f.error}）`);
 
   const materials = createMaterialLibrary(assets);
@@ -307,7 +307,7 @@ export async function createView(canvas, level, options = {}) {
   const environment = createEnvironment({ renderer, scene, assets });
   report.envFailures = environment.failures;
 
-  const lighting = createLighting({ scene, quality });
+  let lighting = createLighting({ scene, quality }); // [ui-audio]
 
   const lamps = [
     ...CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.A, zone: 'A' })),
@@ -317,9 +317,9 @@ export async function createView(canvas, level, options = {}) {
     ...B_SHAFTS.map((s) => ({ color: SHAFT_COLORS.B, zone: 'B', ...s })),
     ...C_SHAFTS.map((s) => ({ color: SHAFT_COLORS.C, zone: 'C', ...s })),
   ];
-  const volumetrics = createVolumetrics({ scene, quality, assets, lamps });
+  let volumetrics = createVolumetrics({ scene, quality, assets, lamps }); // [ui-audio]
 
-  const post = createPost({ renderer, scene, camera, quality });
+  let post = createPost({ renderer, scene, camera, quality });
 
   // ── 绘制调用统计：把阴影通道与主场景分开数 ──
   const passStats = {
@@ -335,15 +335,19 @@ export async function createView(canvas, level, options = {}) {
     passStats.shadow.calls += renderer.info.render.calls - c0;
     passStats.shadow.triangles += renderer.info.render.triangles - t0;
   };
-  const renderPass = post.passes.renderPass;
-  const baseRenderPass = renderPass.render.bind(renderPass);
-  renderPass.render = (...args) => {
-    const c0 = renderer.info.render.calls;
-    const t0 = renderer.info.render.triangles;
-    baseRenderPass(...args);
-    passStats.scene.calls += renderer.info.render.calls - c0;
-    passStats.scene.triangles += renderer.info.render.triangles - t0;
-  };
+  // [ui-audio] 重建后期时重新绑定独立的场景计数。
+  function trackScenePass() {
+    const renderPass = post.passes.renderPass;
+    const baseRenderPass = renderPass.render.bind(renderPass);
+    renderPass.render = (...args) => {
+      const c0 = renderer.info.render.calls;
+      const t0 = renderer.info.render.triangles;
+      baseRenderPass(...args);
+      passStats.scene.calls += renderer.info.render.calls - c0;
+      passStats.scene.triangles += renderer.info.render.triangles - t0;
+    };
+  }
+  trackScenePass();
 
   function applyCamera(state, alpha) {
     const c = state.camera;
@@ -360,6 +364,10 @@ export async function createView(canvas, level, options = {}) {
 
   let started = false;
   let viewportHeight = 1;
+  let viewportWidth = 1; // [ui-audio]
+  let shakeScale = 1;
+  let gateIsOpen = false;
+  let redAlert = false;
   let pixelRatio = 1;
   /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
   let currentZone = { id: 'A', kind: 'zone' };
@@ -386,7 +394,7 @@ export async function createView(canvas, level, options = {}) {
       // 镜头后坐叠在逻辑相机之上（必须在 lookAt 之后），之后立刻更新矩阵：
       // 粒子系统要读相机的右 / 上向量来面向镜头
       cameraKick.update(dt);
-      cameraKick.apply(camera);
+      if (shakeScale > 0) cameraKick.apply(camera, shakeScale); // [ui-audio]
       camera.updateMatrixWorld();
 
       playerView.update(state, alpha, dt);
@@ -442,6 +450,7 @@ export async function createView(canvas, level, options = {}) {
     resize(width, height) {
       pixelRatio = Math.min(window.devicePixelRatio || 1, quality.pixelRatioMax);
       viewportHeight = height;
+      viewportWidth = width; // [ui-audio]
       renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
       post.resize(width, height, pixelRatio);
@@ -449,9 +458,33 @@ export async function createView(canvas, level, options = {}) {
       camera.updateProjectionMatrix();
     },
 
+    // [ui-audio] 保留场景、模型、材质和战斗对象池，只切换画质子系统。
+    setQuality(id) {
+      const next = QUALITY[id];
+      if (!next || next === quality) return;
+      lighting.dispose();
+      volumetrics.dispose();
+      post.dispose();
+      quality = next;
+      renderer.shadowMap.enabled = quality.shadowMapSize > 0;
+      lighting = createLighting({ scene, quality });
+      lighting.setRedAlert(redAlert);
+      lighting.setZoneNow(currentZone);
+      lighting.setGateOpen(gateIsOpen);
+      volumetrics = createVolumetrics({ scene, quality, assets, lamps });
+      if (redAlert) volumetrics.setZoneColor('C', SHAFT_COLOR_RED);
+      post = createPost({ renderer, scene, camera, quality });
+      trackScenePass();
+      this.resize(viewportWidth, viewportHeight);
+      report.quality = id;
+    },
+
+    setShakeScale(value) { shakeScale = value; }, // [ui-audio]
+
     /** 闸门状态变化时同步显示 */
     setGate(id, open) {
       levelView.setGate(id, open);
+      gateIsOpen = open; // [ui-audio]
       lighting.setGateOpen(open);
     },
 
@@ -461,6 +494,7 @@ export async function createView(canvas, level, options = {}) {
      */
     setRedAlert(on) {
       const flag = on === true;
+      redAlert = flag; // [ui-audio]
       lighting.setRedAlert(flag);
       environment.setRedAlert(flag);
       volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);

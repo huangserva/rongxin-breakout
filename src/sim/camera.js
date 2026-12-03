@@ -58,7 +58,7 @@ export function portraitProfile(aspect) {
  * @param {object} out 结果写入这里：{x,y,z,tx,ty,tz,fov,distance}
  * @param {number} [aimBlend] 精确瞄准的过渡量 0..1（0 = 普通越肩，1 = 完全拉近）
  */
-export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0) {
+export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0, baseFov = CONFIG.camera.baseFovDeg) { // [ui-audio]
   const cam = CONFIG.camera;
   const ads = CONFIG.weapon.ads;
   const profile = portraitProfile(aspect);
@@ -119,7 +119,7 @@ export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBle
   out.x = ox + dx * len * frac;
   out.y = oy + dy * len * frac;
   out.z = oz + dz * len * frac;
-  out.fov = profile.fov * (1 + (ads.fovFactor - 1) * k);
+  out.fov = (profile.fov + baseFov - cam.baseFovDeg) * (1 + (ads.fovFactor - 1) * k);
   out.distance = len * frac;
   return out;
 }

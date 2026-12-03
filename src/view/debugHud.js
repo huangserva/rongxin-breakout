@@ -1,7 +1,7 @@
 /**
  * 表现层：左上角的调试信息（DOM）。只在 ?debug=1 时显示。
  *
- *   熔芯突围 · 步骤 5
+ *   熔芯突围 · 调试
  *   FPS / 帧时间 / draw calls / 三角形数 / 当前画质档位 / 玩家坐标 / 当前所在区域 /
  *   生命与护盾 / 存活敌人数 / 击杀数 / 当前武器 / 脉冲雷
  */
@@ -22,7 +22,7 @@ export function createDebugHud(root, options = {}) {
 
   const title = document.createElement('div');
   title.className = 'title';
-  title.textContent = '熔芯突围 · 步骤 5';
+  title.textContent = '熔芯突围 · 调试'; // [ui-audio]
 
   const rows = {};
   for (const [key, label] of [
@@ -81,6 +81,7 @@ export function createDebugHud(root, options = {}) {
   set('quality', options.qualityLabel || '--');
 
   return {
+    setQuality: (label) => set('quality', label), // [ui-audio]
     /** 显示 / 隐藏整个面板 */
     setVisible(visible) {
       root.style.display = visible ? '' : 'none';

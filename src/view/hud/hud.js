@@ -115,6 +115,8 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
   let hpShown = -1;
   let shieldBroken = null;
   let hpLow = null;
+  let shieldTrail; // [ui-audio]
+  let hpTrail;
   if (vitals) {
     vitals.textContent = '';
     const makeRow = (kind, label) => {
@@ -122,18 +124,21 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
       const name = el('span', 'label', row);
       name.textContent = label;
       const track = el('div', 'track', row);
+      const trail = el('div', 'bar after-damage', track); // [ui-audio]
       const bar = el('div', 'bar', track);
       const value = el('span', 'value', row);
       value.textContent = '--';
-      return { row, bar, value };
+      return { row, bar, value, trail };
     };
     const s = makeRow('shield', '护盾');
     shieldRow = s.row;
     shieldBar = s.bar;
+    shieldTrail = s.trail; // [ui-audio]
     shieldValue = s.value;
     const h = makeRow('hp', '生命');
     hpRow = h.row;
     hpBar = h.bar;
+    hpTrail = h.trail; // [ui-audio]
     hpValue = h.value;
   }
 
@@ -217,6 +222,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
      */
     update(state, dt, view) {
       const w = state.weapon;
+      if (crosshair.dataset.weapon !== w.id) crosshair.dataset.weapon = w.id; // [ui-audio]
 
       // ── 准星：扩散角 → 屏幕像素 ──
       const spread = (w.spreadDeg * Math.PI) / 180;
@@ -320,7 +326,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
         if (shieldKey !== shieldShown) {
           shieldShown = shieldKey;
           shieldValue.textContent = String(shieldKey);
-          shieldBar.style.transform = `scaleX(${Math.max(0, Math.min(1, p.shield / p.maxShield)).toFixed(3)})`;
+          shieldTrail.style.transform = shieldBar.style.transform = `scaleX(${Math.max(0, Math.min(1, p.shield / p.maxShield)).toFixed(3)})`;
         }
         const broken = p.shield <= 0;
         if (broken !== shieldBroken) {
@@ -331,7 +337,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
         if (hpKey !== hpShown) {
           hpShown = hpKey;
           hpValue.textContent = String(hpKey);
-          hpBar.style.transform = `scaleX(${Math.max(0, Math.min(1, p.hp / p.maxHp)).toFixed(3)})`;
+          hpTrail.style.transform = hpBar.style.transform = `scaleX(${Math.max(0, Math.min(1, p.hp / p.maxHp)).toFixed(3)})`;
         }
         const low = p.hp < CONFIG.survival.lowHpThreshold;
         if (low !== hpLow) {

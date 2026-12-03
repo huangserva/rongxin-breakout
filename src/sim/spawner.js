@@ -78,13 +78,14 @@ export function stepSpawner(spawner, ctx, h) {
   if (spawner.timer > 0) return null;
   spawner.timer += CONFIG.spawner.interval;
 
-  if (countAliveEnemies(ctx.entities) >= CONFIG.spawner.maxAlive) return null;
+  // [ui-audio] 合并导演后将同屏增量交给导演读取。
+  if (countAliveEnemies(ctx.entities) >= CONFIG.spawner.maxAlive + (ctx.difficulty?.extraEnemies ?? 0)) return null;
   const point = chooseSpawnPoint(ctx);
   if (!point) return null;
 
   const kind = pickKind(ctx.rng);
   const id = `enemy-${spawner.nextId++}`;
-  const e = createEnemy(kind, id, point.x, point.z);
+  const e = createEnemy(kind, id, point.x, point.z, ctx.difficulty?.health);
   const toX = ctx.player.x - point.x;
   const toZ = ctx.player.z - point.z;
   const toLen = Math.hypot(toX, toZ);
