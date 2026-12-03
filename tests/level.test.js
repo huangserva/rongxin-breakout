@@ -101,6 +101,29 @@ test('B 区：6–8 根圆柱、若干矮墙，中央 10×10 熔池危险区', (
   assert.ok(Math.abs((pool.minZ + pool.maxZ) / 2 - (b.minZ + b.maxZ) / 2) < 1e-9);
 });
 
+test('B 区熔池围栏：贴着熔池外沿的一圈矮栏杆，正南正北各留一个 3 米缺口', () => {
+  const poolX = LEVEL.hazards[0];
+  const rails = byZone('B').filter((c) => c.kind === 'rail');
+  assert.equal(rails.length, 6, '围栏应该是 6 段（东西两整段 + 南北各两段）');
+  for (const r of rails) {
+    assert.equal(r.type, 'box');
+    assert.ok(r.y1 <= 1.2, '围栏高度应该在 1.1 米左右，子弹要能越过去');
+    // 围栏不能伸进熔池（hazard）范围里
+    const overlapsPool =
+      r.minX < poolX.maxX && r.maxX > poolX.minX && r.minZ < poolX.maxZ && r.maxZ > poolX.minZ;
+    assert.ok(!overlapsPool, `${r.id} 伸进了熔池范围`);
+  }
+  // 南北两侧的缺口：x ∈ [-1.5, 1.5]
+  const south = rails.filter((r) => r.id.startsWith('railB_south')).sort((p, q) => p.minX - q.minX);
+  assert.equal(south.length, 2);
+  assert.equal(south[0].maxX, -1.5);
+  assert.equal(south[1].minX, 1.5);
+  const north = rails.filter((r) => r.id.startsWith('railB_north')).sort((p, q) => p.minX - q.minX);
+  assert.equal(north.length, 2);
+  assert.equal(north[0].maxX, -1.5);
+  assert.equal(north[1].minX, 1.5);
+});
+
 test('C 区：圆形场地，一圈墙段，4 根对称的半径 1.2 圆柱', () => {
   const walls = byZone('C').filter((c) => c.kind === 'wall');
   assert.ok(walls.length >= 40, `C 区墙段数量 ${walls.length} 太少`);

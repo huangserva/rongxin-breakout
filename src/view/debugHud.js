@@ -1,13 +1,15 @@
 /**
  * 表现层：左上角的调试信息（DOM）。只在 ?debug=1 时显示。
  *
- *   熔芯突围 · 步骤 4
+ *   熔芯突围 · 步骤 5
  *   FPS / 帧时间 / draw calls / 三角形数 / 当前画质档位 / 玩家坐标 / 当前所在区域 /
- *   生命与护盾 / 存活敌人数 / 击杀数
+ *   生命与护盾 / 存活敌人数 / 击杀数 / 当前武器 / 脉冲雷
  */
 
-const HINT_UNLOCKED = '点击画面锁定鼠标 · WASD 移动 · 左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避';
-const HINT_LOCKED = '左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避 · Esc 退出锁定';
+import { WEAPONS } from '../sim/weapons.js';
+
+const HINT_UNLOCKED = '点击画面锁定鼠标 · WASD 移动 · 左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避 · 1/2/3 或滚轮换枪 · Q 脉冲雷';
+const HINT_LOCKED = '左键开火 · 右键瞄准 · R 换弹 / 重开 · 空格闪避 · 1/2/3 或滚轮换枪 · Q 脉冲雷 · Esc 退出锁定';
 
 /**
  * @param {HTMLElement} root
@@ -20,7 +22,7 @@ export function createDebugHud(root, options = {}) {
 
   const title = document.createElement('div');
   title.className = 'title';
-  title.textContent = '熔芯突围 · 步骤 4';
+  title.textContent = '熔芯突围 · 步骤 5';
 
   const rows = {};
   for (const [key, label] of [
@@ -34,6 +36,8 @@ export function createDebugHud(root, options = {}) {
     ['vitals', '生命 / 护盾'],
     ['enemies', '存活敌人'],
     ['kills', '击杀数'],
+    ['weapon', '当前武器'],
+    ['grenade', '脉冲雷'],
   ]) {
     const line = document.createElement('div');
     line.className = 'row';
@@ -63,6 +67,8 @@ export function createDebugHud(root, options = {}) {
     rows.vitals.line,
     rows.enemies.line,
     rows.kills.line,
+    rows.weapon.line,
+    rows.grenade.line,
     hint,
   );
 
@@ -100,6 +106,11 @@ export function createDebugHud(root, options = {}) {
       set('vitals', `${Math.ceil(p.hp)} / ${Math.round(p.shield)}${p.dead ? '（损毁）' : ''}`);
       set('enemies', String(state.aliveEnemies ?? 0));
       set('kills', String(state.kills ?? 0));
+      const w = state.weapon;
+      const def = WEAPONS[w.id];
+      set('weapon', def ? `${def.name} ${w.magazine}/${def.magazineSize}` : w.id);
+      const g = state.grenade;
+      set('grenade', g ? (g.ready ? '就绪' : `冷却 ${g.cooldownLeft.toFixed(1)}s`) : '--');
       set('calls', Number.isFinite(stats.drawCalls) ? String(stats.drawCalls) : '--');
       set('tris', Number.isFinite(stats.triangles) ? String(stats.triangles) : '--');
 

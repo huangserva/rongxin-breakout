@@ -44,6 +44,18 @@ export const SHOT_STEPS = {
     // 附加：头顶血条
     'enemy-healthbar',
   ],
+  5: [
+    'shotgun-fire',
+    'railgun-charge',
+    'railgun-fire',
+    'pulse-explode',
+    'pickups',
+    'b-overview',
+    'b-lava-close',
+    'c-overview',
+    'c-redalert',
+    'c-pillarsdown',
+  ],
 };
 
 /** 连续射击的帧时间测量用这个场景（不拍图，只量 60 秒帧时间） */
@@ -72,6 +84,14 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   spawn / god / targets   逻辑层开关（刷怪 / 无敌 / 放回 A 区靶机）
  *   enemies         [{ kind, x, z, ready }]：直接放几只敌人（ready = 跳过出生演出）
  *   measureLive     截图脚本统计帧时间时让逻辑继续推进（冻结画面里没有 AI 负载）
+ *   ── 步骤 5 新增 ──
+ *   weaponSlot      开场直接切到第几把枪（1 步枪 / 2 霰弹 / 3 轨道炮）；配合 weaponSlotTick 指定在哪一步按
+ *   weaponCycle     滚轮方向（+1 / -1），在 weaponCycleTick 那一步滚一下
+ *   fireFrom / fireTo   只在这两步之间按住开火键（缺省 fire: true = 一直按住）
+ *   grenadeFrom / grenadeTo  只在这两步之间按住 Q（松开即投出）
+ *   pickups         [{ kind, x, z }]：直接摆几个掉落物（kind = repair / shield / charge）
+ *   pillarsDown     C 区立柱是否以残骸形态出现（逻辑层状态 + 表现层外观）
+ *   redAlert        C 区全场转红（表现层开关）
  *
  * @type {Record<string, object>}
  */
@@ -369,6 +389,150 @@ export const SHOT_SCENES = {
     pitch: -0.0825,
     fire: true,
   },
+
+  // ───────── 步骤 5：武器库（霰弹 / 轨道炮 / 脉冲雷 / 掉落物） ─────────
+  // 下面几个场景的 yaw / pitch 都由 tests/helpers.js 的 aimAt() 解出，
+  // 关键 tick（开火 / 蓄满 / 起爆 / 击退）都是离线跑逻辑层量出来的，不是估的。
+  //
+  // 霰弹的弹道是「枪口 → 准星落点」：近处的目标会把后面的挡住，所以两只工蜂左右并排 ——
+  // 准星正中那只被 6 颗弹丸轰碎（碎屑朝射击方向飞出），锥边缘那只只挨 1 颗、存活并被击退 2.5 米。
+  'shotgun-fire': {
+    title: '熔切霰弹近距离轰中工蜂：大枪口火焰、8 条弹道、一只被轰碎、另一只被击退',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0.1119,
+    pitch: -0.2824,
+    weaponSlot: 2,
+    // 第 0 步切到霰弹（0.3 秒收枪举枪），第 20 步按下开火键：半自动，上升沿打一发
+    fireFrom: 20,
+    god: true,
+    enemies: [
+      { kind: 'drone', x: 0, z: 4.8, ready: true },
+      { kind: 'drone', x: 1.1, z: 5.2, ready: true },
+    ],
+    // 开火后 2 步（0.033 秒）：枪口火焰与 8 条弹道都还在最亮的时候，被击退的那只刚开始离开原位
+    freezeTick: 22,
+  },
+  'railgun-charge': {
+    title: '轨道炮蓄满：枪口光球与汇聚的光粒照亮主角',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.02,
+    weaponSlot: 3,
+    // 一直按住不松手：第 17 步开始蓄力，第 52 步蓄满（0.6 秒），之后保持在蓄满状态
+    fireFrom: 0,
+    god: true,
+    freezeTick: 56,
+  },
+  'railgun-fire': {
+    title: '轨道炮发射瞬间：粗亮光束贯穿一列三只炮手',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    // 准星指着 18 米外的 (0, 0.9, -6)：枪口到落点的连线几乎水平，正好穿过三只炮手的身体
+    yaw: -0.032,
+    pitch: -0.0555,
+    weaponSlot: 3,
+    // 按住到第 55 步，第 56 步松开：蓄满后松手才发射
+    fireFrom: 0,
+    fireTo: 56,
+    god: true,
+    // 三只炮手离玩家 8 / 11 / 14 米：前两只会往后撤到保持距离（约 12 米），但始终在同一条线上
+    enemies: [
+      { kind: 'gunner', x: 0, z: 4, ready: false },
+      { kind: 'gunner', x: 0, z: 1, ready: false },
+      { kind: 'gunner', x: 0, z: -2, ready: false },
+    ],
+    // 发射后 4 步：枪口白闪已经收掉大半，光束（0.4 秒）还剩八成亮度，冲击环正往外张
+    freezeTick: 60,
+  },
+  'pulse-explode': {
+    title: '脉冲雷爆炸瞬间：青蓝电磁球、贴地冲击环、三只被电弧缠住的炮手',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: 0,
+    // 按住 Q 4 步（落点预览弧线），第 4 步松开投出
+    grenadeFrom: 0,
+    grenadeTo: 4,
+    god: true,
+    // 脉冲雷落在三只炮手中间的空地上（离每只 2–3 米，都在 5 米半径内）
+    enemies: [
+      { kind: 'gunner', x: -1.9, z: 2.6, ready: false },
+      { kind: 'gunner', x: 2.1, z: 1.8, ready: false },
+      { kind: 'gunner', x: 0.3, z: -0.6, ready: false },
+    ],
+    // 第 34 步落地、第 43 步起爆；冻结在起爆后 9 步：白热核心已经收掉（过曝降下来），
+    // 电磁球还在，贴地冲击环张到 2.2 米，三只炮手身上的眩晕电弧正密
+    freezeTick: 52,
+  },
+  pickups: {
+    title: '三种掉落物并排：修复包（白绿）、护盾电池（青）、技能充能（黄）',
+    zone: 'A',
+    x: 0,
+    z: 12,
+    yaw: 0,
+    pitch: -0.22,
+    // 摆在主角右前方（越肩机位下主角在画面左侧，掉落物要落在画面右侧才不被挡住），
+    // 离玩家 2.5–4.1 米（拾取半径 1.5 米），只是摆着看，不会被吸走
+    pickups: [
+      { kind: 'repair', x: 0.6, z: 9.6 },
+      { kind: 'shield', x: 2.0, z: 9.6 },
+      { kind: 'charge', x: 3.4, z: 9.6 },
+    ],
+    freezeTick: 40,
+  },
+
+  // ───────── 步骤 5：B 区「熔炼厅」与 C 区「核心井」正式场景 ─────────
+  'b-overview': {
+    title: 'B 区越肩视角：熔池、围栏、管道、暖色光雾',
+    zone: 'B',
+    x: 0,
+    z: -33,
+    yaw: 0,
+    pitch: -0.06,
+  },
+  'b-lava-close': {
+    title: 'B 区熔池近景：流动的熔液与火星',
+    zone: 'B',
+    // 熔池 hazard 是 x[-5,5] z[-53,-43]，玩家站在池边 1.5 米处俯看
+    x: 0,
+    z: -41.5,
+    yaw: 0.5,
+    pitch: -0.42,
+  },
+  'c-overview': {
+    title: 'C 区越肩视角：环形灯带、四根立柱、竖井天光',
+    zone: 'C',
+    x: 0,
+    z: -81,
+    yaw: 0,
+    pitch: 0.1,
+  },
+  'c-redalert': {
+    title: 'C 区红色警戒（?redalert=1）',
+    zone: 'C',
+    x: 0,
+    z: -81,
+    yaw: 0,
+    pitch: 0.1,
+    redAlert: true,
+  },
+  'c-pillarsdown': {
+    title: 'C 区立柱残骸形态（?pillarsdown=1）',
+    zone: 'C',
+    // 碎块是朝外侧（远离井口中心）倒的：从通道口看过去，近处两根立柱的碎块会落在视野外。
+    // 站到井口南侧 7 米处（格栅环之外的钢板上）朝北看，北侧两根断柱和它们的四块碎块同框。
+    x: 0,
+    z: -90,
+    yaw: 0,
+    pitch: 0.12,
+    pillarsDown: true,
+  },
 };
 
 /**
@@ -391,6 +555,7 @@ export function applyShotScene(game, scene) {
   if (scene.gates) {
     for (const [id, open] of Object.entries(scene.gates)) game.setGate(id, open);
   }
+  if (scene.pillarsDown !== undefined) game.setPillarsDown(scene.pillarsDown);
   if (scene.entities) {
     for (const [id, patch] of Object.entries(scene.entities)) {
       game.placeEntity(id, patch.x, patch.z, patch);
@@ -401,6 +566,24 @@ export function applyShotScene(game, scene) {
       game.spawnEnemy(e.kind, e.x, e.z, { ready: e.ready === true });
     }
   }
+  if (scene.pickups) {
+    for (const p of scene.pickups) game.placePickup(p.kind, p.x, p.z);
+  }
+}
+
+/**
+ * 「在 [from, to) 这两步之间按住」。
+ *   两个都没给   → 用 always（场景写了 fire: true 就是一直按住）
+ *   只给 from    → 从 from 一直按到最后
+ *   只给 to      → 从第 0 步按到 to
+ */
+function heldBetween(scene, tick, fromKey, toKey, always) {
+  const hasFrom = Number.isFinite(scene[fromKey]);
+  const hasTo = Number.isFinite(scene[toKey]);
+  if (!hasFrom && !hasTo) return always;
+  const from = hasFrom ? scene[fromKey] : 0;
+  const to = hasTo ? scene[toKey] : Infinity;
+  return tick >= from && tick < to;
 }
 
 /**
@@ -413,15 +596,20 @@ export function shotInput(scene, aspect, tick = 0) {
   const drift = Number.isFinite(scene.yawDrift)
     ? scene.yawDrift * Math.max(0, tick - (scene.yawDriftFrom ?? 0))
     : 0;
+  const slotTick = Number.isFinite(scene.weaponSlotTick) ? scene.weaponSlotTick : 0;
+  const cycleTick = Number.isFinite(scene.weaponCycleTick) ? scene.weaponCycleTick : 0;
   return {
     moveX: scene.moveX ?? 0,
     moveZ: scene.moveZ ?? 0,
     aimYaw: scene.yaw + drift,
     aimPitch: scene.pitch,
     aspect,
-    fire: scene.fire === true,
+    fire: heldBetween(scene, tick, 'fireFrom', 'fireTo', scene.fire === true),
     aim: scene.aim === true,
     dodge: Number.isFinite(scene.dodgeTick) && tick === scene.dodgeTick,
     reload: Number.isFinite(scene.reloadTick) && tick === scene.reloadTick,
+    weaponSlot: Number.isInteger(scene.weaponSlot) && tick === slotTick ? scene.weaponSlot : 0,
+    weaponCycle: Number.isFinite(scene.weaponCycle) && tick === cycleTick ? scene.weaponCycle : 0,
+    grenade: heldBetween(scene, tick, 'grenadeFrom', 'grenadeTo', scene.grenade === true),
   };
 }

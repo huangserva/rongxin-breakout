@@ -350,6 +350,19 @@ export function createEnemyViews({ scene, protos, maxBars = 24 }) {
   function chooseAnimation(inst, e) {
     const ai = e.ai;
     const natural = inst.proto.natural;
+
+    // ── 被脉冲雷眩晕：播一遍受击动作后定在最后一帧（僵直），直到眩晕结束 ──
+    if (e.stunLeft > 0) {
+      if (!inst.stunned) {
+        inst.stunned = true;
+        if (inst.actions.hit) play(inst, 'hit', { once: true, restart: true, fade: 0.06 });
+        else play(inst, 'idle');
+        inst.hold = 0;
+      }
+      return;
+    }
+    if (inst.stunned) inst.stunned = false;
+
     const entered = inst.lastState !== ai.state;
     inst.lastState = ai.state;
     // 出手 / 开火后坐：只在刚进入这个状态的那一帧重播一次攻击动画
@@ -456,6 +469,12 @@ export function createEnemyViews({ scene, protos, maxBars = 24 }) {
       const amp = inst.jolt * inst.jolt;
       shakeX = Math.sin(inst.jolt * 38) * 0.16 * amp;
       shakeZ = Math.cos(inst.jolt * 31) * 0.12 * amp;
+    }
+    // 眩晕中的僵直抖动：幅度小、频率高，和受击抖动区分开
+    if (e.stunLeft > 0) {
+      inst.stunClock = (inst.stunClock || 0) + dt;
+      shakeX += Math.sin(inst.stunClock * 47) * 0.035;
+      shakeZ += Math.cos(inst.stunClock * 39) * 0.03;
     }
 
     if (inst.kind === 'roller') {

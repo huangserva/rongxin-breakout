@@ -63,6 +63,8 @@ export function createEnemy(kind, id, x, z) {
     0,
   );
   e.sepRadius = spec.sepRadius ?? spec.radius;
+  /** 掉落物已经掷过骰子（每个敌人只掷一次） */
+  e.dropsRolled = false;
   e.ai = {    /** spawn 出生 / chase 追击 / windup 前摇 / strike 前扑 / telegraph 预警 / recover 硬直 / arm 闪烁 / chain 殉爆倒计时 / idle 玩家已死 */
     state: 'spawn',
     /** 进入当前状态后经过的时间 */
@@ -598,6 +600,26 @@ export function stepEnemies(ctx, h, tick) {
       continue;
     }
 
+    // ── 眩晕：原地不动、不攻击，AI 的计时也暂停（2 秒后接着原来的状态往下走）──
+    if (e.stunLeft > 0) {
+      e.stunLeft -= h;
+      if (e.stunLeft <= 1e-9) e.stunLeft = 0;
+      ai.speed = 0;
+      continue;
+    }
+
+    // ── 击退：带碰撞地被推开，期间 AI 不行动（撞墙就停）──
+    if (e.kbLeft > 0) {
+      const step = Math.min(e.kbLeft, e.kbSpeed * h);
+      const startX = e.x;
+      const startZ = e.z;
+      moveCircle(e, e.radius, e.height, ctx.colliders, e.kbDirX * step, e.kbDirZ * step, ENEMY_MOVE);
+      ai.speed = Math.hypot(e.x - startX, e.z - startZ) / h;
+      e.kbLeft -= step;
+      if (e.kbLeft <= 1e-6) e.kbLeft = 0;
+      continue;
+    }
+
     if (ai.cooldown > 0) ai.cooldown -= h;
     ai.t += h;
 
@@ -626,25 +648,36 @@ export function separateEnemies(ctx, h) {
   const list = ctx.entities;
   const p = ctx.player;
   const maxPush = E.separationSpeed * h;
+  /** 眩晕 / 击退中的敌人原地不动：既不被推开，也不参与互相推挤 */
+  const fixed = (e) => e.stunLeft > 0 || e.kbLeft > 0;
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     if (!a.alive || a.faction !== 'enemy') continue;
+    const aFixed = fixed(a);
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
       if (!b.alive || b.faction !== 'enemy') continue;
+      const bFixed = fixed(b);
+      if (aFixed && bFixed) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
       const min = (a.sepRadius ?? a.radius) + (b.sepRadius ?? b.radius);
       if (d >= min) continue;
-      const push = Math.min(min - d, maxPush) * 0.5;
+      // 有一方固定时，全部的推出量都由另一方承担
+      const push = Math.min(min - d, maxPush) * (aFixed || bFixed ? 1 : 0.5);
       const nx = d > 1e-6 ? dx / d : 1;
       const nz = d > 1e-6 ? dz / d : 0;
-      a.x -= nx * push;
-      a.z -= nz * push;
-      b.x += nx * push;
-      b.z += nz * push;
+      if (!aFixed) {
+        a.x -= nx * push;
+        a.z -= nz * push;
+      }
+      if (!bFixed) {
+        b.x += nx * push;
+        b.z += nz * push;
+      }
     }
+    if (aFixed) continue;
     // 玩家：只推敌人，不推玩家（玩家半径在配置里）
     const dx = a.x - p.x;
     const dz = a.z - p.z;

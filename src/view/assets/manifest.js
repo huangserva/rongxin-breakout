@@ -70,6 +70,20 @@ export const TEXTURE_SETS = {
     roughness: 1,
     emissiveFromColor: true,
   },
+  /** 钢格栅：C 区地面的格栅环（Opacity 贴图当 alphaMap，用 alphaTest 镂空） */
+  grate: {
+    slug: 'metalwalkway008',
+    maps: {
+      map: 'color',
+      normalMap: 'normal',
+      roughnessMap: 'roughness',
+      metalnessMap: 'metalness',
+      alphaMap: 'opacity',
+    },
+    tile: 2,
+    metalness: 1,
+    roughness: 1,
+  },
 };
 
 /** HDRI（Poly Haven，1K .hdr）：区域 → 文件名 */
@@ -116,12 +130,17 @@ export const FX_TEXTURES = {
 export const PLAYER_MODEL = 'models/robot.glb';
 
 /**
- * 枪械模型（Kenney Blaster Kit）。本步只用 rifle；shotgun / heavy 留给后面的步骤。
+ * 枪械模型（Kenney Blaster Kit）。
+ *   rifle   → 脉冲步枪
+ *   shotgun → 熔切霰弹
+ *   heavy   → 轨道炮
+ *   grenade → 脉冲雷（同包里的 grenade-a.glb）
  */
 export const WEAPON_MODELS = {
   rifle: 'models/kenney-blaster-kit/rifle.glb',
   shotgun: 'models/kenney-blaster-kit/shotgun.glb',
   heavy: 'models/kenney-blaster-kit/heavy.glb',
+  grenade: 'models/kenney-blaster-kit/grenade-a.glb',
 };
 
 /** 靶机模型与击毁碎片（Kenney Blaster Kit） */
@@ -180,6 +199,10 @@ export const MODELS = {
   scifiPod: 'models/quaternius/scifi-pod.glb',
   antenna: 'models/quaternius/antenna.glb',
   wallModular: 'models/quaternius/wall-modular.glb',
+  // ── 步骤 5 新增（B / C 区陈设）──
+  tank: 'models/quaternius/tank.glb',
+  structure: 'models/quaternius/structure.glb',
+  crateC: 'models/quaternius/crate-c.glb',
   // ── Kenney Space Station Kit（CC0）──
   structurePanel: 'models/kenney-space-station/structure-panel.glb',
   displayWall: 'models/kenney-space-station/display-wall.glb',

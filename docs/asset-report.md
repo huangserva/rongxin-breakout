@@ -1,11 +1,12 @@
-# 素材报告（步骤 2–4）
+# 素材报告（步骤 2–5）
 
 对应任务要求第 7 条：逐项写明「计划用的素材 → 状态 → 实际使用的替代方案」。
-第 1–5 节是步骤 2 的记录，第 6–8 节是步骤 3 新增的内容，第 9–11 节是步骤 4 新增的内容。
+第 1–5 节是步骤 2 的记录，第 6–8 节是步骤 3 新增的内容，第 9–11 节是步骤 4 新增的内容，
+第 12 节是步骤 5 新增的内容。
 下载失败的项写明具体网址与报错 / HTTP 状态码。
 
-- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（130 条）
-- 校验脚本：`npm run check:assets`（当前结果：**通过**，130 个文件 / 53 个 glb / 28.25MB，上限 80MB）
+- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（162 条）
+- 校验脚本：`npm run check:assets`（当前结果：**通过**，162 个文件 / 57 个 glb / 34.09MB，上限 80MB）
 - 素材纪律与每项修改说明：`CREDITS.md`
 
 ## 1. 计划用的素材 → 状态 → 实际使用
@@ -20,7 +21,7 @@
 | 6 | PBR 贴图 Concrete034（混凝土地面） | **已接入** | `textures/concrete034_{color,normal,roughness}.jpg`（3 张） |
 | 7 | PBR 贴图 PaintedMetal007（喷漆金属） | **已接入** | `textures/paintedmetal007_{color,normal,roughness,metalness,ao}.jpg`（5 张） |
 | 8 | PBR 贴图 Lava004（可选，B 区熔池） | **已接入** | `textures/lava004_{color,normal,roughness}.jpg`（3 张）。颜色贴图同时当自发光贴图用 |
-| 9 | PBR 贴图 MetalWalkway008（可选，钢格栅） | **未使用** | 下载成功并校验过文件头，但 A 区最终没有做钢格栅地面 / 走道，改用 DiamondPlate008C + Concrete034 分区。已从 `public/assets` 删除，原始压缩包留在 `_inbox/MetalWalkway008_1K-JPG.zip` |
+| 9 | PBR 贴图 MetalWalkway008（可选，钢格栅） | **已接入（步骤 5）** | 步骤 2 下载并校验过文件头，当时 A 区没有用；步骤 5 拿来做 C 区地面的格栅环：`textures/metalwalkway008_{color,normal,roughness,metalness,opacity}.jpg`（5 张）。压缩包仍在 `_inbox/MetalWalkway008_1K-JPG.zip` |
 | 10 | Quaternius 官网包：Modular Sci-Fi MegaKit / Sci-Fi Essentials Kit | **不可用（许可不是 CC0）** | 见下面第 2 节第 1 条。替代方案：poly.pizza 上由 Quaternius 发布、页面标注 CC0 的 28 个模型 → `models/quaternius/` |
 | 11 | Kenney Space Station Kit | **已接入** | `models/kenney-space-station/` 的 6 个 GLB（display-wall / pipe / structure-panel / table-inset / wall-detail / wall-pillar）+ `Textures/colormap.png` |
 | 12 | Kenney Space Kit | **已接入** | `models/kenney-space-kit/` 的 6 个 GLB（chimney_detailed / desk_computerScreen / machine_barrelLarge / machine_generatorLarge / machine_wireless / satelliteDish_large） |
@@ -66,7 +67,7 @@ Kenney 三个包的 zip、poly.pizza 的 `static.poly.pizza` GLB 直链）都返
 | --- | --- | --- |
 | `MetalWalkway008_1K-JPG.zip`（钢格栅） | https://ambientcg.com/view?id=MetalWalkway008 | A 区没有钢格栅地面 / 走道 |
 | `circle_01.png` | Kenney Particle Pack | 浮尘改用 `light_01.png` 的中心亮团，`circle_01` 的实心圆边缘太硬 |
-| `crate-c.glb`、`tank.glb`、`structure.glb`、`scifi-kit.glb`、`shipping-container-structure.glb` | poly.pizza（Quaternius，CC0） | A 区掩体与陈设已经够用；`scifi-kit.glb` 单个文件 3.9MB 偏大 |
+| `scifi-kit.glb`、`shipping-container-structure.glb` | poly.pizza（Quaternius，CC0） | A 区掩体与陈设已经够用；`scifi-kit.glb` 单个文件 3.9MB 偏大。`crate-c.glb`、`tank.glb`、`structure.glb` 步骤 2 也没用到，**步骤 5 已接入**（见第 12 节） |
 | Kenney Space Kit 其余 147 个 GLB、Space Station Kit 其余 91 个 GLB | 两个 Kenney 包 | 只挑了本步用得上的 12 个 |
 | Kenney Particle Pack 其余 191 张 PNG | 同上 | 本步只做浮尘与光柱，只需要光斑和烟尘 |
 
@@ -196,3 +197,95 @@ Kenney 三个包的 zip、poly.pizza 的 `static.poly.pizza` GLB 直链）都返
   ③ 页面 JSON 的 Licence 字段为 `CC0 1.0`。核对记录与 sha256 在
   `public/assets/licenses/quaternius-polypizza.txt`。
 - 没有第三方许可文件可供交叉验证，这一点如实写明。
+
+---
+
+## 12. 步骤 5：计划用的素材 → 状态 → 实际使用
+
+| # | 计划用的素材 | 状态 | 实际使用 |
+| --- | --- | --- | --- |
+| 26 | 三把枪各用一个不同的枪械模型（Kenney Blaster Kit 或 Quaternius 枪械） | **已接入** | 步骤 3 已入库的 3 个 GLB 本步接入：`rifle.glb`（`blaster-p`）→ 脉冲步枪、`shotgun.glb`（`blaster-g`）→ 熔切霰弹、`heavy.glb`（`blaster-e`）→ 轨道炮。三把枪都压成深色金属，各加一条自己的发光色条（步枪青、霰弹橙白、轨道炮青白） |
+| 27 | 脉冲雷的模型 | **已接入** | `models/kenney-blaster-kit/grenade-a.glb`。步骤 3 下载的 `blaster-kit.zip` 里就有，本步才落地 |
+| 28 | 霰弹 / 轨道炮 / 换枪 / 脉冲雷 / 掉落物 / 眩晕的音效 | **已接入 23 个** | Kenney Sci-Fi Sounds 19 个（`laserLarge_000–004`、`lowFrequency_explosion_000`、`forceField_002/003/004`、`explosionCrunch_001/002`、`impactMetal_000–004`、`thrusterFire_000`、`spaceEngineLow_000`、`engineCircular_000`）+ Kenney Impact Sounds 4 个（`impactPlate_heavy_000/001`、`impactMetal_heavy_000`、`impactPlate_medium_000`）。**全部 23 个都在 `src/audio/sfx.js` 里被引用**，逐个用途见 `CREDITS.md` 第 7、8 节 |
+| 29 | B / C 区的陈设模型 | **已接入 3 个（实际用 1 个）** | `models/quaternius/crate-c.glb`（B 区用了 2 件：东墙、北墙的货箱）；`tank.glb`、`structure.glb` 落地并登记了，但两个区域都没用（原因见第 13 节） |
+| 30 | 钢格栅贴图 MetalWalkway008 | **已接入（步骤 2 下载，步骤 5 启用）** | `textures/metalwalkway008_{color,normal,roughness,metalness,opacity}.jpg`（5 张）。步骤 2 就下载并校验过文件头，当时没有任何区域用；步骤 5 拿来做 C 区地面的 2 圈格栅环和 B 区围栏的格栅嵌板（alphaTest 镂空） |
+| 31 | 掉落物的小模型 | **未下载，用代码几何体** | 任务允许「发光的几何造型加 PBR 材质」。三种掉落物（修复包 / 护盾电池 / 技能充能）是代码几何体 + PBR 材质 + 光柱 + 点光，没有为它们单独下载模型 |
+
+**步骤 5 没有下载失败的项。** 本步没有新的联网下载动作：
+
+- 三个 Quaternius 模型（`tank` / `structure` / `crate-c`）是**步骤 2 就下载到 `_inbox/pp/` 的候选**，当时没有落地。
+  步骤 5 重新逐个打开了模型页核对许可（`Creator.Username === "Quaternius"`、页面写明
+  `Public Domain (CC0)` 并链接到 CC0 全文、页面 JSON 的 `Licence` 字段为 `CC0 1.0`），
+  并比对落地文件的 sha256 与 `_inbox/pp/` 里的原文件一致（三个都一致），才放进 `public/assets/`。
+  核对记录写进了 `public/assets/licenses/quaternius-polypizza.txt` 的「步骤 5」段。
+- 23 个音效全部来自步骤 3 已经下载好的 `sci-fi-sounds.zip` 与 `impact-sounds.zip`，没有重新下载。
+- 钢格栅贴图来自步骤 2 下载的 `MetalWalkway008_1K-JPG.zip`。
+
+`npm run check:assets` 当前结果：**通过**，162 个文件 / 57 个 glb / 34.09MB（上限 80MB）。
+
+## 13. 步骤 5：下载成功但没有用到的素材
+
+| 素材 | 来源 | 为什么没用 |
+| --- | --- | --- |
+| `models/quaternius/tank.glb` | https://poly.pizza/m/FA5daiyZQq | 17.7 × 4.6 × 10 米、带骨骼的履带坦克，远大于「贴墙陈设凸出墙面不超过 0.45 米」的约束；放进 B 区任何一个位置都会挡住通行或撞进碰撞体。已登记进 `manifest.json` 与运行时清单（`src/view/assets/manifest.js` 的 `MODELS.tank`），但没有任何区域调用 |
+| `models/quaternius/structure.glb` | https://poly.pizza/m/ilWoURnbZW | 7.87 × 9.52 × 4.52 米的建筑结构件，尺寸与上面的原因相同。同样已登记、未使用（`MODELS.structure`） |
+| Kenney Sci-Fi Sounds / Impact Sounds 里本步没选的其余 ogg | 两个 Kenney 包 | 步骤 3 的第 7 节已经列过淘汰理由（`laserRetro` 偏"激光炮"、`spaceEngine*` 是 5 秒循环音等），步骤 5 沿用同一批选择 |
+
+这两个模型留在 `public/assets/` 里（`check:assets` 只校验文件与清单一致，不会因为"没被引用"报错），
+汇报里按「下载成功但最终没有用到」如实点名，不说成已替换的场景元素。
+
+## 14. 步骤 5：仍为代码几何体 / 代码合成的部分
+
+如实点名，汇报里也按这个口径：
+
+**武器库与技能**
+
+- **三把枪的发光色条**：代码生成的细长盒体（`src/view/player/weaponView.js`），贴在枪身两侧。
+  枪身本体是 Kenney Blaster Kit 的模型，只有这条发光条是代码几何体。
+- **脉冲雷的青色自发光环**：代码生成的圆环，套在 `grenade-a.glb` 的模型外面。
+- **霰弹的枪口火焰 / 8 条橙白弹道 / 击杀碎屑**、**轨道炮的蓄力光球 / 冲击环 / 光束 / 沿途电弧与烟 / 墙面灼痕**、
+  **脉冲雷的拖尾 / 落点预览弧线与地面圆圈 / 电磁球 / 贴地冲击环 / 眩晕电弧**、
+  **三种掉落物的本体 / 光柱 / 吸附轨迹**：全部是代码生成的网格与粒子，贴图来自
+  Kenney Particle Pack 的 `muzzle_*`、`star_05`、`spark_05`、`smoke_*`、`fire_01`、`flare_01`、`scorch_01`
+  （步骤 3 已入库）。特效全部事件驱动、走对象池。
+- **镜头后坐 / FOV 外扩回弹 / 震屏**：`src/view/fx/cameraKick.js` 的代码演出。
+- **HUD 的武器栏、脉冲雷冷却圆环、轨道炮蓄力环**：DOM + CSS。
+- **音效合成层**（`src/audio/synth.js` 新增）：`shotgunFire`（霰弹开火的低频冲击）、
+  `railFire`（轨道炮的重低音闷响）、`railCharge` / `railChargeFull` / `railChargeCancel`（蓄能上行音、
+  蓄满提示、取消泄能）、`weaponSwitchStart` / `weaponSwitchEnd`（收枪 / 举枪到位）、
+  `reloadCancel`（换弹被打断）、`grenadeThrow` / `grenadeLand` / `grenadeExplode` / `grenadeReady` /
+  `grenadeDenied`（抛出、落地、起爆、冷却完成、冷却没好）、`enemyStun`（眩晕电流声）、
+  `pickupDrop` / `pickupCollect` / `pickupExpire`（掉落物出现、拾取、消失）。
+  这些类别**都叠了下载的 CC0 音频文件打底**（见 `CREDITS.md` 第 7、8 节），只有合成层是代码生成的。
+
+**B 区「熔炼厅」**（模型道具 59 件，全部贴墙或挂在吊顶下）
+
+- **仍是代码几何体**：地面、墙、踢脚线、吊顶与桁架；8 根熔炉立式罐体（裙座 / 罐身 / 3 道箍环 /
+  观火缝 / 肩台 / 烟道 / 侧竖管）；6 段矮墙（机组：底座 + 顶板 + 3 根竖管 + 状态灯条；
+  管束：底座 + 3 根并行管 + 3 道支架）；6 段熔池围栏（立柱 + 黄黑条纹顶杆 + 中杆 / 底杆 +
+  格栅嵌板，全部画在 0.2 米厚的碰撞盒里）；熔池池沿；4 个墙面熔炉外壳（本体 / 加强筋 / 炉门框 /
+  发光观火缝 / 烟道）；6 根墙面粗管；2 扇高窗；吊杆、桥式起重梁、小车、浇包（罐体 / 口沿 / 熔液 /
+  吊梁 / 钢缆）、料斗（漏斗 / 口沿 / 出料口 / 吊杆）；顶灯灯体。
+  这些全部是「代码几何体 + ambientCG PBR 贴图」，不是下载的模型。
+- **熔池着色器**：自定义 GLSL（`src/view/level/zoneB.js`），两层滚动的熔岩贴图 + 噪声扰动 UV，
+  贴图自身亮度当「暗壳 / 亮液」遮罩。熔岩贴图是步骤 2 入库的 `lava004_color.jpg`。
+- **热浪**：池面上方 4 片交叉的上升噪声片（加色混合），噪声贴图是 Kenney Particle Pack 的 `smoke_01.png`
+  克隆一份改成 MirroredRepeat 平铺。**低档位不建**。
+- **火星 / 蒸汽**：固定容量的点云对象池（高档 160 / 70、中档 90 / 40、低档 40 / 16），
+  贴图是 `star_05.png` 与 `smoke_03.png`。
+- **警示斑马线**：步骤 2 就有的 Canvas 贴花图集（`decals.js` 的 `zebra`）。
+
+**C 区「核心井」**（模型道具 63 件）
+
+- **仍是代码几何体**：环形墙（22 段墙板 / 21 根壁柱 / 竖向灯带 / 踢脚 / 腰线 / 门垛）；
+  全部地面同心环（井口盖板 → 围边 → 钢板 → 格栅 → 钢板 → 格栅 → 钢板）与中央井口；
+  四根立柱与全部残骸（断柱 / 断口茬口 / 外露钢筋 / 碎块）；竖井井壁 / 环形结构 / 竖肋 / 井顶；
+  吊顶环 / 井口环梁 / 放射桁架；顶灯灯体；地面标识线（全部是自发光几何体，没有用贴花）。
+- **竖井着色器 / 浮尘 / 残骸电火花**：自定义 GLSL + 固定容量对象池（浮尘 600、电火花 48），
+  贴图是 Kenney Particle Pack 的 `light_01.png` 与 `spark_01.png`。
+- **红色警戒**：C 区自己持有 15 份材质副本，警戒时加一层均匀的暗红自发光（线性 0.05–0.19），
+  自发光材质换色换强度，腰线应急灯带亮起。光源 / 光柱 / 雾 / 主光转红由共享代码
+  （`render/lighting.js`、`render/volumetrics.js`、`render/environment.js`、`render/zoneTuning.js`）负责。
+
+**B / C 两区都没有用到的模型**：C 区没有用 `tank` / `structure` / `crateC`；B 区用了 `crateC`（2 件）
+但没用 `tank` / `structure`。原因是尺寸与「贴墙凸出不超过 0.45 米」的约束冲突。

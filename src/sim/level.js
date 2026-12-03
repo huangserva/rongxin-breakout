@@ -24,19 +24,21 @@ const COVER_H = CONFIG.visuals.coverHeight;
 const PILLAR_H = CONFIG.visuals.pillarHeight;
 const LOW_H = CONFIG.visuals.lowWallHeight;
 const GATE_H = CONFIG.visuals.gateHeight;
+/** C 区立柱被撞毁后剩下的断柱高度（米） */
+const WRECK_STUMP_H = 1.4;
 
 /** 轴对齐盒子碰撞体 */
-function box(id, kind, zone, minX, maxX, minZ, maxZ, y0, y1) {
+export function box(id, kind, zone, minX, maxX, minZ, maxZ, y0, y1) {
   return { id, kind, zone, type: 'box', minX, maxX, minZ, maxZ, y0, y1 };
 }
 
 /** 竖直圆柱碰撞体 */
-function cyl(id, kind, zone, x, z, r, y0, y1) {
+export function cyl(id, kind, zone, x, z, r, y0, y1) {
   return { id, kind, zone, type: 'cyl', x, z, r, y0, y1 };
 }
 
 /** 以 (cx, cz) 为中心、尺寸为 sx × sz 的盒子 */
-function boxAt(id, kind, zone, cx, cz, sx, sz, height) {
+export function boxAt(id, kind, zone, cx, cz, sx, sz, height) {
   return box(
     id,
     kind,
@@ -154,6 +156,24 @@ function buildLevel() {
     colliders.push(boxAt(`lowwallB_${i + 1}`, 'lowwall', 'B', cx, cz, sx, sz, LOW_H));
   });
 
+  /**
+   * B 区熔池围栏（步骤 5）：贴着熔池外沿的一圈矮栏杆，高 1.1 米、粗 0.2 米。
+   * 正南、正北中间各留一个 3 米宽的缺口（地面上画警示条纹），玩家只能从缺口走进熔池。
+   * 栏杆要有碰撞体，表现层才能画出「走不过去」的围栏（外观贴合碰撞体）；
+   * 敌人本来就把熔池当成不可走（流场里 hazards 是阻断的），围栏不影响它们绕行。
+   * 子弹从 1.35 米高的枪口打出，可以越过 1.1 米的栏杆。
+   */
+  const RAIL_H = 1.1;
+  const rail = (id, minX, maxX, minZ, maxZ) => box(id, 'rail', 'B', minX, maxX, minZ, maxZ, 0, RAIL_H);
+  colliders.push(
+    rail('railB_west', -5.25, -5.05, -53.25, -42.75),
+    rail('railB_east', 5.05, 5.25, -53.25, -42.75),
+    rail('railB_southW', -5.05, -1.5, -42.95, -42.75),
+    rail('railB_southE', 1.5, 5.05, -42.95, -42.75),
+    rail('railB_northW', -5.05, -1.5, -53.25, -53.05),
+    rail('railB_northE', 1.5, 5.05, -53.25, -53.05),
+  );
+
   // ───────── BC 通道（净空 6 × 8） ─────────
   colliders.push(
     box('wallBC_west', 'wall', 'BC', -4, -3, -78, -69, 0, WALL_H),
@@ -171,7 +191,39 @@ function buildLevel() {
     [9, -88],
   ];
   corePillars.forEach(([x, z], i) => {
-    colliders.push(cyl(`pillarC_${i + 1}`, 'pillar', 'C', x, z, 1.2, 0, PILLAR_H));
+    const pillar = cyl(`pillarC_${i + 1}`, 'pillar', 'C', x, z, 1.2, 0, PILLAR_H);
+    // 逻辑层状态 pillarsDown = true 时，这根柱子换成 pillarWrecks 里的残骸形态
+    pillar.wreckId = `pillarC_${i + 1}`;
+    colliders.push(pillar);
+  });
+
+  /**
+   * C 区立柱被撞毁后的残骸形态（逻辑层状态 pillarsDown = true 时生效）：
+   * 每根立柱只剩一截 1.4 米高的断柱，另外有两块朝外侧（远离井口中心）倒下的碎块。
+   * 表现层按同一份数据生成残骸模型，所以外观与碰撞体是贴合的。
+   */
+  const pillarWrecks = corePillars.map(([x, z], i) => {
+    // 朝外：远离井口中心 (0, -97)；切向：与它垂直
+    const ox = x;
+    const oz = z + 97;
+    const ol = Math.hypot(ox, oz);
+    const ux = ox / ol;
+    const uz = oz / ol;
+    const tx = -uz;
+    const tz = ux;
+    const n = i + 1;
+    return {
+      id: `pillarC_${n}`,
+      x,
+      z,
+      /** 断柱 */
+      stump: cyl(`pillarC_${n}_stump`, 'pillarStump', 'C', x, z, 1.2, 0, WRECK_STUMP_H),
+      /** 碎块（轴对齐盒） */
+      debris: [
+        boxAt(`pillarC_${n}_debrisA`, 'debris', 'C', x + ux * 2.9 + tx * 0.6, z + uz * 2.9 + tz * 0.6, 1.8, 1.5, 1.0),
+        boxAt(`pillarC_${n}_debrisB`, 'debris', 'C', x + ux * 4.9 - tx * 1.2, z + uz * 4.9 - tz * 1.2, 1.3, 1.1, 0.7),
+      ],
+    };
   });
 
   return {
@@ -194,6 +246,9 @@ function buildLevel() {
 
     /** 静态碰撞体（不含闸门门板） */
     colliders,
+
+    /** C 区立柱被撞毁后的残骸形态（pillarsDown = true 时替换掉完好的立柱） */
+    pillarWrecks,
 
     /** 危险区域：本步只在数据里标记并在地面画橙色，不做伤害 */
     hazards: [
@@ -400,9 +455,18 @@ export function zoneAt(level, x, z) {
  * 当前生效的碰撞体：静态碰撞体 + 关闭着的闸门门板。
  * @param {object} level
  * @param {Record<string, boolean>} [gateOpen] 闸门 id → 是否打开；缺省用关卡默认值
+ * @param {boolean} [pillarsDown] C 区立柱是否已被撞毁（换成残骸形态的碰撞体）
  */
-export function buildActiveColliders(level, gateOpen) {
-  const list = level.colliders.slice();
+export function buildActiveColliders(level, gateOpen, pillarsDown = false) {
+  let list = level.colliders;
+  if (pillarsDown && level.pillarWrecks) {
+    list = list.filter((c) => !c.wreckId);
+    for (const wreck of level.pillarWrecks) {
+      list.push(wreck.stump, ...wreck.debris);
+    }
+  } else {
+    list = list.slice();
+  }
   for (const gate of level.gates) {
     const open = gateOpen && gate.id in gateOpen ? gateOpen[gate.id] : gate.open;
     if (!open) list.push(gate.door);

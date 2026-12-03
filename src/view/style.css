@@ -140,51 +140,137 @@ body {
   will-change: transform, opacity;
 }
 
-/* ── 右下角：武器名 / 弹匣 / 换弹进度 ── */
+/* ── 右下角：脉冲雷冷却圆环 + 武器栏（三把枪的名称与弹匣，当前武器高亮）+ 换弹进度 ── */
 #hud-weapon {
   position: fixed;
   right: 28px;
   bottom: 24px;
   z-index: 10;
-  min-width: 168px;
-  padding: 10px 14px 12px;
-  border-radius: 6px;
-  background: rgba(10, 14, 22, 0.55);
-  border: 1px solid rgba(31, 208, 224, 0.32);
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
   pointer-events: none;
-  text-align: right;
 }
 
-#hud-weapon .name {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  color: #1fd0e0;
+/* 脉冲雷：冷却圆环（conic-gradient 画进度，mask 挖空成环） */
+#hud-weapon .skill {
+  --c: #1fd0e0;
+  position: relative;
+  width: 58px;
+  padding-bottom: 2px;
+  text-align: center;
 }
 
-#hud-weapon .ammo {
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+#hud-weapon .skill .ring {
+  --p: 0;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: conic-gradient(var(--c) calc(var(--p) * 1%), rgba(143, 163, 179, 0.24) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px);
+  mask: radial-gradient(circle, transparent 17px, #000 18px);
 }
 
-#hud-weapon .ammo .cur {
-  font-size: 34px;
+#hud-weapon .skill .key {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 15px;
+  font-size: 18px;
   font-weight: 700;
+  color: #8fa3b3;
+}
+
+#hud-weapon .skill .label {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #8fa3b3;
+}
+
+#hud-weapon .skill.ready .key {
+  color: var(--c);
+}
+
+#hud-weapon .skill.ready .label {
   color: #e8f4f8;
 }
 
-#hud-weapon .ammo .cur.low {
+/* 武器栏 */
+#hud-weapon .arsenal {
+  min-width: 216px;
+  padding: 8px 12px 10px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.55);
+  border: 1px solid rgba(31, 208, 224, 0.32);
+}
+
+#hud-weapon .slot {
+  --c: #1fd0e0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 6px;
+  border-left: 3px solid transparent;
+  font-size: 13px;
+  color: #8fa3b3;
+  opacity: 0.72;
+}
+
+#hud-weapon .slot .key {
+  width: 12px;
+  font-size: 11px;
+  color: #5d7080;
+}
+
+#hud-weapon .slot .wname {
+  flex: 1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+#hud-weapon .slot .mag {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+/* 当前武器：高亮 + 弹匣数字放大 */
+#hud-weapon .slot.current {
+  border-left-color: var(--c);
+  background: rgba(31, 208, 224, 0.1);
+  color: #e8f4f8;
+  opacity: 1;
+}
+
+#hud-weapon .slot.current .key {
+  color: var(--c);
+}
+
+#hud-weapon .slot.current .mag {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--c);
+}
+
+#hud-weapon .slot.low .mag {
   color: #ff8a3c;
 }
 
-#hud-weapon .ammo .sep {
-  margin: 0 4px;
-  font-size: 20px;
-  color: #8fa3b3;
+/* 正在切过去的那把：换枪途中闪一下 */
+#hud-weapon .slot.target {
+  opacity: 1;
+  border-left-color: rgba(232, 244, 248, 0.6);
 }
 
-#hud-weapon .ammo .max {
-  font-size: 20px;
-  color: #8fa3b3;
+/* 三把枪各自的强调色（与枪身发光条一致：步枪青、霰弹橙白、轨道炮青白） */
+#hud-weapon .slot:nth-child(2) {
+  --c: #ffa24a;
+}
+
+#hud-weapon .slot:nth-child(3) {
+  --c: #9ff4ff;
 }
 
 #hud-weapon .reload {
@@ -213,6 +299,30 @@ body {
   text-align: center;
   color: #06141a;
   font-weight: 700;
+}
+
+/* ── 准星外圈的轨道炮蓄力进度环：蓄力时才显示，蓄满变亮 ── */
+#crosshair .charge-ring {
+  --p: 0;
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: conic-gradient(rgba(159, 244, 255, 0.95) calc(var(--p) * 1%), rgba(159, 244, 255, 0.16) 0);
+  -webkit-mask: radial-gradient(circle, transparent 25px, #000 26px);
+  mask: radial-gradient(circle, transparent 25px, #000 26px);
+  opacity: 0;
+}
+
+#crosshair .charge-ring.show {
+  opacity: 1;
+}
+
+#crosshair .charge-ring.full {
+  background: conic-gradient(#ffffff calc(var(--p) * 1%), rgba(159, 244, 255, 0.16) 0);
+  filter: drop-shadow(0 0 5px rgba(159, 244, 255, 0.9));
 }
 
 /* ── 左下角：闪避冷却条 ── */

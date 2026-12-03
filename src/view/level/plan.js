@@ -9,18 +9,17 @@
  *   - 贴墙的道具，凸出墙面的深度不超过 0.45 米 —— 玩家半径 0.5 米，贴墙时身体进不到 0.5 米以内，
  *     所以这样摆既不会挡路，也不会穿模；
  *   - 其余道具放在掩体顶部（y = 2.6 米以上）。
+ *
+ * 步骤 5 起把布局按区域拆开：共用的常量在 planShared.js，B / C 区的布局分别在 planB.js / planC.js。
+ * 这个文件仍然用 `export *` 把它们一起导出，所以旧代码里的 `import { ZONE_B } from './plan.js'` 不用改。
+ * 三个区域文件里的导出名不能互相重复（plan.js 自己的导出也包括在内）。
  */
 
-/** A 区净空范围（与 level.js 的 zones.A 一致） */
-export const ZONE_A = { minX: -20, maxX: 20, minZ: -18, maxZ: 18 };
+import { ZONE_A, WALL_HEIGHT, CEILING_Y, COVER_TOP, ceilingSpot, pointLight } from './planShared.js';
 
-/** 视觉墙高（碰撞数据里墙高 4 米是白盒尺寸；表现层的墙更高，相机永远看不到墙外） */
-export const WALL_HEIGHT = 7;
-/** 吊顶高度 */
-export const CEILING_Y = 7.4;
-
-/** 掩体高度（与 CONFIG.visuals.coverHeight 一致，道具要放在它上面） */
-export const COVER_TOP = 2.6;
+export { ZONE_A, WALL_HEIGHT, CEILING_Y, COVER_TOP, SHAFT, ceilingSpot, pointLight } from './planShared.js';
+export * from './planB.js';
+export * from './planC.js';
 
 /**
  * 吊顶冷白灯：位置 + 光柱参数。
@@ -35,9 +34,6 @@ export const CEILING_LAMPS = [
   { x: 12, z: -8 },
 ].map((p) => ({ ...p, y: CEILING_Y - 0.1 }));
 
-/** 光柱：锥形网格的上下半径、高度，以及锥顶在灯具下方多少米 */
-export const SHAFT = { topRadius: 0.32, bottomRadius: 2.5, height: CEILING_Y - 1.5, drop: 1.4 };
-
 /**
  * 点状点缀光（每区最多 3 个）。
  *   gate  —— 闸门状态灯：青色（开）/ 红色（关），由逻辑层闸门状态驱动
@@ -48,6 +44,19 @@ export const POINT_LIGHTS = {
   gate: { x: 0, y: 3.9, z: -21.6, color: 0x1fd0e0, intensity: 26, distance: 16 },
   warn: { x: -4.6, y: 3.4, z: -17.5, color: 0xff6a1a, intensity: 18, distance: 12 },
   console: { x: -19.1, y: 1.9, z: 3.2, color: 0x1fd0e0, intensity: 14, distance: 9 },
+};
+
+/** A 区的点缀光（render/lighting.js 直接用这一份） */
+export const A_LIGHT_SET = {
+  // 吊顶聚光故意压在主光之下：主光（keyIntensity 3.2）是唯一投影的大光源，
+  // 聚光只负责在每盏灯下画出一块看得见的照亮范围。聚光若压过主光，
+  // 主光投出的阴影就会被不投影的聚光冲淡，脚下只剩一层灰影。
+  spots: CEILING_LAMPS.map((l) => ceilingSpot(l, 0xd8ecff, 66)),
+  points: [
+    { ...pointLight(POINT_LIGHTS.gate), id: 'gate' },
+    { ...pointLight(POINT_LIGHTS.warn), id: 'warn' },
+    { ...pointLight(POINT_LIGHTS.console), id: 'console' },
+  ],
 };
 
 /**
@@ -237,52 +246,3 @@ export const DECALS = {
     { text: '装卸坞', x: 0, z: -11.5, w: 5.6, d: 1.9, rot: 0 },
   ],
 };
-
-// ───────────────────────── B 区「熔炼厅」基础版 ─────────────────────────
-
-/** B 区净空范围（与 level.js 的 zones.B 一致） */
-export const ZONE_B = { minX: -22, maxX: 22, minZ: -68, maxZ: -28 };
-
-/** 熔池（与 level.js 的 hazards[0] 一致） */
-export const POOL = { minX: -5, maxX: 5, minZ: -53, maxZ: -43 };
-
-/** B 区吊顶暖色灯（4 盏聚光） */
-export const B_CEILING_LAMPS = [
-  { x: -11, z: -36 },
-  { x: 11, z: -36 },
-  { x: -11, z: -60 },
-  { x: 11, z: -60 },
-].map((p) => ({ ...p, y: CEILING_Y - 0.1 }));
-
-/** B 区点光：熔池两盏（照亮周围）+ 一盏警示灯 */
-export const B_POINT_LIGHTS = {
-  poolA: { x: -2.5, y: 1.6, z: -48, color: 0xff5a12, intensity: 60, distance: 20 },
-  poolB: { x: 2.5, y: 1.6, z: -48, color: 0xff7a22, intensity: 60, distance: 20 },
-  warn: { x: 0, y: 3.4, z: -29.5, color: 0xff6a1a, intensity: 18, distance: 12 },
-};
-
-// ───────────────────────── C 区「核心井」基础版 ─────────────────────────
-
-/** C 区（与 level.js 的 zones.C 一致） */
-export const ZONE_C = { cx: 0, cz: -97, r: 20 };
-
-/** 环形墙开口：通道口在正南（+Z）方向，|x| < 4.3 */
-export const C_OPENING_HALF_ANGLE = Math.asin(4.3 / 20);
-
-/** C 区顶灯（4 盏聚光，偏向暗青） */
-export const C_CEILING_LAMPS = [
-  { x: -9, z: -88 },
-  { x: 9, z: -88 },
-  { x: -9, z: -106 },
-  { x: 9, z: -106 },
-].map((p) => ({ ...p, y: CEILING_Y - 0.1 }));
-
-/** C 区点光：环形墙竖向青色灯带（3 盏点光近似） */
-export const C_POINT_LIGHTS = {
-  stripW: { x: -17.5, y: 3.2, z: -97, color: 0x1fd0e0, intensity: 34, distance: 18 },
-  stripE: { x: 17.5, y: 3.2, z: -97, color: 0x1fd0e0, intensity: 34, distance: 18 },
-  stripN: { x: 0, y: 3.2, z: -114.5, color: 0x1fd0e0, intensity: 34, distance: 18 },
-};
-
-/** C 区环形墙上的竖向青色灯带：每隔多少度一条 */
-export const C_STRIP_STEP_DEG = 15;

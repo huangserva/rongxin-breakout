@@ -323,4 +323,189 @@ export const FX = Object.freeze({
     /** 方向弧形指示 */
     arc: { life: 0.6, radius: 0.36, spreadDeg: 44, pool: 4 },
   },
+
+  // ═════════════ 步骤 5：霰弹 / 轨道炮 / 脉冲雷 / 掉落物 / 眩晕 ═════════════
+
+  /** 熔切霰弹：比步枪大一倍的枪口火焰、8 条短促的橙白色弹道、明显的后坐与震屏 */
+  shotgun: {
+    muzzle: {
+      life: 0.09,
+      /**
+       * 火焰半长 / 半宽：比步枪（0.55 / 0.5）大五成左右。
+       * 任务要求「比步枪大一倍」，但火焰面片是沿屏幕方向摆放的，2.2 米长的火舌在近处目标
+       * 面前会把敌人整个盖掉（第一版就是这么拍废的）。尺寸取 1.55 倍、亮度压低，
+       * 让火焰仍然明显大于步枪，又不遮挡目标。
+       */
+      length: 0.85,
+      width: 0.8,
+      jitter: 0.2,
+      /** 橙白：红给高、给一点绿，蓝压到接近 0，读成带白芯的橙色火舌 */
+      color: [0.95, 0.52, 0.22],
+      core: { size: 0.03, color: [0.9, 0.55, 0.22] },
+      light: { color: 0xffb060, intensity: 8, duration: 0.09, distance: 16, lift: 0.6 },
+      sparks: {
+        count: 10,
+        speedMin: 7,
+        speedMax: 17,
+        spread: 0.42,
+        lifeMin: 0.12,
+        lifeMax: 0.26,
+        size: 0.014,
+        stretch: 0.022,
+        forward: 0.3,
+        color: [1.5, 0.85, 0.3],
+      },
+    },
+    /** 8 条弹道：比步枪粗一倍、寿命略长于步枪（让弹道在火焰收掉之后还读得出来） */
+    tracer: { life: 0.12, width: 0.1, widthEnd: 0.3, color: [1.9, 1.1, 0.5], tail: 0.05 },
+    /** 弹壳放大倍数（霰弹壳比步枪弹壳粗长） */
+    casingScale: 1.9,
+    /** 镜头后坐倍数与震屏 */
+    kick: 2.6,
+    shake: 0.3,
+  },
+
+  /** 轨道炮：蓄力光粒、蓄满后的光束、冲击环、沿途电弧与烟、灼痕 */
+  rail: {
+    muzzle: {
+      life: 0.09,
+      /**
+       * 枪口白闪要小而亮：光束本体才是主角。白闪太大（0.95）时它会连同沿途的电弧与烟
+       * 在画面中央糊成一团白雾，光束和被贯穿的敌人都看不见。
+       */
+      length: 0.42,
+      width: 0.42,
+      jitter: 0.1,
+      color: [0.5, 1.0, 1.15],
+      core: { size: 0.03, color: [0.6, 0.95, 1.05] },
+      light: { color: 0xbff6ff, intensity: 12, duration: 0.14, distance: 20, lift: 0.6 },
+      sparks: {
+        count: 12,
+        speedMin: 8,
+        speedMax: 20,
+        spread: 0.3,
+        lifeMin: 0.14,
+        lifeMax: 0.3,
+        size: 0.014,
+        stretch: 0.026,
+        forward: 0.3,
+        color: [0.8, 1.3, 1.5],
+      },
+    },
+    /** 光束本体：核心白、外缘青，0.4 秒淡出 */
+    beam: {
+      life: 0.4,
+      /**
+       * 半径要克制：越肩机位下光束几乎正对相机，枪口那头的光束离相机只有 3 米，
+       * 0.3 米的外缘在屏幕上就是 190 像素宽的一团白（第二版就是这么把敌人全盖掉的）。
+       * 细一点才能读成「一条贯穿画面的光柱」，而不是一团雾。
+       */
+      coreRadius: 0.05,
+      glowRadius: 0.15,
+      /** 亮度给足：光束在 8–14 米外只有几像素宽，不够亮就只是一条淡线，读不出「贯穿画面」 */
+      coreColor: [6, 6, 6],
+      glowColor: [0.8, 2.4, 3.0],
+      /** 光束两端各留一小段不画（枪口和墙面），避免光柱插进模型里 */
+      startPad: 0.25,
+      endPad: 0.05,
+      /** 对象池大小（两发最短间隔 0.5 秒，光束活 0.4 秒，2 个足够） */
+      pool: 2,
+    },
+    /** 发射瞬间的冲击环：垂直于光束方向的一个扩张圆环 */
+    ring: { life: 0.3, radiusFrom: 0.15, radiusTo: 1.5, width: 0.14, color: [0.9, 1.6, 1.9] },
+    /** 沿途残留的电弧与烟：每隔这么远放一组（烟减半，免得连成一条白雾带把光束盖掉） */
+    trail: { spacing: 1.6, arcCount: 2, smokeCount: 0.5, lifeMin: 0.35, lifeMax: 0.7 },
+    /** 命中墙面留下的发红灼痕：先是白热核心，再是一圈暗红余烬，最后是黑色焦痕 */
+    scorch: {
+      size: 0.7,
+      hot: { life: 0.5, color: [2.4, 1.5, 0.8], size: 0.3 },
+      ember: { life: 2.6, color: [1.3, 0.28, 0.06], size: 0.42 },
+      burn: { life: 14, color: [0.004, 0.0016, 0.001], alpha: 1.0 },
+    },
+    kick: 3.2,
+    shake: 0.6,
+    /** FOV 外扩的峰值（度）与回弹弹簧 */
+    fov: 3.2,
+    /** 蓄力：光粒从多远的地方向枪口汇聚 */
+    charge: {
+      rate: 110,
+      radiusMin: 0.35,
+      radiusMax: 0.8,
+      life: 0.24,
+      size: 0.03,
+      stretch: 0.03,
+      color: [0.7, 1.4, 1.7],
+      /** 蓄满后光粒更密 */
+      fullRate: 220,
+    },
+    casingScale: 0,
+  },
+
+  /** 战术技能「脉冲雷」 */
+  grenade: {
+    /** 飞行拖尾：每帧补几个青色光点 */
+    trail: { count: 2, life: 0.3, size: 0.09, sizeEnd: 0.01, color: [0.3, 1.2, 1.5] },
+    /** 模型缩放（grenade-a.glb 原始尺寸 0.169 × 0.238 × 0.16） */
+    modelScale: 1.5,
+    /** 落点预览：虚线弧每隔这么远画一段，地面圆圈半径 = 逻辑层爆炸半径 */
+    preview: { dash: 0.42, gap: 0.3, width: 0.035, color: [0.35, 1.3, 1.6], ringWidth: 0.05, ringAlpha: 0.75, dashPool: 40 },
+    /** 落地后到起爆的 0.15 秒里：闪烁的青色光点 */
+    fuse: { life: 0.16, size: 0.4, color: [0.5, 1.5, 1.8] },
+    /** 爆炸：青蓝色电磁球 + 贴地冲击环 + 照亮四周的点光 */
+    explode: {
+      /**
+       * 电磁球：半径不必等于爆炸半径（5 米）—— 半径 5 米的半透明加色球会把整个画面洗白
+       * （实测过曝 3.45%）。球只负责「中心那一团电浆」的观感，范围由贴地冲击环交代。
+       */
+      sphere: { radiusFrom: 0.5, radiusTo: 3.2, life: 0.42, color: [0.2, 0.75, 1.1], intensity: 0.35 },
+      core: { size: 0.8, sizeEnd: 1.7, life: 0.12, color: [0.5, 0.9, 1.1] },
+      ring: { radiusFrom: 0.6, radiusTo: 5.0, life: 0.42, innerRatio: 0.9, color: [0.35, 1.25, 1.7], alpha: 0.65 },
+      arcs: { count: 26, speedMin: 6, speedMax: 16, lifeMin: 0.25, lifeMax: 0.6, size: 0.022, stretch: 0.03, color: [0.6, 1.5, 2.0] },
+      smoke: { count: 6, size: 0.5, sizeEnd: 1.5, lifeMin: 0.7, lifeMax: 1.2, alpha: 0.2 },
+      light: { color: 0x5fe8ff, intensity: 32, duration: 0.3, distance: 22 },
+      shakeDistance: 24,
+      shakeMax: 0.8,
+    },
+  },
+
+  /** 被脉冲雷眩晕的敌人：身上持续的电弧 */
+  stun: {
+    /** 每只敌人每秒生成多少段电弧 */
+    rate: 34,
+    /** 电弧离身体表面多远 */
+    spread: 0.16,
+    lifeMin: 0.07,
+    lifeMax: 0.16,
+    length: 0.34,
+    width: 0.022,
+    color: [0.7, 1.6, 2.1],
+    /** 头顶的电弧标记 */
+    marker: { height: 0.42, size: 0.22, life: 0.09, color: [0.9, 1.8, 2.2] },
+  },
+
+  /** 掉落物：悬浮旋转、光柱、点光、拾取时的吸附轨迹与闪光 */
+  pickup: {
+    /** 三种掉落物的颜色（线性空间）：修复包白绿、护盾电池青色、技能充能黄色 */
+    colors: {
+      repair: [0.55, 1.5, 0.6],
+      shield: [0.3, 1.3, 1.6],
+      charge: [1.6, 1.25, 0.25],
+    },
+    /** 悬浮高度（与逻辑层 CONFIG.pickups.hoverHeight 一致） */
+    hover: 0.75,
+    spin: 1.8,
+    bob: 0.07,
+    /** 光柱：高度与半宽。亮度要克制 —— 光柱和点光只是「远远看得见」的提示，掉落物本体才是主角 */
+    pillar: { height: 3.4, width: 0.12, alpha: 0.2 },
+    /**
+     * 灯：只给离玩家最近的两件掉落物配点光（灯的数量必须固定）。
+     * 挂在本体上方 1.6 米处：贴太近会把本体照成一团白；挂在正上方 1 米时地面光斑正好叠在本体脚下，
+     * 看起来像个光球。拉高之后本体只受一点斜光，地面光斑也散开。
+     */
+    light: { intensity: 3.0, distance: 5.5, height: 1.6, pool: 2 },
+    /** 消失前闪烁（与逻辑层 blinkTime 一致） */
+    blink: { rate: 9 },
+    /** 拾取：吸附轨迹 0.2 秒飞到玩家胸口，然后闪一下 */
+    collect: { fly: 0.2, flashSize: 0.9, flashLife: 0.16, pool: 4 },
+  },
 });

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../../sim/config.js';
 import { EVENT } from '../../sim/events.js';
 import { isEnemyKind } from '../../sim/enemies.js';
+import { WEAPONS } from '../../sim/weapons.js';
 import { FX } from './fxConfig.js';
 import { createParticleSystem } from './particles.js';
 import { createLightPool } from './lightPool.js';
@@ -195,7 +196,10 @@ export function createCombatFx({
   // ═══════════════ 各种事件 → 特效 ═══════════════
 
   function onFire(ev) {
-    const m = FX.muzzle;
+    // 每把枪的枪口参数：霰弹 / 轨道炮各有一份（火焰大一倍、颜色不同），步枪沿用原来的
+    const weaponId = ev.weaponId || 'pulseRifle';
+    const m =
+      weaponId === 'slagShotgun' ? FX.shotgun.muzzle : weaponId === 'railCannon' ? FX.rail.muzzle : FX.muzzle;
     lastShotDir.x = ev.dir.x;
     lastShotDir.y = ev.dir.y;
     lastShotDir.z = ev.dir.z;
@@ -298,44 +302,53 @@ export function createCombatFx({
       });
     }
 
-    // 4. 弹道：从枪口到命中点的一条青色发光拖尾
-    const t = FX.tracer;
-    const end = ev.hit ? _b.set(ev.hit.point.x, ev.hit.point.y, ev.hit.point.z) : null;
-    if (end) _dir.subVectors(end, start);
-    else _dir.set(ev.dir.x, ev.dir.y, ev.dir.z).multiplyScalar(CONFIG.weapon.range);
-    const length = _dir.length();
-    if (length > 0.05) {
-      _dir.multiplyScalar(1 / length);
-      _mid.copy(start).addScaledVector(_dir, length * 0.5);
-      sideVector(_dir, _mid, _cam, _side);
-      add.spawn({
-        mode: 'fixed',
-        // 取 star 贴图中心那条横带：宽度方向保留柔光衰减，长度方向亮度交给 head / tail 渐变
-        rect: tracerRect,
-        x: _mid.x,
-        y: _mid.y,
-        z: _mid.z,
-        ax: _side.x,
-        ay: _side.y,
-        az: _side.z,
-        bx: _dir.x * length * 0.5,
-        by: _dir.y * length * 0.5,
-        bz: _dir.z * length * 0.5,
-        size: t.width,
-        sizeEnd: t.width * t.widthEnd,
-        life: t.life,
-        r: t.color[0],
-        g: t.color[1],
-        b: t.color[2],
-        alpha: 1,
-        tail: t.tail,
-        head: 1,
-        fadeOutPow: 1.4,
-      });
+    // 4. 弹道：步枪一发一条青色拖尾；霰弹 8 颗弹丸各一条短促的橙白色线；轨道炮是一条粗光束
+    if (weaponId === 'railCannon') {
+      spawnRailBeam(ev, start);
+    } else {
+      const t = weaponId === 'slagShotgun' ? FX.shotgun.tracer : FX.tracer;
+      const pellets = ev.pellets && ev.pellets.length > 0 ? ev.pellets : [ev];
+      const range = WEAPONS[weaponId] ? WEAPONS[weaponId].range : CONFIG.weapon.range;
+      for (let i = 0; i < pellets.length; i++) {
+        const pellet = pellets[i];
+        const hit = pellet.hit;
+        if (hit) _b.set(hit.point.x, hit.point.y, hit.point.z);
+        else _b.set(ev.muzzle.x + pellet.dir.x * range, ev.muzzle.y + pellet.dir.y * range, ev.muzzle.z + pellet.dir.z * range);
+        _dir.subVectors(_b, start);
+        const length = _dir.length();
+        if (length <= 0.05) continue;
+        _dir.multiplyScalar(1 / length);
+        _mid.copy(start).addScaledVector(_dir, length * 0.5);
+        sideVector(_dir, _mid, _cam, _side);
+        add.spawn({
+          mode: 'fixed',
+          // 取 star 贴图中心那条横带：宽度方向保留柔光衰减，长度方向亮度交给 head / tail 渐变
+          rect: tracerRect,
+          x: _mid.x,
+          y: _mid.y,
+          z: _mid.z,
+          ax: _side.x,
+          ay: _side.y,
+          az: _side.z,
+          bx: _dir.x * length * 0.5,
+          by: _dir.y * length * 0.5,
+          bz: _dir.z * length * 0.5,
+          size: t.width,
+          sizeEnd: t.width * t.widthEnd,
+          life: t.life,
+          r: t.color[0],
+          g: t.color[1],
+          b: t.color[2],
+          alpha: 1,
+          tail: t.tail,
+          head: 1,
+          fadeOutPow: 1.4,
+        });
+      }
     }
 
-    // 5. 抛壳：从枪身右侧抛出，落地弹一下后 2 秒消失
-    if (anchors.ejectValid) {
+    // 5. 抛壳：从枪身右侧抛出，落地弹一下后 2 秒消失（霰弹壳更大；轨道炮是能量武器，不抛壳）
+    if (anchors.ejectValid && weaponId !== 'railCannon') {
       const c = FX.casing;
       const e = anchors.eject;
       const sr = c.speedRight[0] + rand() * (c.speedRight[1] - c.speedRight[0]);
@@ -354,14 +367,373 @@ export function createCombatFx({
         spinX: (rand() * 2 - 1) * 22,
         spinY: (rand() * 2 - 1) * 22,
         spinZ: (rand() * 2 - 1) * 22,
-        scale: 1,
+        scale: weaponId === 'slagShotgun' ? FX.shotgun.casingScale : 1,
         radius: 0.008,
         life: c.life + 0.5,
       });
     }
 
-    // 6. 镜头后坐
-    if (cameraKick) cameraKick.kick(1);
+    // 6. 镜头后坐：霰弹明显大于步枪；轨道炮除了后推还有强震屏与 FOV 外扩后回弹
+    if (cameraKick) {
+      if (weaponId === 'slagShotgun') {
+        cameraKick.kick(FX.shotgun.kick);
+        cameraKick.shake(FX.shotgun.shake);
+      } else if (weaponId === 'railCannon') {
+        cameraKick.kick(FX.rail.kick);
+        cameraKick.shake(FX.rail.shake);
+        cameraKick.fovPunch(FX.rail.fov);
+      } else {
+        cameraKick.kick(1);
+      }
+    }
+  }
+
+  // ── 轨道炮：冲击环对象池（垂直于光束方向的一个扩张圆环）──
+  const railRingGeometry = new THREE.RingGeometry(0.8, 1, 48);
+  const railRings = [];
+  for (let i = 0; i < FX.rail.beam.pool; i++) {
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const mesh = new THREE.Mesh(railRingGeometry, material);
+    mesh.name = `railRing${i}`;
+    mesh.visible = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 7;
+    group.add(mesh);
+    railRings.push({ mesh, material, active: false, age: 0 });
+  }
+  let railRingCursor = 0;
+  /** 蓄力光粒的生成余量 */
+  let chargeAcc = 0;
+  const _zAxis = new THREE.Vector3(0, 0, 1);
+  const _ringPos = new THREE.Vector3();
+  const _ringDir = new THREE.Vector3();
+
+  function spawnRailRing(origin, dir) {
+    const cfg = FX.rail.ring;
+    const slot = railRings[railRingCursor];
+    railRingCursor = (railRingCursor + 1) % railRings.length;
+    slot.active = true;
+    slot.age = 0;
+    slot.mesh.position.copy(origin);
+    // RingGeometry 的法线是 +Z：转到光束方向上，圆环就垂直于光束
+    slot.mesh.quaternion.setFromUnitVectors(_zAxis, dir);
+    slot.mesh.scale.setScalar(cfg.radiusFrom);
+    slot.material.color.setRGB(cfg.color[0], cfg.color[1], cfg.color[2]);
+    slot.material.opacity = 1;
+    slot.mesh.visible = true;
+  }
+
+  function updateRailRings(dt) {
+    const cfg = FX.rail.ring;
+    for (const slot of railRings) {
+      if (!slot.active) continue;
+      slot.age += dt;
+      const t = slot.age / cfg.life;
+      if (t >= 1) {
+        slot.active = false;
+        slot.mesh.visible = false;
+        continue;
+      }
+      const ease = 1 - (1 - t) * (1 - t);
+      slot.mesh.scale.setScalar(cfg.radiusFrom + (cfg.radiusTo - cfg.radiusFrom) * ease);
+      slot.material.opacity = (1 - t) * (1 - t);
+    }
+  }
+
+  /**
+   * 轨道炮发射：一条粗亮的青白光柱（核心白、外缘青，0.4 秒淡出）+ 冲击环 + 沿途残留的电弧与烟
+   * + 命中墙面发红的灼痕 + 沿途每个被贯穿目标上的火花。
+   */
+  function spawnRailBeam(ev, start) {
+    if (!ev.pierce) return;
+    const cfg = FX.rail.beam;
+    const end = ev.pierce.end;
+    _dir.set(end.x - start.x, end.y - start.y, end.z - start.z);
+    const total = _dir.length();
+    if (total < cfg.startPad + cfg.endPad + 0.2) return;
+    _dir.multiplyScalar(1 / total);
+    const from = cfg.startPad;
+    const span = total - cfg.endPad - from;
+    _mid.copy(start).addScaledVector(_dir, from + span * 0.5);
+    sideVector(_dir, _mid, _cam, _side);
+
+    // 光束本体：面向相机的两条光带（外缘青、核心白）。越肩视角下光束几乎正对相机，
+    // 圆柱体侧面在这种角度下会被压成一条线，所以用「侧向量 × 方向」的光带而不是圆柱。
+    const layer = (halfWidth, color, alpha) =>
+      add.spawn({
+        mode: 'fixed',
+        rect: tracerRect,
+        x: _mid.x,
+        y: _mid.y,
+        z: _mid.z,
+        ax: _side.x,
+        ay: _side.y,
+        az: _side.z,
+        bx: _dir.x * span * 0.5,
+        by: _dir.y * span * 0.5,
+        bz: _dir.z * span * 0.5,
+        size: halfWidth,
+        sizeEnd: halfWidth * 0.4,
+        life: cfg.life,
+        r: color[0],
+        g: color[1],
+        b: color[2],
+        alpha,
+        tail: 0.8,
+        head: 1,
+        fadeOutPow: 1.6,
+      });
+    layer(cfg.glowRadius, cfg.glowColor, 1);
+    layer(cfg.coreRadius, cfg.coreColor, 1);
+
+    // 枪口处的白闪
+    add.spawn({
+      cell: 'flare',
+      x: start.x + _dir.x * 0.1,
+      y: start.y + _dir.y * 0.1,
+      z: start.z + _dir.z * 0.1,
+      size: 1.1,
+      sizeEnd: 1.8,
+      life: 0.14,
+      r: 0.9,
+      g: 1.5,
+      b: 1.8,
+      alpha: 1,
+      fadeOutPow: 1.5,
+    });
+
+    // 冲击环：垂直于光束、套在枪口前方
+    _ringPos.copy(start).addScaledVector(_dir, 0.45);
+    _ringDir.copy(_dir);
+    spawnRailRing(_ringPos, _ringDir);
+
+    // 沿途残留的电弧与烟
+    const tr = FX.rail.trail;
+    const count = Math.min(40, Math.floor(span / tr.spacing));
+    for (let i = 0; i < count; i++) {
+      const d = from + (i + rand()) * tr.spacing;
+      if (d > total - 0.3) break;
+      const x = start.x + _dir.x * d;
+      const y = start.y + _dir.y * d;
+      const z = start.z + _dir.z * d;
+      for (let k = 0; k < tr.arcCount; k++) {
+        randomDir(rand, _a, null, 0);
+        const speed = 0.5 + rand() * 1.6;
+        add.spawn({
+          mode: 'velocity',
+          cell: 'star',
+          x,
+          y,
+          z,
+          vx: _a.x * speed,
+          vy: _a.y * speed,
+          vz: _a.z * speed,
+          drag: 3,
+          stretch: 0.06,
+          size: 0.02,
+          life: tr.lifeMin + rand() * (tr.lifeMax - tr.lifeMin),
+          r: 0.7,
+          g: 1.5,
+          b: 2.0,
+          alpha: 1,
+          fadeOutPow: 1.5,
+        });
+      }
+      if (i % 2 === 0) {
+        alpha.spawn({
+          cell: 'smoke03',
+          x,
+          y,
+          z,
+          vx: (rand() * 2 - 1) * 0.25,
+          vy: 0.25 + rand() * 0.4,
+          vz: (rand() * 2 - 1) * 0.25,
+          drag: 1.4,
+          size: 0.16,
+          sizeEnd: 0.55,
+          life: 0.7 + rand() * 0.5,
+          r: 0.55,
+          g: 0.62,
+          b: 0.68,
+          alpha: 0.2,
+          fadeIn: 0.15,
+          rot: rand() * 6.28,
+          rotSpeed: (rand() * 2 - 1) * 1.2,
+        });
+      }
+    }
+
+    // 沿途被贯穿的目标：每个目标身上一簇青白色火花
+    const hits = ev.pierce.hits || [];
+    for (let i = 0; i < hits.length; i++) {
+      const p = hits[i].point;
+      add.spawn({
+        cell: 'star',
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        size: 0.55,
+        sizeEnd: 0.9,
+        life: 0.16,
+        r: 0.9,
+        g: 1.6,
+        b: 1.9,
+        alpha: 1,
+      });
+      for (let k = 0; k < 10; k++) {
+        randomDir(rand, _a, null, 0);
+        const speed = 3 + rand() * 7;
+        add.spawn({
+          mode: 'velocity',
+          cell: 'spark05',
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          vx: _a.x * speed,
+          vy: _a.y * speed,
+          vz: _a.z * speed,
+          gravity: 9,
+          drag: 1.6,
+          stretch: 0.024,
+          size: 0.02,
+          life: 0.25 + rand() * 0.35,
+          r: 0.8,
+          g: 1.6,
+          b: 2.0,
+          alpha: 1,
+          floorY: 0.01,
+        });
+      }
+    }
+
+    // 命中墙面 / 地面：白热核心 → 发红余烬 → 黑色焦痕
+    if (ev.hit) {
+      const p = ev.hit.point;
+      const n = _n.set(ev.hit.normal.x, ev.hit.normal.y, ev.hit.normal.z).normalize();
+      const sc = FX.rail.scorch;
+      add.spawn({
+        cell: 'star',
+        x: p.x + n.x * 0.04,
+        y: p.y + n.y * 0.04,
+        z: p.z + n.z * 0.04,
+        size: sc.hot.size,
+        sizeEnd: sc.hot.size * 1.5,
+        life: sc.hot.life,
+        r: sc.hot.color[0],
+        g: sc.hot.color[1],
+        b: sc.hot.color[2],
+        alpha: 1,
+        fadeOutPow: 1.6,
+      });
+      add.spawn({
+        cell: 'glow',
+        x: p.x + n.x * 0.03,
+        y: p.y + n.y * 0.03,
+        z: p.z + n.z * 0.03,
+        size: sc.ember.size,
+        sizeEnd: sc.ember.size * 0.75,
+        life: sc.ember.life,
+        r: sc.ember.color[0],
+        g: sc.ember.color[1],
+        b: sc.ember.color[2],
+        alpha: 0.9,
+        fadeOutPow: 1.3,
+      });
+      lights.flash(p.x + n.x * 0.5, p.y + n.y * 0.5, p.z + n.z * 0.5, 0xff8a50, 34, 0.3, 9);
+
+      // 焦痕贴花：沿法线对齐贴在表面上
+      if (Math.abs(n.y) > 0.9) _a.set(1, 0, 0);
+      else _a.copy(UP);
+      _b.crossVectors(n, _a).normalize();
+      _c.crossVectors(n, _b).normalize();
+      const rot = rand() * Math.PI * 2;
+      const cr = Math.cos(rot);
+      const sr = Math.sin(rot);
+      const ax = _b.x * cr + _c.x * sr;
+      const ay = _b.y * cr + _c.y * sr;
+      const az = _b.z * cr + _c.z * sr;
+      const bx = _c.x * cr - _b.x * sr;
+      const by = _c.y * cr - _b.y * sr;
+      const bz = _c.z * cr - _b.z * sr;
+      const offset = FX.impact.decal.offset;
+      decal.spawnAt(decalCursor * 2, {
+        mode: 'fixed',
+        cell: 'smoke',
+        life: sc.burn.life,
+        fadeOutStart: 0.86,
+        size: 1,
+        sizeEnd: 1,
+        x: p.x + n.x * offset,
+        y: p.y + n.y * offset,
+        z: p.z + n.z * offset,
+        ax: ax * sc.size,
+        ay: ay * sc.size,
+        az: az * sc.size,
+        bx: bx * sc.size,
+        by: by * sc.size,
+        bz: bz * sc.size,
+        r: sc.burn.color[0],
+        g: sc.burn.color[1],
+        b: sc.burn.color[2],
+        alpha: sc.burn.alpha,
+      });
+      decal.spawnAt(decalCursor * 2 + 1, {
+        mode: 'fixed',
+        rect: chipRect,
+        life: sc.burn.life,
+        fadeOutStart: 0.86,
+        size: 1,
+        sizeEnd: 1,
+        x: p.x + n.x * (offset + 0.002),
+        y: p.y + n.y * (offset + 0.002),
+        z: p.z + n.z * (offset + 0.002),
+        ax: ax * sc.size * 0.45,
+        ay: ay * sc.size * 0.45,
+        az: az * sc.size * 0.45,
+        bx: bx * sc.size * 0.45,
+        by: by * sc.size * 0.45,
+        bz: bz * sc.size * 0.45,
+        r: 0.09,
+        g: 0.1,
+        b: 0.12,
+        alpha: 0.85,
+      });
+      decalCursor = (decalCursor + 1) % FX.impact.decal.capacity;
+
+      // 沿法线溅出的橙色火花
+      for (let k = 0; k < 16; k++) {
+        randomDir(rand, _a, n, 1.4);
+        const speed = 3 + rand() * 8;
+        add.spawn({
+          mode: 'velocity',
+          cell: ['spark05', 'star'][(rand() * 2) | 0],
+          x: p.x + n.x * 0.03,
+          y: p.y + n.y * 0.03,
+          z: p.z + n.z * 0.03,
+          vx: _a.x * speed,
+          vy: _a.y * speed,
+          vz: _a.z * speed,
+          gravity: 9,
+          drag: 1.6,
+          stretch: 0.024,
+          size: 0.022,
+          life: 0.25 + rand() * 0.45,
+          r: 2.0,
+          g: 1.2,
+          b: 0.5,
+          alpha: 1,
+          floorY: 0.01,
+        });
+      }
+    }
   }
 
   function onHitWorld(ev) {
@@ -844,6 +1216,40 @@ export function createCombatFx({
         }
       }
 
+      // ── 轨道炮蓄力：光粒从四周向枪口汇聚（蓄满后更密）──
+      const weapon = state.weapon;
+      if (anchors.muzzleValid && weapon && weapon.charging && anchors.charge > 0) {
+        const ch = FX.rail.charge;
+        chargeAcc += dt * (weapon.chargeFull ? ch.fullRate : ch.rate);
+        while (chargeAcc >= 1) {
+          chargeAcc -= 1;
+          randomDir(rand, _a, null, 0);
+          const r = ch.radiusMin + rand() * (ch.radiusMax - ch.radiusMin);
+          const speed = r / ch.life;
+          add.spawn({
+            mode: 'velocity',
+            cell: 'star',
+            x: anchors.muzzle.x + _a.x * r,
+            y: anchors.muzzle.y + _a.y * r,
+            z: anchors.muzzle.z + _a.z * r,
+            vx: -_a.x * speed,
+            vy: -_a.y * speed,
+            vz: -_a.z * speed,
+            stretch: ch.stretch,
+            size: ch.size,
+            life: ch.life,
+            r: ch.color[0],
+            g: ch.color[1],
+            b: ch.color[2],
+            alpha: 1,
+            fadeOutPow: 0.6,
+          });
+        }
+      } else {
+        chargeAcc = 0;
+      }
+
+      updateRailRings(dt);
       add.update(dt, camera);
       alpha.update(dt, camera);
       decal.update(dt, camera);
@@ -863,6 +1269,7 @@ export function createCombatFx({
         debris: debris.active,
         fragments: fragmentSystems.reduce((s, f) => s + f.system.active, 0),
         lights: lights.slots.filter((s) => s.light.intensity > 0).length,
+        railRings: railRings.filter((r) => r.active).length,
       };
     },
 
@@ -875,6 +1282,11 @@ export function createCombatFx({
       debris.clear();
       for (const f of fragmentSystems) f.system.clear();
       lights.clear();
+      for (const slot of railRings) {
+        slot.active = false;
+        slot.mesh.visible = false;
+      }
+      chargeAcc = 0;
       ghostTimer = 0;
     },
 
@@ -888,6 +1300,8 @@ export function createCombatFx({
       for (const f of fragmentSystems) f.system.dispose();
       casingGeometry.dispose();
       debrisGeometry.dispose();
+      railRingGeometry.dispose();
+      for (const slot of railRings) slot.material.dispose();
       lights.dispose();
     },
   };

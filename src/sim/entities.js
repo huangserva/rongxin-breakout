@@ -70,6 +70,14 @@ export function createEntity(def, index) {
 
     /** 运动方式：{type:'static'} | {type:'line',...} | {type:'circle',...} */
     motion: normalizeMotion(def.motion),
+
+    /** 眩晕剩余时间（秒）：> 0 时原地不动、不攻击（脉冲雷） */
+    stunLeft: 0,
+    /** 击退：还要被推开多远（米）、方向（单位向量）与速度（米/秒）；位移带碰撞 */
+    kbLeft: 0,
+    kbDirX: 0,
+    kbDirZ: 0,
+    kbSpeed: 0,
   };
 }
 
@@ -202,6 +210,42 @@ export function damageEntity(e, amount, tick) {
   return { dealt, killed };
 }
 
+/**
+ * 让一个敌人眩晕一段时间：原地不动、不攻击。
+ * 已经在眩晕的取剩余时间较长者。
+ *
+ * @param {object} e 实体（只对还活着的敌人生效）
+ * @param {number} time 眩晕时长（秒）
+ * @returns {boolean} 是否生效
+ */
+export function stunEntity(e, time) {
+  if (!e.alive || e.faction !== 'enemy' || !(time > 0)) return false;
+  if (time > e.stunLeft) e.stunLeft = time;
+  return true;
+}
+
+/**
+ * 击退：沿 (dirX, dirZ) 把敌人推开 distance 米，用时 duration 秒。
+ * 实际位移由敌人主循环带碰撞地推进（撞墙就停），这里只记录意图。
+ *
+ * @param {object} e 实体（只对还活着的敌人生效）
+ * @param {number} dirX 方向 x（不必归一化）
+ * @param {number} dirZ 方向 z
+ * @param {number} distance 击退距离（米）
+ * @param {number} duration 击退用时（秒）
+ * @returns {boolean} 是否生效
+ */
+export function knockbackEntity(e, dirX, dirZ, distance, duration) {
+  if (!e.alive || e.faction !== 'enemy') return false;
+  const len = Math.hypot(dirX, dirZ);
+  if (!(len > 1e-6) || !(distance > 0)) return false;
+  e.kbDirX = dirX / len;
+  e.kbDirZ = dirZ / len;
+  e.kbLeft = distance;
+  e.kbSpeed = distance / Math.max(1e-3, duration);
+  return true;
+}
+
 /** 在原位重生：位置不动，生命回满 */
 function respawn(e) {
   e.hp = e.maxHp;
@@ -212,6 +256,8 @@ function respawn(e) {
   e.respawnLeft = 0;
   e.lastHitTick = -1;
   e.hitCount = 0;
+  e.stunLeft = 0;
+  e.kbLeft = 0;
   e.prevX = e.x;
   e.prevZ = e.z;
 }
@@ -238,6 +284,10 @@ export function snapshotEntity(e) {
     respawnLeft: e.respawnLeft,
     lastHitTick: e.lastHitTick,
     hitCount: e.hitCount,
+    /** 眩晕剩余时间（秒） */
+    stunLeft: e.stunLeft,
+    /** 击退剩余距离（米） */
+    kbLeft: e.kbLeft,
     /** 敌人的 AI 状态（靶机为 null） */
     ai: e.ai ? { ...e.ai } : null,
   };

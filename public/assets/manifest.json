@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "《熔芯突围》素材清单。每个文件一条：path 相对 public/assets/。由 scripts/check-assets.mjs 校验。",
-  "totalBytes": 29625347,
+  "totalBytes": 35778784,
   "files": [
     {
       "path": "audio/impact-sounds/footstep_concrete_000.ogg",
@@ -109,6 +109,34 @@
       "source": "https://kenney.nl/assets/impact-sounds"
     },
     {
+      "path": "audio/impact-sounds/impactPlate_heavy_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactPlate_heavy_001.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_heavy_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactPlate_medium_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
       "path": "audio/sci-fi-sounds/explosionCrunch_000.ogg",
       "pack": "Kenney Sci-Fi Sounds",
       "author": "Kenney Vleugels (kenney.nl)",
@@ -152,6 +180,139 @@
     },
     {
       "path": "audio/sci-fi-sounds/lowFrequency_explosion_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserLarge_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserLarge_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserLarge_002.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserLarge_003.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserLarge_004.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/lowFrequency_explosion_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/forceField_002.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/forceField_003.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/forceField_004.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/explosionCrunch_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/explosionCrunch_002.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/impactMetal_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/impactMetal_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/impactMetal_002.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/impactMetal_003.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/impactMetal_004.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/thrusterFire_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/spaceEngineLow_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/engineCircular_000.ogg",
       "pack": "Kenney Sci-Fi Sounds",
       "author": "Kenney Vleugels (kenney.nl)",
       "license": "CC0 1.0",
@@ -397,6 +558,13 @@
     },
     {
       "path": "models/kenney-blaster-kit/target.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/grenade-a.glb",
       "pack": "Kenney Blaster Kit",
       "author": "Kenney Vleugels (kenney.nl)",
       "license": "CC0 1.0",
@@ -699,6 +867,27 @@
       "source": "https://poly.pizza/m/itasw0GWNf"
     },
     {
+      "path": "models/quaternius/tank.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/FA5daiyZQq"
+    },
+    {
+      "path": "models/quaternius/structure.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/ilWoURnbZW"
+    },
+    {
+      "path": "models/quaternius/crate-c.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/SfJtdV8GDr"
+    },
+    {
       "path": "models/robot.glb",
       "pack": "three.js RobotExpressive",
       "author": "Tomás Laulhé (Quaternius), Don McCurdy 修改",
@@ -872,6 +1061,41 @@
       "author": "ambientCG (ambientcg.com)",
       "license": "CC0 1.0",
       "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "textures/metalwalkway008_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalWalkway008"
+    },
+    {
+      "path": "textures/metalwalkway008_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalWalkway008"
+    },
+    {
+      "path": "textures/metalwalkway008_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalWalkway008"
+    },
+    {
+      "path": "textures/metalwalkway008_metalness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalWalkway008"
+    },
+    {
+      "path": "textures/metalwalkway008_opacity.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalWalkway008"
     },
     {
       "path": "models/enemies/drone-robot-enemy.glb",

@@ -13,11 +13,11 @@
 
 /** 事件类型常量。表现层按这些字符串分发。 */
 export const EVENT = Object.freeze({
-  /** 开火一发：{ weaponId, muzzle, dir, spreadDeg, hit } */
+  /** 开火一发：{ weaponId, muzzle, dir, spreadDeg, coneDeg, hit, pellets, pierce } */
   FIRE: 'fire',
-  /** 子弹命中：{ surface, point, normal, colliderId, entityId, kind } */
+  /** 子弹命中：{ surface, point, normal, colliderId, entityId, kind, weaponId, pellet } */
   HIT: 'hit',
-  /** 对实体造成伤害：{ entityId, amount, point, hpLeft, killed } */
+  /** 对实体造成伤害：{ entityId, amount, point, hpLeft, killed, weaponId } */
   DAMAGE: 'damage',
   /** 实体被击毁：{ entityId, kind, point, x, z, cause }（cause：shot 玩家击毁 / blast 爆炸波及 / self 自爆） */
   DESTROY: 'destroy',
@@ -47,12 +47,42 @@ export const EVENT = Object.freeze({
   PLAYER_DEAD: 'playerDead',
   /** 从区域出生点重新开始：{} */
   RESTART: 'restart',
-  /** 开始换弹：{ duration } */
+  /** 开始换弹：{ weaponId, duration } */
   RELOAD_START: 'reloadStart',
-  /** 换弹完成：{ magazineSize } */
+  /** 换弹完成：{ weaponId, magazineSize } */
   RELOAD_END: 'reloadEnd',
-  /** 空仓扣扳机：{} */
+  /** 换弹被打断（换枪）：{ weaponId } */
+  RELOAD_CANCEL: 'reloadCancel',
+  /** 空仓扣扳机：{ weaponId } */
   DRY_FIRE: 'dryFire',
+  /** 开始蓄力：{ weaponId, duration } */
+  CHARGE_START: 'chargeStart',
+  /** 蓄满：{ weaponId } */
+  CHARGE_FULL: 'chargeFull',
+  /** 蓄力被取消（松手时未蓄满 / 换枪 / 换弹）：{ weaponId, reason } */
+  CHARGE_CANCEL: 'chargeCancel',
+  /** 开始换枪（收枪）：{ from, to, duration } */
+  WEAPON_SWITCH_START: 'weaponSwitchStart',
+  /** 换枪完成（举枪到位）：{ weaponId } */
+  WEAPON_SWITCH_END: 'weaponSwitchEnd',
+  /** 脉冲雷出手：{ grenadeId, x, y, z, vx, vy, vz } */
+  GRENADE_THROW: 'grenadeThrow',
+  /** 脉冲雷碰到地面 / 墙 / 敌人，开始起爆倒计时：{ grenadeId, x, y, z, surface, normal, fuse } */
+  GRENADE_LAND: 'grenadeLand',
+  /** 脉冲雷起爆：{ grenadeId, x, y, z, radius, stunned: [entityId], hit: [entityId] } */
+  GRENADE_EXPLODE: 'grenadeExplode',
+  /** 脉冲雷冷却走完：{} */
+  GRENADE_READY: 'grenadeReady',
+  /** 冷却没好时按了 Q：{} */
+  GRENADE_DENIED: 'grenadeDenied',
+  /** 敌人被眩晕：{ entityId, duration } */
+  ENEMY_STUN: 'enemyStun',
+  /** 掉落物出现：{ pickupId, kind, x, y, z, lifetime } */
+  PICKUP_DROP: 'pickupDrop',
+  /** 掉落物被拾取：{ pickupId, kind, x, y, z, amount } */
+  PICKUP_COLLECT: 'pickupCollect',
+  /** 掉落物到时间消失：{ pickupId, kind, x, y, z } */
+  PICKUP_EXPIRE: 'pickupExpire',
   /** 开始闪避：{ dirX, dirZ } */
   DODGE: 'dodge',
   /** 玩家受伤：{ amount, shieldDamage, hpDamage, fromX, fromZ, source, shieldLeft, hpLeft, shieldBroken } */

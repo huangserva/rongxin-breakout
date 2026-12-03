@@ -92,9 +92,19 @@ function buildCorridors({ level, materials, props, report }) {
  * @param {object} options.materials 材质库
  * @param {object} options.props 道具工厂
  * @param {number} options.anisotropy
- * @returns {{group: THREE.Group, setGate: (id: string, open: boolean) => void, report: object, dispose: () => void}}
+ * @param {object} [options.quality] 画质档位（低档位要关闭 / 简化熔池着色器与热浪）
+ * @param {object} [options.assets] loadAssets 的结果（区域里的粒子 / 自定义着色器要直接用贴图）
+ * @returns {{
+ *   group: THREE.Group,
+ *   setGate: (id: string, open: boolean) => void,
+ *   update: (dt: number) => void,
+ *   setRedAlert: (on: boolean) => void,
+ *   setPillarsDown: (on: boolean) => void,
+ *   report: object,
+ *   dispose: () => void
+ * }}
  */
-export function buildFinishedLevel({ level, materials, props, anisotropy }) {
+export function buildFinishedLevel({ level, materials, props, anisotropy, quality, assets }) {
   const report = {
     /** 需要的模型没加载成功（会退化成盒体或直接跳过） */
     missingModels: [],
@@ -132,21 +142,54 @@ export function buildFinishedLevel({ level, materials, props, anisotropy }) {
   const group = new THREE.Group();
   group.name = 'level';
 
-  const context = { level, materials, props, decals, report };
-  group.add(buildZoneA(context));
-  group.add(buildZoneB(context));
-  group.add(buildZoneC(context));
+  const context = { level, materials, props, decals, report, quality, assets };
+  const zoneGroups = [buildZoneA(context), buildZoneB(context), buildZoneC(context)];
+  for (const zoneGroup of zoneGroups) group.add(zoneGroup);
   group.add(buildCorridors(context));
 
   const gates = buildGates({ level, materials });
   group.add(gates.group);
+
+  // ── 各区域挂上来的动态钩子 ──
+  // 区域文件（zoneB.js / zoneC.js）把需要逐帧更新的东西和状态开关挂在 group.userData 上：
+  //   userData.update(dt)            每帧调用（熔液流动、蒸汽、火星、灯带闪烁……）
+  //   userData.setRedAlert(on)       红色警戒开关（只有 C 区实现）
+  //   userData.setPillarsDown(on)    C 区立柱残骸形态
+  //   userData.dispose()             释放自己建的贴图 / 材质
+  // 这里统一收集并转发，区域文件不需要知道彼此存在。
+  const zoneHooks = zoneGroups.map((zoneGroup) => zoneGroup.userData || {});
 
   return {
     group,
     setGate: gates.setGate,
     report,
     decals,
+
+    /** 逐帧更新各区域的动态部分 */
+    update(dt) {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.update === 'function') hooks.update(dt);
+      }
+    },
+
+    /** 红色警戒（?redalert=1 预览） */
+    setRedAlert(on) {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.setRedAlert === 'function') hooks.setRedAlert(on);
+      }
+    },
+
+    /** C 区立柱的残骸形态（逻辑层状态切换时由 main.js 通知） */
+    setPillarsDown(on) {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.setPillarsDown === 'function') hooks.setPillarsDown(on);
+      }
+    },
+
     dispose() {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.dispose === 'function') hooks.dispose();
+      }
       group.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
       });

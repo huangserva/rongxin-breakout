@@ -5,6 +5,8 @@
  * 单位约定：米、秒、弧度（除非字段名带 Deg 后缀，那才是角度）。
  */
 
+import { WEAPONS, WEAPON_SWITCH } from './weapons.js';
+
 const DEG = Math.PI / 180;
 
 function deepFreeze(obj) {
@@ -52,97 +54,79 @@ export const CONFIG = deepFreeze({
   },
 
   /**
-   * 武器：脉冲步枪（本步唯一的武器）。
-   * 「首发几乎无扩散、连射逐步散开、停火后恢复」这套手感数值都在 spread 里。
+   * 武器：三把枪的配置都在 weapons.js 里（数据驱动），这里只保留脉冲步枪那一份的引用，
+   * 让「CONFIG.weapon.xxx」这种老写法继续可用。完整武器库见 src/sim/weapons.js。
    */
-  weapon: {
-    id: 'pulseRifle',
-    name: '脉冲步枪',
-    /** 全自动射速：每秒发数 */
-    fireRate: 9,
-    /** 单发伤害 */
-    damage: 12,
-    /** 弹匣容量；备弹无限 */
-    magazineSize: 36,
-    /** 换弹用时（秒） */
-    reloadTime: 1.4,
-    /** 弹匣打空后自动换弹 */
-    autoReload: true,
-    /** 射程（米）：超出这个距离的射线不算命中 */
-    range: 80,
+  weapon: WEAPONS.pulseRifle,
 
-    /**
-     * 扩散（度）。当前总扩散 = clamp(基础 + 连射累积 + 移动加成, 0, 上限) × 瞄准倍率。
-     * 静止首发 = 基础 0.3 度；连射逐发增大到上限 3 度；停火 recoverDelay 秒后开始回落。
-     */
-    spread: {
-      /** 静止首发的扩散 */
-      baseDeg: 0.3,
-      /** 总扩散上限 */
-      maxDeg: 3,
-      /** 每发增加的连射扩散 */
-      perShotDeg: 0.3,
-      /** 停火多久之后开始恢复 */
-      recoverDelay: 0.35,
-      /** 恢复速率（度/秒） */
-      recoverPerSecDeg: 8,
-      /** 移动时额外的基础扩散 */
-      moveDeg: 0.6,
-      /** 水平速度超过这个值算「移动中」 */
-      moveSpeedThreshold: 0.5,
-      /** 按住右键精确瞄准时的扩散倍率 */
-      aimFactor: 0.5,
-    },
+  /** 换枪：收枪 + 举枪的时长与期间不能开火的规则（数值在 weapons.js） */
+  weaponSwitch: WEAPON_SWITCH,
 
-    /**
-     * 后坐力（度）。每发让俯仰上抬 pitchPerShot，并带 ±yawPerShot 的随机水平偏移。
-     * 每发的上抬量里，permanentFraction 那一部分不会回落（要靠压枪抵消），
-     * 其余部分在停火后平滑回落到 0。
-     */
-    recoil: {
-      pitchPerShotDeg: 0.35,
-      /** 水平随机偏移的幅度（正负各一半） */
-      yawPerShotDeg: 0.12,
-      /** 不回落的那一部分占比 */
-      permanentFraction: 0.4,
-      /** 停火多久之后开始回落 */
-      recoverDelay: 0.12,
-      /** 临时后坐全部回落所需时间 */
-      recoverTime: 0.35,
-      /** 临时后坐的上限（防止连射把准星顶到天上去） */
-      maxTempPitchDeg: 9,
-      /** 永久后坐的上限 */
-      maxPermanentPitchDeg: 14,
-    },
+  /** 战术技能「脉冲雷」 */
+  grenade: {
+    id: 'pulseGrenade',
+    name: '脉冲雷',
+    /** 冷却（秒）；一次只有 1 个充能 */
+    cooldown: 8,
+    charges: 1,
+    /** 出手初速度（米/秒），沿准星方向；再叠加一个向上的 lift */
+    speed: 17,
+    lift: 2.5,
+    /** 重力加速度（米/秒²）：比真实重力大，抛物线更利落 */
+    gravity: 20,
+    /** 弹体半径（米） */
+    radius: 0.18,
+    /** 出手点相对玩家脚底：向右、向上、沿瞄准方向向前 */
+    origin: { right: 0.42, up: 1.35, forward: 0.35 },
+    /** 碰到地面 / 墙 / 敌人后多久起爆（秒） */
+    fuse: 0.15,
+    /** 起爆半径（米） */
+    blastRadius: 5,
+    /** 对范围内敌人的伤害（不衰减） */
+    damage: 40,
+    /** 眩晕时长（秒）：原地不动、不攻击 */
+    stunTime: 2,
+    /** 最长飞行时间（秒）：超时直接起爆，防止飞出地图 */
+    maxFlightTime: 4,
+  },
 
-    /**
-     * 逻辑枪口相对玩家脚底的位置（米）：向右、向上、沿瞄准方向向前。
-     * 逻辑层用它做命中判定；表现层会量出模型上枪口挂点的实际位置来对齐这组数值。
-     *
-     * 主角是「头大身矮」的造型：肩高约 0.9 米、头占 0.9–1.8 米。
-     * 枪口放在腰部偏上、身体右侧外一点，越肩视角下才不会被头和躯干挡住。
-     */
-    muzzle: {
-      right: 0.55,
-      up: 1.0,
-      forward: 0.9,
+  /** 掉落物 */
+  pickups: {
+    /** 三种掉落物的规则 */
+    kinds: {
+      /** 修复包：回复生命 */
+      repair: {
+        id: 'repair',
+        name: '修复包',
+        heal: 25,
+        dropChance: 0.1,
+        /** 玩家生命低于 lowHpThreshold 时掉率翻倍 */
+        lowHpChance: 0.2,
+        lowHpThreshold: 40,
+      },
+      /** 护盾电池：立刻回满护盾 */
+      shield: {
+        id: 'shield',
+        name: '护盾电池',
+        refillShield: true,
+        dropChance: 0.06,
+      },
+      /** 技能充能：脉冲雷冷却立即完成 */
+      charge: {
+        id: 'charge',
+        name: '技能充能',
+        resetGrenadeCooldown: true,
+        dropChance: 0.06,
+      },
     },
-
-    /** 右键精确瞄准 */
-    ads: {
-      /** 相机沿瞄准方向向后拉近到的距离（越肩 2.6 米） */
-      back: 2.6,
-      /** 相机向右偏移：主角头大，拉近后要多让出一些，枪才露在头和右臂外侧 */
-      right: 1.05,
-      /** 相机高度：主角头顶 1.8 米，相机要略高于头顶才是「越肩俯视」而不是平视后脑勺 */
-      up: 2.0,
-      /** FOV 收窄倍率（0.85 = 收窄 15%） */
-      fovFactor: 0.85,
-      /** 移动速度倍率（0.6 = 降为 60%） */
-      moveFactor: 0.6,
-      /** 拉近 / 复原的过渡时间 */
-      blendTime: 0.16,
-    },
+    /** 玩家走到这个距离内就会被吸附拾取（米） */
+    pickupRadius: 1.5,
+    /** 存在多久之后消失（秒） */
+    lifetime: 20,
+    /** 消失前这么久开始闪烁（表现层用） */
+    blinkTime: 4,
+    /** 悬浮高度（米） */
+    hoverHeight: 0.75,
   },
 
   /** 闪避冲刺 */

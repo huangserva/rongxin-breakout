@@ -32,13 +32,17 @@ import { createCameraKick } from './fx/cameraKick.js';
 import { createAfterimages } from './fx/afterimages.js';
 import { createCombatFx } from './fx/combatFx.js';
 import { createEnemyFx } from './fx/enemyFx.js';
+import { createArsenalFx } from './fx/arsenalFx.js';
 import { prepareEnemyModels } from './enemies/enemyModels.js';
 import { createEnemyViews } from './enemies/enemyViews.js';
 import { FX } from './fx/fxConfig.js';
 import { EVENT } from '../sim/events.js';
-import { CEILING_LAMPS, B_CEILING_LAMPS, C_CEILING_LAMPS } from './level/plan.js';
+import { WEAPON_ORDER } from '../sim/weapons.js';
+import { CEILING_LAMPS, B_CEILING_LAMPS, C_CEILING_LAMPS, B_SHAFTS, C_SHAFTS } from './level/plan.js';
 
 const SHAFT_COLORS = { A: 0xd8ecff, B: 0xffb070, C: 0x7fe6f0 };
+/** 红色警戒时 C 区光柱的颜色 */
+const SHAFT_COLOR_RED = 0xff3a28;
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -142,6 +146,11 @@ export async function createView(canvas, level, options = {}) {
         levelView.setGate(id, open);
       },
 
+      /** 白盒镜头没有区域动态部分与警戒状态：空实现 */
+      setRedAlert() {},
+      setPillarsDown() {},
+      levelView: null,
+
       /** 白盒镜头不画战斗特效：事件直接丢掉 */
       handleEvents() {},
       setFootstepHandler() {},
@@ -178,7 +187,14 @@ export async function createView(canvas, level, options = {}) {
   const materials = createMaterialLibrary(assets);
   const props = createPropFactory(assets.models, materials);
 
-  const levelView = buildFinishedLevel({ level, materials, props, anisotropy: quality.anisotropy });
+  const levelView = buildFinishedLevel({
+    level,
+    materials,
+    props,
+    anisotropy: quality.anisotropy,
+    quality,
+    assets,
+  });
   report.missingModels = levelView.report.missingModels;
   report.warnings = levelView.report.warnings;
   report.props = levelView.report.props;
@@ -207,13 +223,14 @@ export async function createView(canvas, level, options = {}) {
 
   const weaponView = createWeaponView({
     scene,
-    gltf: assets.weapons ? assets.weapons.rifle : null,
+    models: assets.weapons,
     materials,
     playerView,
   });
   report.weapon = { ...weaponView.info };
-  if (!weaponView.info.modelLoaded) {
-    report.warnings.push('步枪模型加载失败，持枪退回代码几何体（不是下载模型）');
+  const missingGuns = WEAPON_ORDER.filter((id) => weaponView.info.loaded[id] !== true);
+  if (missingGuns.length > 0) {
+    report.warnings.push(`枪械模型没有加载成功（退回代码几何体，不是下载模型）：${missingGuns.join('、')}`);
   }
 
   const targetViews = createTargetViews({
@@ -268,6 +285,21 @@ export async function createView(canvas, level, options = {}) {
     gunnerMuzzle: enemyModels.protos.gunner ? enemyModels.protos.gunner.muzzleLocal : null,
   });
 
+  const arsenalFx = createArsenalFx({
+    scene,
+    camera,
+    atlas,
+    add: combatFx.add,
+    alpha: combatFx.alpha,
+    lights: combatFx.lights,
+    cameraKick,
+    models: assets.weapons,
+    materials,
+  });
+  if (!arsenalFx.grenadeModelLoaded) {
+    report.warnings.push('脉冲雷模型没有加载成功（退回代码几何体，不是下载模型）');
+  }
+
   /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 */
   const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0 };
 
@@ -278,9 +310,12 @@ export async function createView(canvas, level, options = {}) {
   const lighting = createLighting({ scene, quality });
 
   const lamps = [
-    ...CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.A })),
-    ...B_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.B })),
-    ...C_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.C })),
+    ...CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.A, zone: 'A' })),
+    ...B_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.B, zone: 'B' })),
+    ...C_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.C, zone: 'C' })),
+    // 各区域自定义的体积光（熔池上方的暖色光雾、斜射的窗口光柱、竖井天光……）
+    ...B_SHAFTS.map((s) => ({ color: SHAFT_COLORS.B, zone: 'B', ...s })),
+    ...C_SHAFTS.map((s) => ({ color: SHAFT_COLORS.C, zone: 'C', ...s })),
   ];
   const volumetrics = createVolumetrics({ scene, quality, assets, lamps });
 
@@ -326,6 +361,8 @@ export async function createView(canvas, level, options = {}) {
   let started = false;
   let viewportHeight = 1;
   let pixelRatio = 1;
+  /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
+  let currentZone = { id: 'A', kind: 'zone' };
 
   return {
     renderer,
@@ -359,6 +396,7 @@ export async function createView(canvas, level, options = {}) {
       if (afterimages) afterimages.update(dt);
       combatFx.update(dt, state);
       enemyFx.update(dt, state, alpha);
+      arsenalFx.update(dt, state, alpha);
 
       // ── 生存反馈：全部走后期合成链路 ──
       const P = FX.player;
@@ -379,6 +417,7 @@ export async function createView(canvas, level, options = {}) {
       });
 
       const focus = playerView.group.position;
+      currentZone = state.zone;
 
       // 第一帧直接落到当前区域，不做淡入
       if (!started) {
@@ -393,6 +432,9 @@ export async function createView(canvas, level, options = {}) {
       const key = environment.current.keyColor;
       volumetrics.setDustColor(key[0], key[1], key[2]);
       volumetrics.update(dt, focus, viewportHeight * pixelRatio);
+
+      // 各区域的动态部分（熔液流动、蒸汽、火星、灯带……）
+      levelView.update(dt);
 
       post.render(dt);
     },
@@ -414,6 +456,24 @@ export async function createView(canvas, level, options = {}) {
     },
 
     /**
+     * 红色警戒：全场转红（?redalert=1 预览；以后 Boss 第二阶段使用）。
+     * 灯光、环境氛围、光柱和 C 区自己的灯带 / 地面标识一起切。
+     */
+    setRedAlert(on) {
+      const flag = on === true;
+      lighting.setRedAlert(flag);
+      environment.setRedAlert(flag);
+      volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
+      levelView.setRedAlert(flag);
+      if (flag) environment.setZoneNow(currentZone);
+    },
+
+    /** C 区立柱的残骸形态（逻辑层状态切换时通知） */
+    setPillarsDown(on) {
+      levelView.setPillarsDown(on === true);
+    },
+
+    /**
      * 消费逻辑层事件：开火 → 枪械后坐动作，其余交给特效层。
      * @param {Array<object>} events
      * @param {object} state
@@ -422,7 +482,7 @@ export async function createView(canvas, level, options = {}) {
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === EVENT.FIRE) {
-          weaponView.onFire();
+          weaponView.onFire(ev.weaponId);
         } else if (ev.type === EVENT.HURT) {
           // 强度受伤害大小影响：泛红、色差、震屏、主角受击抖动
           const k = Math.min(1, ev.amount / FX.player.hurt.reference);
@@ -439,6 +499,7 @@ export async function createView(canvas, level, options = {}) {
           enemyViews.clear();
           enemyFx.clear();
           combatFx.clear();
+          arsenalFx.clear();
           cameraKick.reset();
           if (playerView.resetHurt) playerView.resetHurt();
         }
@@ -446,6 +507,7 @@ export async function createView(canvas, level, options = {}) {
       enemyViews.handleEvents(events);
       combatFx.handleEvents(events, state);
       enemyFx.handleEvents(events, state);
+      arsenalFx.handleEvents(events, state);
     },
 
     /** 主角落脚时回调（音频层播脚步声用） */
@@ -455,7 +517,12 @@ export async function createView(canvas, level, options = {}) {
 
     /** 当前各特效对象池的占用情况（调试 / 截图报告用） */
     fxCounts() {
-      return { ...combatFx.counts(), enemy: enemyFx.counts(), enemies: enemyViews.counts() };
+      return {
+        ...combatFx.counts(),
+        enemy: enemyFx.counts(),
+        arsenal: arsenalFx.counts(),
+        enemies: enemyViews.counts(),
+      };
     },
 
     /** 持枪与靶机的实际情况（调试 / 截图报告用） */
@@ -501,16 +568,26 @@ export async function createView(canvas, level, options = {}) {
     rendererName: () => rendererName(renderer),
     measurePixels: () => measurePixels(renderer),
 
+    /** 调试用：只读访问场景图（性能诊断脚本逐个隐藏对象测帧时间用，不参与正常渲染） */
+    debugScene: () => scene,
+
     lightCounts() {
       const accents = lighting.activeCounts();
       const vol = volumetrics.counts();
-      return { ...accents, shafts: vol.shafts, dust: vol.dust, fxPoints: combatFx.lights.slots.length };
+      return {
+        ...accents,
+        shafts: vol.shafts,
+        dust: vol.dust,
+        fxPoints: combatFx.lights.slots.length,
+        pickupPoints: FX.pickup.light.pool,
+      };
     },
 
     dispose() {
       enemyFx.dispose();
       enemyViews.dispose();
       combatFx.dispose();
+      arsenalFx.dispose();
       if (afterimages) afterimages.dispose();
       targetViews.dispose();
       weaponView.dispose();

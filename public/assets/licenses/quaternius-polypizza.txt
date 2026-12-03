@@ -195,3 +195,29 @@ Quaternius 模型（经 poly.pizza 分发）
     来源：https://poly.pizza/m/mNJ6poH7Cp
     下载：https://static.poly.pizza/5669a490-372e-41a6-ac5f-b8ca5b69e4a5.glb
     sha256：1c731f445be1f70124d666a42fc70c7387de39ed7ad73b3af8604e3e79a8f4bd
+
+  ── 步骤 5：B / C 区候选陈设（2026-12-03 核对）──
+  核对方式与上面相同（Creator.Username === "Quaternius"、页面写明 Public Domain (CC0) 并链接到 CC0 全文、
+  页面 JSON 的 Licence 字段为 "CC0 1.0"）。三个文件在步骤 2 就已经下载到 _inbox/pp/（当时是候选，
+  没有落地），步骤 5 重新核对了模型页并比对 sha256 与 _inbox/pp/ 里的原文件一致后才放进 public/assets/。
+
+  models/quaternius/tank.glb
+    标题：Tank
+    来源：https://poly.pizza/m/FA5daiyZQq
+    下载：https://static.poly.pizza/4a40c214-87f9-4cdb-bc72-003c96f49f76.glb
+    三角形：7222
+    sha256：d46acaeb563f401bfb389bd7708342f97d0cd62f9b2c6dc88f8537be8c85ed80
+
+  models/quaternius/structure.glb
+    标题：Structure
+    来源：https://poly.pizza/m/ilWoURnbZW
+    下载：https://static.poly.pizza/52b9ad24-fe0a-4f6f-a44d-66f2bdff6f08.glb
+    三角形：5123
+    sha256：7e4440c07a3e50822f5586f57072905d37e409380436bdb45e2667e52be4fda5
+
+  models/quaternius/crate-c.glb
+    标题：Crate
+    来源：https://poly.pizza/m/SfJtdV8GDr
+    下载：https://static.poly.pizza/f3d1cf3a-cb48-4204-8cb3-0e43cd5780ee.glb
+    三角形：2502
+    sha256：782913d4b9e5aebd896e5281254fffa9f80422f7780dbef7bd683a98d3b32d98

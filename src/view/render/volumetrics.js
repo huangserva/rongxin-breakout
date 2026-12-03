@@ -104,7 +104,12 @@ const DUST_FRAG = /* glsl */ `
  * @param {THREE.Scene} options.scene
  * @param {object} options.quality
  * @param {object} options.assets
- * @param {Array<{x:number,y:number,z:number,color:number}>} options.lamps 光柱位置与颜色
+ * @param {Array<object>} options.lamps 光柱列表。每一项：
+ *   x, y, z, color        光柱顶端（光源）位置与颜色
+ *   zone                  所属区域（'A' | 'B' | 'C'）：红色警戒时 C 区的光柱会跟着换色
+ *   topRadius / bottomRadius / height / drop / intensity   覆盖默认形状（见 planShared.js 的 SHAFT）
+ *   tiltX / tiltZ          倾斜角（弧度）：tiltX > 0 底端偏向 -Z；tiltZ > 0 底端偏向 +X
+ *   scaleX / scaleZ        横向压扁 / 拉宽
  */
 export function createVolumetrics({ scene, quality, assets, lamps }) {
   const group = new THREE.Group();
@@ -113,34 +118,30 @@ export function createVolumetrics({ scene, quality, assets, lamps }) {
 
   const noise = assets && assets.fx && assets.fx.smoke ? assets.fx.smoke : null;
 
-  // ── 光柱：每个颜色一份材质 ──
+  // ── 光柱：每个「颜色 + 亮度」一份材质，每个「形状」一份几何体 ──
   /** @type {Array<{material: THREE.ShaderMaterial, uniforms: object}>} */
   const shaftMaterials = [];
-  /** @type {Map<number, THREE.ShaderMaterial>} */
-  const byColor = new Map();
-  let shaftGeometry = null;
+  /** @type {Map<string, THREE.ShaderMaterial>} */
+  const byLook = new Map();
+  /** @type {Map<string, THREE.BufferGeometry>} */
+  const geometries = new Map();
+  /** @type {Map<string, Array<{material: THREE.ShaderMaterial, base: THREE.Color}>>} 区域 → 该区的光柱材质 */
+  const byZone = new Map();
   let shaftCount = 0;
   if (quality.lightShafts && noise && lamps.length > 0) {
-    shaftGeometry = new THREE.CylinderGeometry(
-      SHAFT.topRadius,
-      SHAFT.bottomRadius,
-      SHAFT.height,
-      40,
-      1,
-      true,
-    );
-    const materialFor = (color) => {
-      let material = byColor.get(color);
+    const materialFor = (color, intensity, zone) => {
+      const key = `${color}:${intensity}`;
+      let material = byLook.get(key);
       if (material) return material;
       const uniforms = {
         uColor: { value: new THREE.Color(color) },
-        uIntensity: { value: 0.24 },
+        uIntensity: { value: intensity },
         uTime: { value: 0 },
         uFadeNear: { value: 4.0 },
         uNoise: { value: noise },
       };
       material = new THREE.ShaderMaterial({
-        name: `lightShaft:${color.toString(16)}`,
+        name: `lightShaft:${color.toString(16)}:${intensity}`,
         uniforms,
         vertexShader: SHAFT_VERT,
         fragmentShader: SHAFT_FRAG,
@@ -153,19 +154,46 @@ export function createVolumetrics({ scene, quality, assets, lamps }) {
         blendDst: THREE.OneFactor,
         fog: false,
       });
-      byColor.set(color, material);
+      byLook.set(key, material);
       shaftMaterials.push({ material, uniforms });
+      if (zone) {
+        if (!byZone.has(zone)) byZone.set(zone, []);
+        byZone.get(zone).push({ material, base: new THREE.Color(color) });
+      }
       return material;
     };
+    const geometryFor = (topRadius, bottomRadius, height) => {
+      const key = `${topRadius}:${bottomRadius}:${height}`;
+      let geometry = geometries.get(key);
+      if (!geometry) {
+        geometry = new THREE.CylinderGeometry(topRadius, bottomRadius, height, 40, 1, true);
+        geometries.set(key, geometry);
+      }
+      return geometry;
+    };
     for (const lamp of lamps) {
-      const mesh = new THREE.Mesh(shaftGeometry, materialFor(lamp.color));
-      mesh.name = `shaft:${lamp.x},${lamp.z}`;
+      const topRadius = lamp.topRadius ?? SHAFT.topRadius;
+      const bottomRadius = lamp.bottomRadius ?? SHAFT.bottomRadius;
+      const height = lamp.height ?? SHAFT.height;
+      const drop = lamp.drop ?? SHAFT.drop;
+      const intensity = lamp.intensity ?? 0.24;
+      const tiltX = lamp.tiltX ?? 0;
+      const tiltZ = lamp.tiltZ ?? 0;
+      const material = materialFor(lamp.color, intensity, lamp.zone);
+      // 倾斜的光柱要绕光源（锥顶）转：用一个放在光源位置的枢轴包住网格
+      const pivot = new THREE.Group();
+      pivot.name = `shaft:${lamp.x},${lamp.z}`;
+      pivot.position.set(lamp.x, lamp.y - drop, lamp.z);
+      pivot.rotation.set(tiltX, 0, tiltZ);
+      const mesh = new THREE.Mesh(geometryFor(topRadius, bottomRadius, height), material);
       // 锥顶在灯具底部，落地处淡出
-      mesh.position.set(lamp.x, lamp.y - SHAFT.drop - SHAFT.height / 2, lamp.z);
+      mesh.position.set(0, -height / 2, 0);
+      mesh.scale.set(lamp.scaleX ?? 1, 1, lamp.scaleZ ?? 1);
       mesh.renderOrder = 5;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
-      group.add(mesh);
+      pivot.add(mesh);
+      group.add(pivot);
       shaftCount += 1;
     }
   }
@@ -273,6 +301,20 @@ export function createVolumetrics({ scene, quality, assets, lamps }) {
       if (dust) dust.uniforms.uColor.value.setRGB(r, g, b);
     },
 
+    /**
+     * 把某个区域的光柱整体换成另一个颜色（红色警戒：传 null 恢复原色）。
+     * @param {string} zone 'A' | 'B' | 'C'
+     * @param {number|null} color
+     */
+    setZoneColor(zone, color) {
+      const list = byZone.get(zone);
+      if (!list) return;
+      for (const entry of list) {
+        if (color === null || color === undefined) entry.material.uniforms.uColor.value.copy(entry.base);
+        else entry.material.uniforms.uColor.value.set(color);
+      }
+    },
+
     counts() {
       return { shafts: shaftCount, dust: dust ? dust.count : 0 };
     },
@@ -280,7 +322,7 @@ export function createVolumetrics({ scene, quality, assets, lamps }) {
     dispose() {
       scene.remove(group);
       for (const entry of shaftMaterials) entry.material.dispose();
-      if (shaftGeometry) shaftGeometry.dispose();
+      for (const geometry of geometries.values()) geometry.dispose();
       if (dust) {
         dust.geometry.dispose();
         dust.material.dispose();

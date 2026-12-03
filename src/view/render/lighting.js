@@ -16,81 +16,21 @@
  */
 
 import * as THREE from 'three';
-import { ZONE_TUNING } from './zoneTuning.js';
-import {
-  CEILING_LAMPS,
-  POINT_LIGHTS,
-  B_CEILING_LAMPS,
-  B_POINT_LIGHTS,
-  C_CEILING_LAMPS,
-  C_POINT_LIGHTS,
-  SHAFT,
-} from '../level/plan.js';
+import { A_LIGHT_SET, B_LIGHT_SET, C_LIGHT_SET, POINT_LIGHTS, SHAFT } from '../level/plan.js';
 
 const KEY_DISTANCE = 60;
 const SET_FADE_TIME = 0.35;
 
-/** 吊顶灯的聚光参数：下方要有一块看得见的照亮范围 */
-function ceilingSpot(lamp, color, intensity) {
-  return {
-    x: lamp.x,
-    // 灯具模型从 lamp.y 往下挂 1.3 米左右，光源放在灯具下方，灯具本体不会挡住自己
-    y: lamp.y - 1.55,
-    z: lamp.z,
-    tx: lamp.x,
-    ty: 0,
-    tz: lamp.z,
-    color,
-    intensity,
-    distance: 22,
-    angle: 0.95,
-    penumbra: 0.55,
-    decay: 1.4,
-  };
-}
-
-function pointLight(p) {
-  return {
-    x: p.x,
-    y: p.y,
-    z: p.z,
-    color: p.color,
-    intensity: p.intensity,
-    distance: p.distance,
-    decay: 1.6,
-  };
-}
-
-/** 各区域的点缀光配置 */
+/** 各区域的点缀光配置（各区自己的布局文件里定义，这里只是汇总） */
 export const ZONE_LIGHT_SETS = {
-  A: {
-    // 吊顶聚光故意压在主光之下：主光（keyIntensity 3.2）是唯一投影的大光源，
-    // 聚光只负责在每盏灯下画出一块看得见的照亮范围。聚光若压过主光，
-    // 主光投出的阴影就会被不投影的聚光冲淡，脚下只剩一层灰影。
-    spots: CEILING_LAMPS.map((l) => ceilingSpot(l, 0xd8ecff, 66)),
-    points: [
-      { ...pointLight(POINT_LIGHTS.gate), id: 'gate' },
-      { ...pointLight(POINT_LIGHTS.warn), id: 'warn' },
-      { ...pointLight(POINT_LIGHTS.console), id: 'console' },
-    ],
-  },
-  B: {
-    spots: B_CEILING_LAMPS.map((l) => ceilingSpot(l, 0xffb070, 90)),
-    points: [
-      { ...pointLight(B_POINT_LIGHTS.poolA), id: 'poolA' },
-      { ...pointLight(B_POINT_LIGHTS.poolB), id: 'poolB' },
-      { ...pointLight(B_POINT_LIGHTS.warn), id: 'warn' },
-    ],
-  },
-  C: {
-    spots: C_CEILING_LAMPS.map((l) => ceilingSpot(l, 0x7fe6f0, 70)),
-    points: [
-      { ...pointLight(C_POINT_LIGHTS.stripW), id: 'stripW' },
-      { ...pointLight(C_POINT_LIGHTS.stripE), id: 'stripE' },
-      { ...pointLight(C_POINT_LIGHTS.stripN), id: 'stripN' },
-    ],
-  },
+  A: A_LIGHT_SET,
+  B: B_LIGHT_SET,
+  C: C_LIGHT_SET,
 };
+
+/** 红色警戒时 C 区灯光换成这个颜色 */
+const RED_ALERT_COLOR = 0xff2a1a;
+
 
 /** 通道沿用前一区的灯：AB 用 A，BC 用 B */
 export function lightSetIdFor(zone) {
@@ -158,10 +98,18 @@ export function createLighting({ scene, quality }) {
   let pendingSetId = null;
   let fade = 0; // 0 = 全灭，1 = 全亮
   let fadeDir = 1;
+  /** 红色警戒：只在 C 区生效，把 C 区的点缀光全部换成红色 */
+  let redAlert = false;
 
   /** 闸门状态灯的颜色（由逻辑层闸门状态驱动） */
   const gateColor = new THREE.Color(POINT_LIGHTS.gate.color);
   let gateColorTarget = new THREE.Color(POINT_LIGHTS.gate.color);
+
+  /** 红色警戒下的灯光颜色：闸门状态灯保持原逻辑，其余换成红色 */
+  function lightColor(setId, spec) {
+    if (redAlert && setId === 'C' && spec.id !== 'gate') return RED_ALERT_COLOR;
+    return spec.color;
+  }
 
   function applySet(setId) {
     const set = ZONE_LIGHT_SETS[setId];
@@ -179,7 +127,7 @@ export function createLighting({ scene, quality }) {
       slot.light.position.set(spec.x, spec.y, spec.z);
       slot.light.target.position.set(spec.tx, spec.ty, spec.tz);
       slot.light.target.updateMatrixWorld();
-      slot.light.color.set(spec.color);
+      slot.light.color.set(lightColor(setId, spec));
       slot.light.distance = spec.distance;
       slot.light.angle = spec.angle;
       slot.light.penumbra = spec.penumbra;
@@ -196,7 +144,7 @@ export function createLighting({ scene, quality }) {
         continue;
       }
       slot.light.position.set(spec.x, spec.y, spec.z);
-      slot.light.color.set(spec.color);
+      slot.light.color.set(lightColor(setId, spec));
       slot.light.distance = spec.distance;
       slot.light.decay = spec.decay;
     }
@@ -226,6 +174,17 @@ export function createLighting({ scene, quality }) {
     setGateOpen(open) {
       gateColorTarget = new THREE.Color(open ? POINT_LIGHTS.gate.color : 0xff3b2f);
     },
+
+    /**
+     * 红色警戒：只在 C 区生效，把 C 区的聚光与点光换成红色（主光与环境光由 environment 负责）。
+     * 本步只是表现层开关（?redalert=1 预览），以后 Boss 第二阶段调用。
+     */
+    setRedAlert(on) {
+      redAlert = on === true;
+      if (activeSetId) applySet(activeSetId);
+    },
+
+    isRedAlert: () => redAlert,
 
     /**
      * @param {number} dt

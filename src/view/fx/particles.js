@@ -236,6 +236,20 @@ export function createParticleSystem({ capacity, atlas, blending = 'add', polygo
       activeCount = 0;
     },
 
+    /**
+     * 让指定槽位的粒子提前结束：直接跳到寿命末尾的淡出段（留 12% 的寿命走淡出）。
+     * 用来在事件被取消时立刻收掉还在亮的特效 —— 例如炮手被脉冲雷眩晕，
+     * 它那条固定时长的红色预警线必须马上灭掉，否则玩家会以为还要挨一枪。
+     * @param {number} i spawn() 返回的槽位号
+     * @returns {boolean} 是否真的改到了（槽位无效或粒子已死时返回 false）
+     */
+    expire(i) {
+      if (!(i >= 0 && i < n) || !alive[i]) return false;
+      const tail = data.life[i] * 0.12;
+      if (data.age[i] < data.life[i] - tail) data.age[i] = data.life[i] - tail;
+      return true;
+    },
+
     /** 当前活着的粒子数 */
     get active() {
       return activeCount;

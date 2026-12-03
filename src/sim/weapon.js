@@ -1,5 +1,11 @@
 /**
- * 脉冲步枪（武器逻辑）。
+ * 武器逻辑（数据驱动）。
+ *
+ * 每把枪的数值都在 weapons.js 里；这里只负责「按配置执行」：
+ *   - 开火方式：auto 全自动 / semi 半自动（每次点击一发）/ charge 蓄力后松开发射
+ *   - 弹丸：单发、霰弹的多颗弹丸（锥形分布）、轨道炮的穿透射线
+ *   - 换弹、扩散、后坐、击退、距离衰减
+ *   - 玩家同时携带三把枪：各自独立记录弹匣与后坐；换枪有收枪举枪动作，期间不能开火
  *
  * 这里只管「打了几发、打没打中、掉多少血」，不管任何表现：
  * 表现层的枪口火光、弹道、抛壳、火花和音频层的开火声全部由事件队列驱动。
@@ -15,10 +21,11 @@
  * 纯数学：不碰任何浏览器对象，随机数只从逻辑层的 rng 取。
  */
 
-import { CONFIG, AIM_PITCH_MIN, AIM_PITCH_MAX } from './config.js';
+import { AIM_PITCH_MIN, AIM_PITCH_MAX } from './config.js';
+import { WEAPONS, WEAPON_ORDER, WEAPON_SWITCH, getWeaponDef } from './weapons.js';
 import { aimDirection } from './camera.js';
-import { castRay } from './ray.js';
-import { damageEntity } from './entities.js';
+import { castRay, rayCylinder } from './ray.js';
+import { damageEntity, knockbackEntity } from './entities.js';
 import { EVENT } from './events.js';
 
 const DEG = Math.PI / 180;
@@ -28,13 +35,13 @@ function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
 
-/** 新建一把脉冲步枪（满弹匣） */
-export function createWeapon() {
-  const w = CONFIG.weapon;
+/** 新建一把枪的状态（满弹匣）。数值全部来自 weapons.js 的配置。 */
+export function createWeaponState(id) {
+  const def = WEAPONS[id];
   return {
-    id: w.id,
+    id: def.id,
     /** 弹匣里还有几发 */
-    magazine: w.magazineSize,
+    magazine: def.magazineSize,
     /** 距下一发还要多久（秒）；可以短暂为负，保留开火节奏的余量 */
     cooldown: 0,
     /** 正在换弹 */
@@ -45,8 +52,8 @@ export function createWeapon() {
     bloom: 0,
     /** 距上一发过去了多久（秒） */
     sinceShot: 1e9,
-    /** 当前总扩散（度）：HUD 的准星按它张开 / 收拢 */
-    spreadDeg: w.spread.baseDeg,
+    /** 当前总扩散（度）：HUD 的准星按它张开 / 收拢（霰弹还要加上弹丸锥角） */
+    spreadDeg: def.spread.baseDeg + def.coneDeg,
     /** 临时后坐（弧度）：停火后平滑回落 */
     recoilPitch: 0,
     recoilYaw: 0,
@@ -57,7 +64,45 @@ export function createWeapon() {
     dryFireCooldown: 0,
     /** 累计打出的发数（测试与统计用） */
     shotsFired: 0,
+    /** 上一步扳机是否按着（半自动靠它识别「按下」这个动作） */
+    triggerHeld: false,
+    /** 蓄力中 / 已蓄的时间（秒）/ 是否已蓄满 */
+    charging: false,
+    charge: 0,
+    chargeFull: false,
   };
+}
+
+/**
+ * 玩家携带的三把枪。
+ * @returns {{current: string, switching: boolean, switchLeft: number, switchTo: string|null, swapped: boolean, weapons: Record<string, object>}}
+ */
+export function createArsenal() {
+  const weapons = {};
+  for (const id of WEAPON_ORDER) weapons[id] = createWeaponState(id);
+  return {
+    /** 当前手里的枪 */
+    current: WEAPON_ORDER[0],
+    /** 正在收枪 / 举枪 */
+    switching: false,
+    /** 切换剩余时间（秒） */
+    switchLeft: 0,
+    /** 要换到哪把 */
+    switchTo: null,
+    /** 这次切换是否已经把「当前武器」换成了目标（前半段收旧枪，后半段举新枪） */
+    swapped: false,
+    weapons,
+  };
+}
+
+/** 当前手里的枪的状态 */
+export function activeWeapon(arsenal) {
+  return arsenal.weapons[arsenal.current];
+}
+
+/** 换枪是否进行中（期间不能开火、不能换弹、不能蓄力） */
+export function isSwitching(arsenal) {
+  return arsenal.switching;
 }
 
 /**
@@ -80,13 +125,14 @@ export function effectiveAim(weapon, yaw, pitch, out) {
 }
 
 /**
- * 当前总扩散（度）。
+ * 当前总扩散（度）：武器自身的扩散（基础 + 连射累积 + 移动加成，再乘瞄准倍率）。
+ * 不含霰弹的弹丸锥角（那个在开火时加在弹丸分布上）。
  * @param {object} weapon
  * @param {boolean} moving 是否在移动
  * @param {boolean} aiming 是否按着右键精确瞄准
  */
 export function currentSpread(weapon, moving, aiming) {
-  const s = CONFIG.weapon.spread;
+  const s = WEAPONS[weapon.id].spread;
   let total = s.baseDeg + weapon.bloom + (moving ? s.moveDeg : 0);
   if (total > s.maxDeg) total = s.maxDeg;
   if (aiming) total *= s.aimFactor;
@@ -105,9 +151,10 @@ export function currentSpread(weapon, moving, aiming) {
  * @param {number} pitch 有效俯仰
  * @param {Array} colliders
  * @param {{x:number,y:number,z:number}} out
+ * @param {object} [def] 武器配置；缺省用脉冲步枪的
  */
-export function computeMuzzle(player, yaw, pitch, colliders, out) {
-  const m = CONFIG.weapon.muzzle;
+export function computeMuzzle(player, yaw, pitch, colliders, out, def = WEAPONS.pulseRifle) {
+  const m = def.muzzle;
   const dir = aimDirection(yaw, pitch);
   const rightX = Math.cos(yaw);
   const rightZ = -Math.sin(yaw);
@@ -163,9 +210,11 @@ const _aim = { yaw: 0, pitch: 0 };
 const _camDir = { x: 0, y: 0, z: 0 };
 const _muzzle = { x: 0, y: 0, z: 0 };
 const _dir = { x: 0, y: 0, z: 0 };
+const _pelletDir = { x: 0, y: 0, z: 0 };
 const _spread = { x: 0, y: 0, z: 0 };
 const _u = { x: 0, y: 0, z: 0 };
 const _v = { x: 0, y: 0, z: 0 };
+const _cyl = { t: Infinity, nx: 0, ny: 0, nz: 0 };
 const _camHit = {
   t: 0,
   point: { x: 0, y: 0, z: 0 },
@@ -225,23 +274,103 @@ function applySpread(dir, spreadDeg, rng) {
   return dir;
 }
 
+/**
+ * 距离衰减系数：fullRange 米内是 1，之后线性降到 minFactor（到 range 为止）。
+ * 没有配置衰减的武器恒为 1。
+ */
+function falloffFactor(def, dist) {
+  const f = def.falloff;
+  if (!f) return 1;
+  if (dist <= f.fullRange) return 1;
+  const span = def.range - f.fullRange;
+  if (!(span > 0)) return f.minFactor;
+  const k = clamp((dist - f.fullRange) / span, 0, 1);
+  return 1 + (f.minFactor - 1) * k;
+}
+
 /** 开始换弹 */
 export function startReload(weapon, events) {
   if (weapon.reloading) return false;
-  if (weapon.magazine >= CONFIG.weapon.magazineSize) return false;
+  const def = WEAPONS[weapon.id];
+  if (weapon.magazine >= def.magazineSize) return false;
   weapon.reloading = true;
-  weapon.reloadLeft = CONFIG.weapon.reloadTime;
-  if (events) events.push(EVENT.RELOAD_START, { duration: CONFIG.weapon.reloadTime });
+  weapon.reloadLeft = def.reloadTime;
+  if (events) {
+    events.push(EVENT.RELOAD_START, { weaponId: weapon.id, duration: def.reloadTime });
+  }
   return true;
+}
+
+/** 取消换弹（换枪时打断）：弹匣保持原样 */
+function cancelReload(weapon, events) {
+  if (!weapon.reloading) return;
+  weapon.reloading = false;
+  weapon.reloadLeft = 0;
+  events.push(EVENT.RELOAD_CANCEL, { weaponId: weapon.id });
+}
+
+/** 取消蓄力（换枪 / 松手未蓄满）：不消耗弹药 */
+function cancelCharge(weapon, events, reason) {
+  if (!weapon.charging) return;
+  weapon.charging = false;
+  weapon.charge = 0;
+  weapon.chargeFull = false;
+  events.push(EVENT.CHARGE_CANCEL, { weaponId: weapon.id, reason });
+}
+
+/**
+ * 请求换到某把枪。正在换弹 / 蓄力会被打断。
+ * @param {object} arsenal
+ * @param {string} id 目标武器 id
+ * @param {object} events
+ * @returns {boolean} 是否真的开始切换
+ */
+export function requestSwitch(arsenal, id, events) {
+  if (!getWeaponDef(id)) return false;
+  const target = arsenal.switching ? arsenal.switchTo : arsenal.current;
+  if (id === target) return false;
+
+  if (!arsenal.switching) {
+    const cur = arsenal.weapons[arsenal.current];
+    cancelReload(cur, events);
+    cancelCharge(cur, events, 'switch');
+  }
+  arsenal.switching = true;
+  arsenal.switchTo = id;
+  arsenal.switchLeft = WEAPON_SWITCH.duration;
+  arsenal.swapped = false;
+  events.push(EVENT.WEAPON_SWITCH_START, {
+    from: arsenal.current,
+    to: id,
+    duration: WEAPON_SWITCH.duration,
+  });
+  return true;
+}
+
+/** 按槽位号（1 起）换枪 */
+export function requestSwitchSlot(arsenal, slot, events) {
+  const id = WEAPON_ORDER[slot - 1];
+  return id ? requestSwitch(arsenal, id, events) : false;
+}
+
+/** 滚轮循环换枪：direction = +1 下一把，-1 上一把 */
+export function cycleWeapon(arsenal, direction, events) {
+  const base = arsenal.switching ? arsenal.switchTo : arsenal.current;
+  const index = WEAPON_ORDER.indexOf(base);
+  const next = WEAPON_ORDER[(index + (direction > 0 ? 1 : -1) + WEAPON_ORDER.length) % WEAPON_ORDER.length];
+  return requestSwitch(arsenal, next, events);
 }
 
 /**
  * 推进一个逻辑步的武器状态。
  *
- * @param {object} weapon
+ * @param {object} arsenal
  * @param {object} ctx
  * @param {boolean} ctx.fire 是否按着开火键
+ * @param {boolean} [ctx.firePressed] 这一步里有没有「按下开火键」这个动作（输入层锁存的；测试里靠 fire 的升降沿）
  * @param {boolean} ctx.reload 是否按了换弹键（本步）
+ * @param {number} [ctx.weaponSlot] 按了数字键几（1 起；0 / 缺省 = 没按）
+ * @param {number} [ctx.weaponCycle] 滚轮方向：+1 / -1 / 0
  * @param {boolean} ctx.moving 玩家是否在移动
  * @param {boolean} ctx.aiming 是否按着精确瞄准
  * @param {object} ctx.player
@@ -253,10 +382,66 @@ export function startReload(weapon, events) {
  * @param {number} tick 当前逻辑步序号
  * @param {object} events 事件队列
  */
-export function stepWeapon(weapon, ctx, h, tick, events) {
-  const w = CONFIG.weapon;
-  const s = w.spread;
-  const r = w.recoil;
+export function stepArsenal(arsenal, ctx, h, tick, events) {
+  // ── 换枪请求 ──
+  if (Number.isInteger(ctx.weaponSlot) && ctx.weaponSlot >= 1) {
+    requestSwitchSlot(arsenal, ctx.weaponSlot, events);
+  }
+  if (ctx.weaponCycle) cycleWeapon(arsenal, ctx.weaponCycle, events);
+
+  // ── 推进切换：到一半时把当前武器换成目标 ──
+  if (arsenal.switching) {
+    arsenal.switchLeft -= h;
+    if (!arsenal.swapped && arsenal.switchLeft <= WEAPON_SWITCH.duration * 0.5 + 1e-9) {
+      arsenal.current = arsenal.switchTo;
+      arsenal.swapped = true;
+    }
+    if (arsenal.switchLeft <= 1e-9) {
+      arsenal.switching = false;
+      arsenal.switchLeft = 0;
+      arsenal.switchTo = null;
+      arsenal.swapped = false;
+      events.push(EVENT.WEAPON_SWITCH_END, { weaponId: arsenal.current });
+    }
+  }
+
+  // 没在手里的枪：只让计时往前走（后坐回落、扩散恢复、冷却），不响应任何操作
+  for (const id of WEAPON_ORDER) {
+    if (id === arsenal.current) continue;
+    tickPassive(arsenal.weapons[id], h);
+  }
+
+  const weapon = arsenal.weapons[arsenal.current];
+  stepWeapon(weapon, arsenal.switching, ctx, h, tick, events);
+}
+
+/** 没在手里的枪的被动计时 */
+function tickPassive(weapon, h) {
+  const def = WEAPONS[weapon.id];
+  const s = def.spread;
+  const r = def.recoil;
+  weapon.sinceShot += h;
+  if (weapon.dryFireCooldown > 0) weapon.dryFireCooldown -= h;
+  if (weapon.cooldown > 0) weapon.cooldown = Math.max(0, weapon.cooldown - h);
+  if (weapon.sinceShot > s.recoverDelay && weapon.bloom > 0) {
+    weapon.bloom -= s.recoverPerSecDeg * h;
+    if (weapon.bloom < 0) weapon.bloom = 0;
+  }
+  if (weapon.sinceShot > r.recoverDelay) {
+    const k = Math.exp(-h / r.recoverTime);
+    weapon.recoilPitch *= k;
+    weapon.recoilYaw *= k;
+    if (Math.abs(weapon.recoilPitch) < 1e-5) weapon.recoilPitch = 0;
+    if (Math.abs(weapon.recoilYaw) < 1e-5) weapon.recoilYaw = 0;
+  }
+}
+
+/** 推进当前武器一步 */
+function stepWeapon(weapon, switching, ctx, h, tick, events) {
+  const def = WEAPONS[weapon.id];
+  const s = def.spread;
+  const r = def.recoil;
+  const fire = ctx.fire === true;
 
   weapon.sinceShot += h;
   if (weapon.dryFireCooldown > 0) weapon.dryFireCooldown -= h;
@@ -276,16 +461,20 @@ export function stepWeapon(weapon, ctx, h, tick, events) {
     if (Math.abs(weapon.recoilYaw) < 1e-5) weapon.recoilYaw = 0;
   }
 
+  // 「按下开火键」这个动作：输入层锁存的 firePressed，或 fire 的上升沿
+  const pressed = ctx.firePressed === true || (fire && !weapon.triggerHeld);
+  weapon.triggerHeld = fire;
+
   // ── 换弹 ──
   if (weapon.reloading) {
     weapon.reloadLeft -= h;
     if (weapon.reloadLeft <= 1e-9) {
       weapon.reloading = false;
       weapon.reloadLeft = 0;
-      weapon.magazine = w.magazineSize;
-      events.push(EVENT.RELOAD_END, { magazineSize: w.magazineSize });
+      weapon.magazine = def.magazineSize;
+      events.push(EVENT.RELOAD_END, { weaponId: weapon.id, magazineSize: def.magazineSize });
     }
-  } else if (ctx.reload) {
+  } else if (ctx.reload && !switching) {
     startReload(weapon, events);
   }
 
@@ -295,36 +484,98 @@ export function stepWeapon(weapon, ctx, h, tick, events) {
   weapon.cooldown -= h;
   if (weapon.cooldown < -h) weapon.cooldown = -h;
 
-  if (ctx.fire && !weapon.reloading) {
-    if (weapon.magazine > 0) {
-      if (weapon.cooldown <= 0) {
-        const spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
-        fireOnce(weapon, ctx, spreadDeg, tick, events);
-        weapon.cooldown += 1 / w.fireRate;
+  if (switching) {
+    // 收枪 / 举枪期间不能开火；蓄力也被打断
+    cancelCharge(weapon, events, 'switch');
+  } else if (def.fireMode === 'charge') {
+    stepChargeWeapon(weapon, def, fire, ctx, h, tick, events);
+  } else {
+    const trigger = def.fireMode === 'semi' ? pressed : fire;
+    if (trigger && !weapon.reloading) {
+      if (weapon.magazine > 0) {
+        if (weapon.cooldown <= 0) {
+          const spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
+          fireOnce(weapon, def, ctx, spreadDeg, tick, events);
+          weapon.cooldown += 1 / def.fireRate;
+        }
+      } else {
+        dryFire(weapon, def, events);
       }
-    } else {
-      // 弹匣空了：先报一次空仓（表现层播空仓声 / 提示），然后按配置自动换弹
-      if (weapon.dryFireCooldown <= 0) {
-        events.push(EVENT.DRY_FIRE, {});
-        weapon.dryFireCooldown = 0.25;
-      }
-      if (w.autoReload) startReload(weapon, events);
     }
   }
 
-  if (!ctx.fire || weapon.reloading) {
+  if (!fire || weapon.reloading || def.fireMode === 'semi') {
     if (weapon.cooldown < 0) weapon.cooldown = 0;
   }
 
-  // HUD 用：这一步结束时的扩散
-  weapon.spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
+  // HUD 用：这一步结束时的扩散（霰弹再加上弹丸锥角）
+  weapon.spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming) + def.coneDeg;
 }
 
-/** 打出一发：扣弹、判定命中、结算伤害、累加扩散与后坐 */
-function fireOnce(weapon, ctx, spreadDeg, tick, events) {
-  const w = CONFIG.weapon;
-  const s = w.spread;
-  const r = w.recoil;
+/** 空仓扣扳机：报一次空仓，然后按配置自动换弹 */
+function dryFire(weapon, def, events) {
+  if (weapon.dryFireCooldown <= 0) {
+    events.push(EVENT.DRY_FIRE, { weaponId: weapon.id });
+    weapon.dryFireCooldown = 0.25;
+  }
+  if (def.autoReload) startReload(weapon, events);
+}
+
+/**
+ * 蓄力武器（轨道炮）：按住蓄力，蓄满后松开发射；未蓄满松开则取消，不消耗弹药。
+ */
+function stepChargeWeapon(weapon, def, fire, ctx, h, tick, events) {
+  const charge = def.charge;
+  if (weapon.reloading) {
+    cancelCharge(weapon, events, 'reload');
+    return;
+  }
+  if (fire) {
+    if (weapon.magazine <= 0) {
+      cancelCharge(weapon, events, 'empty');
+      dryFire(weapon, def, events);
+      return;
+    }
+    if (weapon.cooldown > 0) {
+      // 上一发的间隔还没走完：不能开始蓄力
+      cancelCharge(weapon, events, 'cooldown');
+      return;
+    }
+    if (!weapon.charging) {
+      weapon.charging = true;
+      weapon.charge = 0;
+      weapon.chargeFull = false;
+      events.push(EVENT.CHARGE_START, { weaponId: weapon.id, duration: charge.time });
+    }
+    weapon.charge = Math.min(charge.time, weapon.charge + h);
+    if (!weapon.chargeFull && weapon.charge >= charge.time - 1e-6) {
+      weapon.chargeFull = true;
+      events.push(EVENT.CHARGE_FULL, { weaponId: weapon.id });
+    }
+    return;
+  }
+
+  // 松开：蓄满才发射
+  if (!weapon.charging) return;
+  if (weapon.chargeFull && weapon.magazine > 0 && weapon.cooldown <= 0) {
+    weapon.charging = false;
+    weapon.charge = 0;
+    weapon.chargeFull = false;
+    const spreadDeg = currentSpread(weapon, ctx.moving, ctx.aiming);
+    fireOnce(weapon, def, ctx, spreadDeg, tick, events);
+    weapon.cooldown += 1 / def.fireRate;
+  } else {
+    cancelCharge(weapon, events, 'release');
+  }
+}
+
+/**
+ * 打出一发：扣弹、判定命中、结算伤害、累加扩散与后坐。
+ * 按配置分三种走法：穿透射线（轨道炮）/ 多颗弹丸（霰弹）/ 单发（步枪）。
+ */
+function fireOnce(weapon, def, ctx, spreadDeg, tick, events) {
+  const s = def.spread;
+  const r = def.recoil;
 
   weapon.magazine -= 1;
   weapon.shotsFired += 1;
@@ -347,27 +598,27 @@ function fireOnce(weapon, ctx, spreadDeg, tick, events) {
     _camDir.x /= clen;
     _camDir.y /= clen;
     _camDir.z /= clen;
-    const camHit = castRay(camera, _camDir, colliders, entities, w.range, _camHit);
+    const camHit = castRay(camera, _camDir, colliders, entities, def.range, _camHit);
     if (camHit) {
       aimX = camHit.point.x;
       aimY = camHit.point.y;
       aimZ = camHit.point.z;
     } else {
-      aimX = camera.x + _camDir.x * w.range;
-      aimY = camera.y + _camDir.y * w.range;
-      aimZ = camera.z + _camDir.z * w.range;
+      aimX = camera.x + _camDir.x * def.range;
+      aimY = camera.y + _camDir.y * def.range;
+      aimZ = camera.z + _camDir.z * def.range;
     }
   } else {
     // 相机贴在角色身上（被墙拉到了零距离）：退化成沿瞄准方向打
     const dir = aimDirection(player.yaw, player.pitch);
-    aimX = camera.x + dir.x * w.range;
-    aimY = camera.y + dir.y * w.range;
-    aimZ = camera.z + dir.z * w.range;
+    aimX = camera.x + dir.x * def.range;
+    aimY = camera.y + dir.y * def.range;
+    aimZ = camera.z + dir.z * def.range;
   }
 
   // ── 第二段：枪口 → 瞄准点 ──
   effectiveAim(weapon, player.yaw, player.pitch, _aim);
-  computeMuzzle(player, _aim.yaw, _aim.pitch, colliders, _muzzle);
+  computeMuzzle(player, _aim.yaw, _aim.pitch, colliders, _muzzle, def);
 
   _dir.x = aimX - _muzzle.x;
   _dir.y = aimY - _muzzle.y;
@@ -384,67 +635,12 @@ function fireOnce(weapon, ctx, spreadDeg, tick, events) {
     _dir.z = dir.z;
   }
 
-  // 扩散加在弹道方向上
-  applySpread(_dir, spreadDeg, ctx.rng);
-
-  const hit = castRay(_muzzle, _dir, colliders, entities, w.range, _shotHit);
-
   const muzzle = { x: _muzzle.x, y: _muzzle.y, z: _muzzle.z };
-  const dir = { x: _dir.x, y: _dir.y, z: _dir.z };
 
-  let hitInfo = null;
-  if (hit) {
-    hitInfo = {
-      point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
-      normal: { x: hit.normal.x, y: hit.normal.y, z: hit.normal.z },
-      surface: hit.surface,
-      colliderId: hit.collider ? hit.collider.id : null,
-      entityId: hit.entity ? hit.entity.id : null,
-      /** 被命中对象的类型：world / ground / entity（实体再带 kind，如 target） */
-      kind: hit.entity ? hit.entity.kind : hit.surface,
-    };
-  }
-
-  events.push(EVENT.FIRE, {
-    weaponId: weapon.id,
-    muzzle,
-    dir,
-    spreadDeg,
-    hit: hitInfo,
-  });
-
-  if (hit) {
-    events.push(EVENT.HIT, {
-      surface: hit.surface,
-      point: hitInfo.point,
-      normal: hitInfo.normal,
-      colliderId: hitInfo.colliderId,
-      entityId: hitInfo.entityId,
-      kind: hitInfo.kind,
-    });
-
-    if (hit.entity) {
-      const result = damageEntity(hit.entity, w.damage, tick);
-      if (result) {
-        events.push(EVENT.DAMAGE, {
-          entityId: hit.entity.id,
-          amount: result.dealt,
-          point: hitInfo.point,
-          hpLeft: hit.entity.hp,
-          killed: result.killed,
-        });
-        if (result.killed) {
-          events.push(EVENT.DESTROY, {
-            entityId: hit.entity.id,
-            kind: hit.entity.kind,
-            point: hitInfo.point,
-            x: hit.entity.x,
-            z: hit.entity.z,
-            cause: 'shot',
-          });
-        }
-      }
-    }
+  if (def.pierce) {
+    firePiercing(weapon, def, ctx, spreadDeg, muzzle, tick, events);
+  } else {
+    firePellets(weapon, def, ctx, spreadDeg, muzzle, tick, events);
   }
 
   // ── 扩散与后坐：这一发打完之后累加 ──
@@ -464,4 +660,190 @@ function fireOnce(weapon, ctx, spreadDeg, tick, events) {
     weapon.recoilPermPitch + kickPitch * perm,
   );
   weapon.recoilPermYaw += kickYaw * perm;
+}
+
+/** 把一次命中整理成事件里用的普通对象 */
+function hitInfoOf(hit) {
+  return {
+    point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
+    normal: { x: hit.normal.x, y: hit.normal.y, z: hit.normal.z },
+    surface: hit.surface,
+    colliderId: hit.collider ? hit.collider.id : null,
+    entityId: hit.entity ? hit.entity.id : null,
+    /** 被命中对象的类型：world / ground / entity（实体再带 kind，如 target） */
+    kind: hit.entity ? hit.entity.kind : hit.surface,
+  };
+}
+
+/** 扣血 + 生成伤害 / 击毁事件（先攒着，等开火事件推出去之后再按顺序推）；返回是否击毁 */
+function damageAndReport(entity, amount, point, tick, out, weaponId) {
+  const result = damageEntity(entity, amount, tick);
+  if (!result) return false;
+  out.push({
+    type: EVENT.DAMAGE,
+    entityId: entity.id,
+    amount: result.dealt,
+    point: { x: point.x, y: point.y, z: point.z },
+    hpLeft: entity.hp,
+    killed: result.killed,
+    weaponId,
+  });
+  if (result.killed) {
+    out.push({
+      type: EVENT.DESTROY,
+      entityId: entity.id,
+      kind: entity.kind,
+      point: { x: point.x, y: point.y, z: point.z },
+      x: entity.x,
+      z: entity.z,
+      cause: 'shot',
+      weaponId,
+    });
+  }
+  return result.killed;
+}
+
+/**
+ * 单发 / 多颗弹丸：每颗弹丸一条射线，各自结算命中、伤害与距离衰减。
+ * 霰弹的弹丸在「武器扩散 + 弹丸锥角」的圆锥内按种子随机数分布。
+ */
+function firePellets(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
+  const colliders = ctx.colliders;
+  const entities = ctx.entities;
+  const cone = spreadDeg + def.coneDeg;
+
+  const pellets = [];
+  /** 命中事件与伤害事件先攒着：开火事件要排在它们前面 */
+  const followUps = [];
+  /** 近距离被命中的敌人 → 击退（每个目标一发只推一次） */
+  const knockTargets = new Map();
+
+  for (let i = 0; i < def.pellets; i++) {
+    _pelletDir.x = _dir.x;
+    _pelletDir.y = _dir.y;
+    _pelletDir.z = _dir.z;
+    // 扩散加在弹道方向上
+    applySpread(_pelletDir, cone, ctx.rng);
+
+    const hit = castRay(muzzle, _pelletDir, colliders, entities, def.range, _shotHit);
+    const pellet = {
+      dir: { x: _pelletDir.x, y: _pelletDir.y, z: _pelletDir.z },
+      hit: null,
+      damage: 0,
+    };
+
+    if (hit) {
+      const info = hitInfoOf(hit);
+      pellet.hit = info;
+      followUps.push({
+        type: EVENT.HIT,
+        ...info,
+        weaponId: weapon.id,
+        pellet: i,
+      });
+
+      if (hit.entity) {
+        const damage = def.damage * falloffFactor(def, hit.t);
+        pellet.damage = damage;
+        damageAndReport(hit.entity, damage, info.point, tick, followUps, weapon.id);
+
+        const kb = def.knockback;
+        if (kb && hit.t <= kb.maxRange && !knockTargets.has(hit.entity)) {
+          knockTargets.set(hit.entity, { x: hit.entity.x - muzzle.x, z: hit.entity.z - muzzle.z });
+        }
+      }
+    }
+    pellets.push(pellet);
+  }
+
+  events.push(EVENT.FIRE, {
+    weaponId: weapon.id,
+    muzzle,
+    /** 主方向（第一颗弹丸的方向；单发武器就是这一发的方向） */
+    dir: pellets[0].dir,
+    spreadDeg,
+    coneDeg: def.coneDeg,
+    hit: pellets[0].hit,
+    pellets,
+    pierce: null,
+  });
+  for (const followUp of followUps) events.push(followUp.type, followUp);
+
+  // 击退：沿「枪口 → 目标」的水平方向推开，带碰撞
+  const kb = def.knockback;
+  if (kb) {
+    for (const [entity, dir] of knockTargets) {
+      knockbackEntity(entity, dir.x, dir.z, kb.distance, kb.duration);
+    }
+  }
+}
+
+/**
+ * 穿透射线（轨道炮）：先求出射线打到墙 / 地面的距离，再把这条线段上的所有敌人都结算一遍。
+ * 墙后的目标不会被击中（线段在墙那里就截断了）。
+ */
+function firePiercing(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
+  const colliders = ctx.colliders;
+  const entities = ctx.entities;
+
+  // 扩散加在弹道方向上
+  applySpread(_dir, spreadDeg, ctx.rng);
+  const dir = { x: _dir.x, y: _dir.y, z: _dir.z };
+
+  const wall = castRay(muzzle, dir, colliders, null, def.range, _shotHit);
+  const tWall = wall ? wall.t : def.range;
+
+  /** 射线与每个还活着的实体的圆柱求交，取进入点 */
+  const struck = [];
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (!e.alive) continue;
+    if (!rayCylinder(muzzle, dir, e.x, e.z, e.radius, e.y, e.y + e.height, _cyl)) continue;
+    if (_cyl.t >= tWall) continue;
+    struck.push({ entity: e, t: _cyl.t });
+  }
+  struck.sort((a, b) => a.t - b.t);
+
+  const followUps = [];
+  const hits = [];
+  for (const { entity, t } of struck) {
+    const point = {
+      x: muzzle.x + dir.x * t,
+      y: muzzle.y + dir.y * t,
+      z: muzzle.z + dir.z * t,
+    };
+    const killed = damageAndReport(entity, def.damage, point, tick, followUps, weapon.id);
+    hits.push({ entityId: entity.id, kind: entity.kind, point, killed, damage: def.damage });
+  }
+
+  const wallInfo = wall ? hitInfoOf(wall) : null;
+  if (wallInfo) {
+    followUps.unshift({
+      type: EVENT.HIT,
+      ...wallInfo,
+      weaponId: weapon.id,
+      pellet: 0,
+    });
+  }
+
+  events.push(EVENT.FIRE, {
+    weaponId: weapon.id,
+    muzzle,
+    dir,
+    spreadDeg,
+    coneDeg: 0,
+    hit: wallInfo,
+    pellets: null,
+    pierce: {
+      /** 光束的终点（墙面 / 地面上的点，或射程尽头） */
+      end: {
+        x: muzzle.x + dir.x * tWall,
+        y: muzzle.y + dir.y * tWall,
+        z: muzzle.z + dir.z * tWall,
+      },
+      /** 沿途被击中的目标，按离枪口由近到远 */
+      hits,
+    },
+  });
+  for (const followUp of followUps) events.push(followUp.type, followUp);
 }

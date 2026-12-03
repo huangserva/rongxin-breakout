@@ -10,6 +10,8 @@
  *   ?spawn=0            关闭临时刷怪（默认开）
  *   ?god=1              玩家无敌（调试用）
  *   ?targets=1          把 A 区的靶机放回来（默认移除）
+ *   ?pillarsdown=1      C 区四根立柱的「被撞毁」残骸形态（逻辑层状态 + 表现层外观）
+ *   ?redalert=1         C 区全场转红（表现层开关，以后 Boss 第二阶段使用）
  *
  * 这里只做解析与兜底，不碰游戏逻辑。
  */
@@ -30,7 +32,8 @@ function flag(value) {
  *   zone: 'A'|'B'|'C', seed: number|undefined, invalidZone: boolean, invalidSeed: boolean,
  *   quality: {id: 'low'|'mid'|'high', forced: boolean, invalid: boolean},
  *   whitebox: boolean, debug: boolean, shot: string,
- *   spawn: boolean, god: boolean, targets: boolean
+ *   spawn: boolean, god: boolean, targets: boolean,
+ *   pillarsDown: boolean, redAlert: boolean
  * }}
  */
 export function parseParams(search = '') {
@@ -64,6 +67,8 @@ export function parseParams(search = '') {
     spawn: (query.get('spawn') || '').trim() !== '0',
     god: flag(query.get('god')),
     targets: flag(query.get('targets')),
+    pillarsDown: flag(query.get('pillarsdown')),
+    redAlert: flag(query.get('redalert')),
     shot: (query.get('shot') || '').trim(),
   };
 }

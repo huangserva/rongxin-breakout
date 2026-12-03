@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three';
-import { ZONE_TUNING, tuningFor, lerpTuning } from './zoneTuning.js';
+import { ZONE_TUNING, tuningFor, tuningKey, lerpTuning } from './zoneTuning.js';
 
 const BLEND_TIME = 0.9;
 
@@ -114,6 +114,7 @@ export function createEnvironment({ renderer, scene, assets }) {
   let from = { ...ZONE_TUNING.A };
   let to = ZONE_TUNING.A;
   let t = 1;
+  let redAlert = false;
   const current = lerpTuning(from, to, 1, {});
 
   function apply(state, dip) {
@@ -135,12 +136,19 @@ export function createEnvironment({ renderer, scene, assets }) {
 
     /** 立刻切到某个区域（初始化 / 截图场景用） */
     setZoneNow(zone) {
-      from = { ...tuningFor(zone) };
-      to = tuningFor(zone);
+      from = { ...tuningFor(zone, redAlert) };
+      to = tuningFor(zone, redAlert);
       t = 1;
       lerpTuning(from, to, 1, current);
       apply(current, 1);
     },
+
+    /** 红色警戒：玩家在 C 区时切到红色氛围（平滑过渡） */
+    setRedAlert(on) {
+      redAlert = on === true;
+    },
+
+    isRedAlert: () => redAlert,
 
     /**
      * @param {number} dt
@@ -148,8 +156,8 @@ export function createEnvironment({ renderer, scene, assets }) {
      * @param {THREE.Vector3} cameraPosition 天穹跟着相机走
      */
     update(dt, zone, cameraPosition) {
-      const target = tuningFor(zone);
-      if (target.id !== to.id) {
+      const target = tuningFor(zone, redAlert);
+      if (tuningKey(target) !== tuningKey(to)) {
         from = { ...current, id: to.id, env: to.env };
         to = target;
         t = 0;

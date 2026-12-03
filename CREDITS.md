@@ -58,7 +58,7 @@
 不再是 CC0，按素材纪律不能用。改用 poly.pizza 上由 Quaternius 发布且页面标注 CC0 的模型，
 并逐个页面核对过 `Creator.Username === "Quaternius"`。详见 `docs/asset-report.md`。
 
-**用到的文件**（`public/assets/models/quaternius/`，28 个 GLB）
+**用到的文件**（`public/assets/models/quaternius/`，31 个 GLB）
 
 | 文件 | 模型页面 |
 | --- | --- |
@@ -72,6 +72,7 @@
 | `container-small.glb` | https://poly.pizza/m/B79i6fHgVU |
 | `crate-a.glb` | https://poly.pizza/m/3VGWnZPXmG |
 | `crate-b.glb` | https://poly.pizza/m/CnMGEDwg8s |
+| `crate-c.glb` | https://poly.pizza/m/SfJtdV8GDr （步骤 5 新增） |
 | `cube-crate.glb` | https://poly.pizza/m/YAghI6GBls |
 | `light-ceiling-a.glb` | https://poly.pizza/m/S3HkX8iTl2 |
 | `light-stand.glb` | https://poly.pizza/m/9L6lLUl9sD |
@@ -87,7 +88,9 @@
 | `scifi-pod.glb` | https://poly.pizza/m/hedSWVZx9E |
 | `shelf-tall.glb` | https://poly.pizza/m/TDgvIuorcX |
 | `shipping-container.glb` | https://poly.pizza/m/dQXRtm5GbO |
+| `structure.glb` | https://poly.pizza/m/ilWoURnbZW （步骤 5 新增） |
 | `support.glb` | https://poly.pizza/m/Z1TYxDMXMx |
+| `tank.glb` | https://poly.pizza/m/FA5daiyZQq （步骤 5 新增） |
 | `vent.glb` | https://poly.pizza/m/UDFcnJ0U73 |
 | `wall-modular.glb` | https://poly.pizza/m/itasw0GWNf |
 
@@ -260,36 +263,38 @@
 | 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
 | 许可文件 | `public/assets/licenses/kenney-blaster-kit.txt` |
 
-**用到的文件**（`public/assets/models/kenney-blaster-kit/`，6 个 GLB + 1 张贴图）
+**用到的文件**（`public/assets/models/kenney-blaster-kit/`，7 个 GLB + 1 张贴图）
 
 | 文件 | 包内原名 | 用途 |
 | --- | --- | --- |
-| `rifle.glb` | `blaster-p.glb` | 脉冲步枪（步骤 3 的主武器） |
-| `shotgun.glb` | `blaster-g.glb` | 霰弹枪（后续步骤用，本步只入库） |
-| `heavy.glb` | `blaster-e.glb` | 重型枪（后续步骤用，本步只入库） |
+| `rifle.glb` | `blaster-p.glb` | 脉冲步枪 |
+| `shotgun.glb` | `blaster-g.glb` | 熔切霰弹（步骤 5 接入） |
+| `heavy.glb` | `blaster-e.glb` | 轨道炮（步骤 5 接入） |
+| `grenade-a.glb` | `grenade-a.glb` | 脉冲雷（步骤 5 新增） |
 | `target.glb` | `target-large.glb` | 靶机的靶面 |
 | `target-fragment-a.glb` | `target-fragment-large.glb` | 靶机击毁碎片（大） |
 | `target-fragment-b.glb` | `target-fragment-small.glb` | 靶机击毁碎片（小） |
-| `Textures/colormap.png` | `Textures/colormap.png` | 上面 6 个 GLB 共用的调色板贴图（原样保留相对路径） |
+| `Textures/colormap.png` | `Textures/colormap.png` | 上面 7 个 GLB 共用的调色板贴图（原样保留相对路径） |
 
 **做了哪些修改**
 
 - 改名：包内文件名是 `blaster-p.glb` 这类字母编号，本项目按用途重命名（`rifle.glb` 等），
-  原名记录在上面的表里。
+  原名记录在上面的表里。`grenade-a.glb` 保持包内原名。
 - 贴图：模型用的是包内的 `colormap.png` 调色板（512×512、16×16 色块）。**它没有内嵌在 GLB 里** ——
-  6 个 GLB 的 `images[0].uri` 都是相对路径 `Textures/colormap.png`，所以必须把贴图按原相对路径
+  7 个 GLB 的 `images[0].uri` 都是相对路径 `Textures/colormap.png`，所以必须把贴图按原相对路径
   一起放进来（`Textures/colormap.png`，10223 字节），否则加载时每把枪都会缺贴图。
   加载时关掉 mipmap 并改成最近邻采样（与其它调色板模型同一个 `applyPaletteFilter`），
   避免远景把相邻色块混色。
 - 枪械材质：原贴图色块是冷灰蓝（步枪）/ 橙黄（霰弹枪、重型枪的强调色）。按任务要求把三把枪
-  统一压成**深色金属**（颜色系数 0xbcc8d6 + 金属度 0.75 + 粗糙度 0.38），并各自加一条**青色自发光条**
-  （代码生成的细长盒体，贴在枪身两侧，材质是青色自发光）。自发光条几何体由本项目代码生成，
-  见最后一节。
+  统一压成**深色金属**（颜色系数 0xbcc8d6 + 金属度 0.75 + 粗糙度 0.38），并各自加一条**自发光条**
+  （代码生成的细长盒体，贴在枪身两侧），发光色按武器分：步枪青色、霰弹橙白、轨道炮青白。
+  自发光条几何体由本项目代码生成，见最后一节。
+- 脉冲雷：`grenade-a.glb` 同样压成深色金属，并加一圈青色自发光环（代码几何体）。
 - 靶面：原贴图色块本身就是橙红（225,93,73 / 249,106,66 / 213,86,77）加白色环，**没有改色**，
   只加了自发光（颜色贴图同时当自发光贴图用）让它在暗场景里读得出来。
 - 靶机的立柱与底座：不是这个包里的模型，由本项目代码生成（见最后一节）。
 - 缩放：步枪模型长 0.862 个单位，按主角 1.8 米身高整体放大 0.85 倍到 0.733 米（等比）；
-  靶面直径 0.34 个单位，放大到 0.9 米。
+  靶面直径 0.34 个单位，放大到 0.9 米。霰弹与轨道炮按各自模型长度缩放（见 `weaponView.js`）。
 - 朝向：三个枪模型的枪口都朝 -Z、枪托朝 +Z，与主角 yaw = 0 的朝向一致，不需要额外旋转。
 
 ---
@@ -303,15 +308,25 @@
 | 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
 | 许可文件 | `public/assets/licenses/kenney-sci-fi-sounds.txt` |
 
-**用到的文件**（`public/assets/audio/sci-fi-sounds/`，7 个 `.ogg`，44.1kHz）
+**用到的文件**（`public/assets/audio/sci-fi-sounds/`，26 个 `.ogg`，44.1kHz）
 
 | 文件 | 用途 |
 | --- | --- |
-| `laserSmall_000.ogg`、`laserSmall_001.ogg`、`laserSmall_002.ogg` | 步枪开火（随机挑一个，叠代码合成层加厚） |
-| `explosionCrunch_000.ogg` | 靶机击毁的爆炸声 |
+| `laserSmall_000.ogg`、`laserSmall_001.ogg`、`laserSmall_002.ogg` | 步枪开火（随机挑一个，叠代码合成层加厚）；`laserSmall_001` 降调后作炮手开火 |
+| `explosionCrunch_000.ogg` | 靶机击毁 / 滚雷爆炸的爆炸声 |
 | `lowFrequency_explosion_001.ogg` | 靶机击毁的低频余震（与上面叠加） |
 | `forceField_001.ogg` | 闪避冲刺的气流声（截短到 0.35 秒并淡出，叠代码合成的气流扫频） |
-| `forceField_000.ogg` | 已入库但本步没有用到 |
+| `forceField_000.ogg` | 重新开始提示音 |
+| `laserLarge_000.ogg` – `laserLarge_004.ogg` | 步骤 5：霰弹开火的激光层（降调到 0.86）、轨道炮发射的高频层（降调到 0.68）；五条随机挑一条 |
+| `lowFrequency_explosion_000.ogg` | 步骤 5：霰弹开火与轨道炮发射的低频冲击 |
+| `explosionCrunch_001.ogg`、`explosionCrunch_002.ogg` | 步骤 5：脉冲雷起爆的碎裂层 |
+| `forceField_002.ogg` | 步骤 5：轨道炮蓄满提示、脉冲雷冷却完成提示 |
+| `forceField_003.ogg` | 步骤 5：轨道炮蓄力被取消的泄能声、轨道炮换弹完成、掉落物到时间消失 |
+| `forceField_004.ogg` | 步骤 5：脉冲雷起爆的力场层、掉落物出现、掉落物拾取 |
+| `impactMetal_000.ogg` – `impactMetal_004.ogg` | 步骤 5：换枪收枪 / 举枪到位、换弹被打断、轨道炮换弹卸匣、脉冲雷落地、冷却没好时按 Q、敌人被眩晕的电流声 |
+| `thrusterFire_000.ogg` | 步骤 5：脉冲雷抛出 |
+| `spaceEngineLow_000.ogg` | 步骤 5：轨道炮蓄力底噪、轨道炮换弹的充能段 |
+| `engineCircular_000.ogg` | 步骤 5：脉冲雷起爆的环形引擎层 |
 
 **做了哪些修改**
 
@@ -329,7 +344,7 @@
 | 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
 | 许可文件 | `public/assets/licenses/kenney-impact-sounds.txt` |
 
-**用到的文件**（`public/assets/audio/impact-sounds/`，15 个 `.ogg`，44.1kHz）
+**用到的文件**（`public/assets/audio/impact-sounds/`，19 个 `.ogg`，44.1kHz）
 
 | 文件 | 用途 |
 | --- | --- |
@@ -337,7 +352,10 @@
 | `impactMetal_light_000.ogg`、`impactMetal_light_001.ogg`、`impactMetal_light_002.ogg`、`impactMetal_light_004.ogg` | 子弹击中金属墙的叮当声（四条随机挑一条）；其中 `_001` 用于换弹退出弹匣、`_004` 用于空仓 |
 | `impactBell_heavy_004.ogg` | 击毁确认音（更重） |
 | `footstep_concrete_000.ogg` – `footstep_concrete_003.ogg` | 脚步声（按移动动画节奏触发，四条随机挑一条，±8% 随机音高） |
-| `impactGlass_light_000.ogg`、`impactGlass_light_001.ogg`、`impactGlass_light_002.ogg` | 已入库但本步没有用到（命中目标的提示音改用代码合成） |
+| `impactGlass_light_000.ogg`、`impactGlass_light_001.ogg`、`impactGlass_light_002.ogg` | 护盾碎裂 |
+| `impactPlate_heavy_000.ogg`、`impactPlate_heavy_001.ogg` | 步骤 5：霰弹开火后的上膛声、霰弹换弹的卸匣 / 上匣 |
+| `impactMetal_heavy_000.ogg` | 步骤 5：轨道炮发射的机械撞击层、轨道炮换弹的锁定 |
+| `impactPlate_medium_000.ogg` | 步骤 5：换枪举枪到位、霰弹换弹完成 |
 
 **做了哪些修改**
 
@@ -356,7 +374,7 @@
 | 许可 | CC0 1.0 |
 | 许可文件 | `public/assets/licenses/ambientcg.txt` |
 
-**用到的文件**（`public/assets/textures/`，1K JPG，共 24 张）
+**用到的文件**（`public/assets/textures/`，1K JPG，共 29 张）
 
 | 资产 ID | 用途 | 用了哪些贴图 |
 | --- | --- | --- |
@@ -366,6 +384,7 @@
 | Concrete034 | 混凝土地面、吊顶 | Color / NormalGL / Roughness |
 | PaintedMetal007 | 喷漆金属（集装箱细节、闸门） | Color / NormalGL / Roughness / Metalness / AmbientOcclusion |
 | Lava004 | B 区熔池 | Color / NormalGL / Roughness |
+| MetalWalkway008 | 钢格栅（C 区地面的格栅环，步骤 5 新增） | Color / NormalGL / Roughness / Metalness / Opacity |
 
 **做了哪些修改**
 
@@ -374,7 +393,7 @@
   不会出现贴图被拉长的面。
 - 材质上叠加了颜色系数（`materials.textured(setName, { color })`）来统一到冷色钢蓝的配色。
 - `Lava004` 的颜色贴图同时当自发光贴图用。
-- `MetalWalkway008`（钢格栅）下载并校验过，但最终没有用到，已从 `public/assets` 移除。
+- `MetalWalkway008` 的 Opacity 贴图当 alphaMap 用（alphaTest 镂空），做 C 区地面的格栅环。
 
 ---
 
@@ -462,3 +481,34 @@
   这些类别都叠了下载的 CC0 音频文件打底（见上面第 7、8 节），只有合成层是代码生成的。
   **滚雷引信的滴滴声与炮手的蓄能音是纯合成**，没有对应的音频文件。
 
+
+### 步骤 5 新增的代码生成内容
+
+本步没有为下列内容下载任何第三方模型或贴图，它们全部由本项目代码生成
+（几何体 + 着色器 + 已有 CC0 贴图 + 音频合成）。逐项清单见 `docs/asset-report.md` 第 14 节。
+
+**武器库与技能**
+
+- 三把枪的发光色条、脉冲雷的青色自发光环：代码几何体（枪身与脉冲雷本体是上面登记的下载模型）。
+- 霰弹的枪口火焰 / 橙白弹道 / 击杀碎屑、轨道炮的蓄力光球 / 冲击环 / 光束 / 沿途电弧与烟 / 墙面灼痕、
+  脉冲雷的拖尾 / 落点预览弧线与地面圆圈 / 电磁球 / 贴地冲击环 / 眩晕电弧、三种掉落物的本体 / 光柱 /
+  吸附轨迹：代码生成的网格与粒子。粒子贴图来自第 5 节的 Kenney Particle Pack。
+- 镜头后坐 / FOV 外扩回弹 / 震屏：代码演出。HUD 的武器栏 / 冷却环 / 蓄力环：DOM + CSS。
+- 音频合成层（`src/audio/synth.js` 新增）：霰弹开火、轨道炮发射与蓄能、换枪、换弹打断、
+  脉冲雷抛出 / 落地 / 起爆 / 冷却完成 / 冷却拒绝、敌人眩晕、掉落物出现 / 拾取 / 消失。
+  这些类别都叠了第 7、8 节登记的下载音频文件打底，只有合成层是代码生成的。
+
+**B 区「熔炼厅」**
+
+- 熔池着色器（两层滚动熔岩贴图 + 噪声扰动，贴图是第 9 节的 `lava004_color.jpg`）、
+  热浪噪声片（贴图是第 5 节的 `smoke_01.png` 克隆平铺）、火星 / 蒸汽点云对象池。
+- 地面、墙、踢脚线、吊顶与桁架、8 根熔炉立式罐体、6 段矮墙、6 段熔池围栏、熔池池沿、
+  4 个墙面熔炉外壳、6 根墙面粗管、2 扇高窗、桥式起重梁 / 小车 / 浇包 / 料斗、顶灯灯体：
+  代码几何体 + 第 9 节的 ambientCG PBR 贴图。
+
+**C 区「核心井」**
+
+- 竖井着色器、浮尘与残骸电火花对象池（贴图是第 5 节的 `light_01.png`、`spark_01.png`）。
+- 环形墙板 / 壁柱 / 灯带、全部地面同心环与中央井口、四根立柱与残骸（断柱 / 钢筋 / 碎块）、
+  竖井井壁与井顶、吊顶环梁与放射桁架、顶灯灯体、地面标识线：代码几何体 + 第 9 节的 ambientCG PBR 贴图。
+- 红色警戒状态：C 区自持的 15 份材质副本加一层暗红自发光 + 腰线应急灯带；光源 / 光柱 / 雾的转红由共享渲染代码负责。

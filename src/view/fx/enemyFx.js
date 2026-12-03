@@ -371,18 +371,23 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
     });
   }
 
-  /** 带重力的碎屑 */
-  function debris(x, y, z, cfg, count) {
+  /**
+   * 带重力的碎屑。
+   * @param {{x:number, z:number, speed:number}|null} [push] 额外的水平推力：被霰弹近距离轰死时，
+   *        碎块朝射击方向飞出去（方向从玩家指向敌人）
+   */
+  function debris(x, y, z, cfg, count, push = null) {
     for (let i = 0; i < count; i++) {
       randomDir(rand, _a, UP, 0.6);
       const speed = cfg.speedMin + rand() * (cfg.speedMax - cfg.speedMin);
+      const boost = push ? push.speed * (0.6 + rand() * 0.8) : 0;
       shards.spawn({
         x: x + _a.x * 0.2,
         y: y + _a.y * 0.2,
         z: z + _a.z * 0.2,
-        vx: _a.x * speed,
+        vx: _a.x * speed * (push ? 0.5 : 1) + (push ? push.x * boost : 0),
         vy: _a.y * speed + 2.2,
-        vz: _a.z * speed,
+        vz: _a.z * speed * (push ? 0.5 : 1) + (push ? push.z * boost : 0),
         rotX: rand() * 6.28,
         rotY: rand() * 6.28,
         rotZ: rand() * 6.28,
@@ -485,6 +490,23 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
   }
 
   /**
+   * 正在亮着的预警线：entityId → 这条线占用的粒子槽位。
+   * 预警线是「固定时长」的一次性粒子，逻辑层在敌人被眩晕 / 被击杀时不会再发任何事件来结束它，
+   * 所以表现层要自己记着槽位，收到 ENEMY_STUN / DESTROY 时立刻收掉 ——
+   * 否则被眩晕的炮手身上还挂着一条红激光，玩家会以为还要挨一枪。
+   */
+  const telegraphSlots = new Map();
+
+  /** 立刻收掉某个敌人还在亮的预警线（被眩晕 / 被击杀时调用） */
+  function cancelTelegraph(entityId) {
+    const slots = telegraphSlots.get(entityId);
+    if (!slots) return false;
+    for (const i of slots) add.expire(i);
+    telegraphSlots.delete(entityId);
+    return true;
+  }
+
+  /**
    * 炮手预警线：红色激光 + 末端光点 + 炮口蓄能光斑。
    * 方向在亮起时锁定：终点取「亮起这一步的玩家位置」，之后玩家怎么走都不跟。
    * （逻辑层的事件里 toX.. 是这条线打到墙 / 地面为止的位置，方向与这里完全一致。）
@@ -510,80 +532,94 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
     const my = start.y + _dir.y * length * 0.5;
     const mz = start.z + _dir.z * length * 0.5;
     const life = ev.duration ?? 0.5;
+    const slots = [];
     // 细而亮的主线
-    add.spawn({
-      mode: 'fixed',
-      rect: bandRect,
-      x: mx,
-      y: my,
-      z: mz,
-      ax: _side.x,
-      ay: _side.y,
-      az: _side.z,
-      bx: _dir.x,
-      by: _dir.y,
-      bz: _dir.z,
-      size: t.width,
-      len: length * 0.5,
-      life,
-      r: t.color[0],
-      g: t.color[1],
-      b: t.color[2],
-      alpha: 1,
-      fadeOutStart: 0.88,
-    });
+    slots.push(
+      add.spawn({
+        mode: 'fixed',
+        rect: bandRect,
+        x: mx,
+        y: my,
+        z: mz,
+        ax: _side.x,
+        ay: _side.y,
+        az: _side.z,
+        bx: _dir.x,
+        by: _dir.y,
+        bz: _dir.z,
+        size: t.width,
+        len: length * 0.5,
+        life,
+        r: t.color[0],
+        g: t.color[1],
+        b: t.color[2],
+        alpha: 1,
+        fadeOutStart: 0.88,
+      }),
+    );
     // 外面一圈宽而淡的光晕
-    add.spawn({
-      mode: 'fixed',
-      rect: bandRect,
-      x: mx,
-      y: my,
-      z: mz,
-      ax: _side.x,
-      ay: _side.y,
-      az: _side.z,
-      bx: _dir.x,
-      by: _dir.y,
-      bz: _dir.z,
-      size: t.width * 3.5,
-      len: length * 0.5,
-      life,
-      r: t.color[0] * 0.18,
-      g: t.color[1] * 0.18,
-      b: t.color[2] * 0.18,
-      alpha: 0.5,
-      fadeOutStart: 0.88,
-    });
+    slots.push(
+      add.spawn({
+        mode: 'fixed',
+        rect: bandRect,
+        x: mx,
+        y: my,
+        z: mz,
+        ax: _side.x,
+        ay: _side.y,
+        az: _side.z,
+        bx: _dir.x,
+        by: _dir.y,
+        bz: _dir.z,
+        size: t.width * 3.5,
+        len: length * 0.5,
+        life,
+        r: t.color[0] * 0.18,
+        g: t.color[1] * 0.18,
+        b: t.color[2] * 0.18,
+        alpha: 0.5,
+        fadeOutStart: 0.88,
+      }),
+    );
     // 末端光点
-    add.spawn({
-      cell: 'star',
-      x: toX,
-      y: toY,
-      z: toZ,
-      size: t.dotSize,
-      sizeEnd: t.dotSize * 1.3,
-      life,
-      r: t.dotColor[0],
-      g: t.dotColor[1],
-      b: t.dotColor[2],
-      alpha: 1,
-      fadeOutStart: 0.88,
-    });
+    slots.push(
+      add.spawn({
+        cell: 'star',
+        x: toX,
+        y: toY,
+        z: toZ,
+        size: t.dotSize,
+        sizeEnd: t.dotSize * 1.3,
+        life,
+        r: t.dotColor[0],
+        g: t.dotColor[1],
+        b: t.dotColor[2],
+        alpha: 1,
+        fadeOutStart: 0.88,
+      }),
+    );
     // 炮口蓄能
-    add.spawn({
-      cell: 'glow',
-      x: start.x,
-      y: start.y,
-      z: start.z,
-      size: t.chargeSize * 0.5,
-      sizeEnd: t.chargeSize,
-      life,
-      r: t.chargeColor[0],
-      g: t.chargeColor[1],
-      b: t.chargeColor[2],
-      alpha: 1,
-      fadeOutStart: 0.9,
-    });
+    slots.push(
+      add.spawn({
+        cell: 'glow',
+        x: start.x,
+        y: start.y,
+        z: start.z,
+        size: t.chargeSize * 0.5,
+        sizeEnd: t.chargeSize,
+        life,
+        r: t.chargeColor[0],
+        g: t.chargeColor[1],
+        b: t.chargeColor[2],
+        alpha: 1,
+        fadeOutStart: 0.9,
+      }),
+    );
+    // 同一个敌人重新亮线：先把上一条收掉，免得两条线叠在一起
+    if (ev.entityId) {
+      cancelTelegraph(ev.entityId);
+      telegraphSlots.set(ev.entityId, slots);
+    }
   }
 
   /** 炮手开火：炮口闪光 + 记录这一发从肩炮炮口到逻辑轨迹的偏移 */
@@ -787,7 +823,7 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
   }
 
   /** 工蜂 / 炮手死亡（滚雷的死亡就是爆炸，由 EXPLOSION 事件负责） */
-  function onDeath(ev) {
+  function onDeath(ev, state) {
     const d = FX.enemy.death;
     const x = ev.x ?? ev.point.x;
     const z = ev.z ?? ev.point.z;
@@ -806,7 +842,15 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
       alpha: 1,
     });
     sparks(x, y, z, d.sparks, UP, 0.5);
-    debris(x, y, z, d.debris, d.debris.count);
+    // 被霰弹轰死：碎块朝射击方向飞出去（方向 = 玩家 → 敌人），数量也多一些
+    let push = null;
+    if (ev.weaponId === 'slagShotgun' && state && state.player) {
+      const dx = x - state.player.x;
+      const dz = z - state.player.z;
+      const len = Math.hypot(dx, dz);
+      if (len > 1e-3) push = { x: dx / len, z: dz / len, speed: 8 };
+    }
+    debris(x, y, z, d.debris, push ? Math.round(d.debris.count * 1.8) : d.debris.count, push);
     smoke(x, y, z, d.smoke, 0.35);
     scorch(x, z, d.scorch);
     lights.flash(x, y + 0.4, z, d.light.color, d.light.intensity, d.light.duration, d.light.distance);
@@ -833,7 +877,13 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
           case EVENT.ENEMY_TELEGRAPH:
             onTelegraph(ev, state);
             break;
+          case EVENT.ENEMY_STUN:
+            // 被眩晕的炮手不会再开火：它身上那条固定时长的预警线必须马上灭掉
+            cancelTelegraph(ev.entityId);
+            break;
           case EVENT.ENEMY_FIRE:
+            // 开火了说明这条预警线已经走完（正常路径），顺手清掉记录
+            if (ev.entityId) telegraphSlots.delete(ev.entityId);
             onFire(ev);
             break;
           case EVENT.BOLT_HIT:
@@ -847,7 +897,9 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
             break;
           case EVENT.DESTROY:
             // 滚雷的死亡演出就是爆炸本身
-            if (ev.kind !== 'roller') onDeath(ev);
+            if (ev.kind !== 'roller') onDeath(ev, state);
+            // 死掉的炮手不该还挂着预警线
+            cancelTelegraph(ev.entityId);
             break;
           default:
             break;
@@ -975,6 +1027,7 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
       shards.clear();
       lights.clear();
       boltSlots.clear();
+      telegraphSlots.clear();
       cores.count = 0;
       cores.visible = false;
       for (const light of boltLights) light.intensity = 0;

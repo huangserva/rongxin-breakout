@@ -14,12 +14,18 @@
  * 可选参数：
  *   --step N        第几步（默认 2）
  *   --only a,b      只拍这几个场景（调试用；可以是 SHOT_SCENES 里的任意场景，不限于该步登记的）
+ *   --tag 名字      报告文件加后缀（--only 调试时用，避免覆盖正式的 step<N>-report.json）
  *   --no-build      跳过构建（调试用）
  *   --no-sustain    跳过「连续射击 60 秒」的帧时间测量（默认第 3 步会做）
+ *
+ * 并发：本机内存只有 16GB，同时只允许开一个无头浏览器 + 一个 preview 服务。
+ * 脚本启动时先抢一个全局文件锁（系统临时目录里的 rongxin-shot.lock），抢不到就排队等待；
+ * 持有者进程已经不在了（异常退出没来得及删锁）就自动接管。锁在进程退出时释放。
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -35,18 +41,83 @@ const SETTLE_MS = 2000;
 const MEASURE_MS = 5000;
 /** 连续射击的帧时间测量时长（毫秒） */
 const SUSTAIN_MS = 60_000;
+/** 全局截图锁：同一时间只允许一个截图进程（一个无头浏览器 + 一个 preview） */
+const LOCK_PATH = join(tmpdir(), 'rongxin-shot.lock');
+/** 排队等锁最多等这么久（毫秒） */
+const LOCK_WAIT_MS = 30 * 60_000;
 
 const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
 ];
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 抢全局截图锁：抢不到就等；持有者已经不在了就接管 */
+async function acquireLock() {
+  const start = Date.now();
+  let announced = false;
+  for (;;) {
+    try {
+      const fd = openSync(LOCK_PATH, 'wx');
+      writeSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+      closeSync(fd);
+      process.on('exit', releaseLock);
+      return;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      let holder = null;
+      try {
+        holder = JSON.parse(readFileSync(LOCK_PATH, 'utf8'));
+      } catch {
+        // 锁文件刚被删 / 内容不完整：下一轮重试
+      }
+      if (!holder || !Number.isInteger(holder.pid) || !processAlive(holder.pid)) {
+        try {
+          unlinkSync(LOCK_PATH);
+        } catch {
+          // 已经被别人删了
+        }
+        continue;
+      }
+      if (!announced) {
+        console.log(`· 等待截图锁（持有者 pid ${holder.pid}，${holder.at}）…`);
+        announced = true;
+      }
+      if (Date.now() - start > LOCK_WAIT_MS) {
+        throw new Error(`等待截图锁超时（${LOCK_PATH}）`);
+      }
+      await sleep(2000);
+    }
+  }
+}
+
+function releaseLock() {
+  try {
+    const holder = JSON.parse(readFileSync(LOCK_PATH, 'utf8'));
+    if (holder.pid !== process.pid) return;
+    unlinkSync(LOCK_PATH);
+  } catch {
+    // 没有锁或已经释放
+  }
+}
+
 function parseArgs(argv) {
-  const out = { step: 2, only: null, build: true, sustain: true };
+  const out = { step: 2, only: null, tag: '', build: true, sustain: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--step') out.step = Number(argv[++i]);
     else if (arg === '--only') out.only = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    else if (arg === '--tag') out.tag = String(argv[++i] || '').replace(/[^a-zA-Z0-9_-]/g, '');
     else if (arg === '--no-build') out.build = false;
     else if (arg === '--no-sustain') out.sustain = false;
   }
@@ -101,6 +172,9 @@ async function main() {
     console.error('✗ 找不到本机 Chrome（/Applications/Google Chrome.app/Contents/MacOS/Google Chrome）');
     process.exit(1);
   }
+
+  // ── 0. 全局锁：同一时间只开一个无头浏览器 + 一个 preview ──
+  await acquireLock();
 
   // ── 1. 构建 ──
   if (args.build) {
@@ -231,6 +305,8 @@ async function main() {
         overRatio: round(measured.pixels.overRatio),
         frames: measured.frames,
         avgFrameMs: round(measured.avgFrameMs, 3),
+        /** 中位数：不受偶发卡顿（GC、别的进程抢 CPU）影响的稳态帧时间 */
+        medianFrameMs: round(measured.medianFrameMs, 3),
         p99FrameMs: round(measured.p99FrameMs, 3),
         worstFrameMs: round(measured.worstFrameMs, 3),
         drawCalls: measured.drawCalls,
@@ -271,7 +347,7 @@ async function main() {
 
       console.log(
         `    亮度 ${entry.avgLuma}  近黑 ${(entry.darkRatio * 100).toFixed(1)}%  过曝 ${(entry.overRatio * 100).toFixed(2)}%  ` +
-          `帧 ${entry.avgFrameMs}ms / 最差1% ${entry.p99FrameMs}ms  ` +
+          `帧 平均 ${entry.avgFrameMs}ms / 中位 ${entry.medianFrameMs}ms / 最差1% ${entry.p99FrameMs}ms  ` +
           `draw ${entry.drawCalls}（场景 ${entry.sceneDrawCalls}）  三角形 ${entry.triangles}`,
       );
       if (pageProblems.length > 0) {
@@ -291,7 +367,7 @@ async function main() {
     // ── 5b. 连续射击 60 秒的帧时间（步骤 3 起）+ 音频自检 ──
     let sustainFire = null;
     let audioSelfCheck = null;
-    if (args.sustain && step >= 3 && SHOT_SCENES[SUSTAIN_SCENE]) {
+    if (args.sustain && !args.only && step >= 3 && SHOT_SCENES[SUSTAIN_SCENE]) {
       const scene = SHOT_SCENES[SUSTAIN_SCENE];
       console.log(`· ${SUSTAIN_SCENE}（${scene.title}）`);
       pageProblems = [];
@@ -317,6 +393,7 @@ async function main() {
         seconds: SUSTAIN_MS / 1000,
         frames: measured.frames,
         avgFrameMs: round(measured.avgFrameMs, 3),
+        medianFrameMs: round(measured.medianFrameMs, 3),
         p99FrameMs: round(measured.p99FrameMs, 3),
         worstFrameMs: round(measured.worstFrameMs, 3),
         renderer: measured.renderer,
@@ -333,7 +410,7 @@ async function main() {
         problems: pageProblems.slice(0, 20),
       };
       console.log(
-        `    60 秒 ${sustainFire.frames} 帧，平均 ${sustainFire.avgFrameMs}ms / 最差1% ${sustainFire.p99FrameMs}ms，` +
+        `    60 秒 ${sustainFire.frames} 帧，平均 ${sustainFire.avgFrameMs}ms / 中位 ${sustainFire.medianFrameMs}ms / 最差1% ${sustainFire.p99FrameMs}ms，` +
           `共打出 ${sustainFire.shotsFired} 发（${sustainFire.shotsPerSecond} 发/秒）`,
       );
       console.log(
@@ -360,6 +437,10 @@ async function main() {
         darkRatioOk: s.darkRatio <= 0.4,
         overRatioOk: s.overRatio <= 0.02,
         avgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+        avgFrameMs: s.avgFrameMs,
+        /** 稳态帧时间（去掉偶发卡顿）：中位数超过 18ms 才是真的跑不动 */
+        medianFrameMsOk: s.frameTimeValid ? s.medianFrameMs <= 18 : null,
+        medianFrameMs: s.medianFrameMs,
       });
     }
     if (sustainFire) {
@@ -391,6 +472,11 @@ async function main() {
       generatedAt: new Date().toISOString(),
       viewport: VIEWPORT,
       renderer: rendererString,
+      /**
+       * 测量期间的系统负载（1 / 5 / 15 分钟平均）。帧时间的平均值会被别的进程抢 CPU 拉高，
+       * 所以报告里同时给平均值与中位数，并记下当时机器有多忙。
+       */
+      systemLoad: loadavg().map((v) => round(v, 2)),
       softwareRendering: isSoftwareRenderer(rendererString),
       frameTimeValid: !isSoftwareRenderer(rendererString),
       note: isSoftwareRenderer(rendererString)
@@ -403,7 +489,7 @@ async function main() {
       scenes,
       acceptance,
     };
-    const reportPath = join(outDir, `step${step}-report.json`);
+    const reportPath = join(outDir, `step${step}-report${args.tag ? `-${args.tag}` : ''}.json`);
     writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     console.log(`· 报告：${reportPath}`);
     console.log(`· 渲染器：${rendererString}`);
@@ -425,6 +511,7 @@ async function main() {
       // 给一点时间让端口释放
       await new Promise((r) => setTimeout(r, 300));
     }
+    releaseLock();
   }
 
   process.exit(failed ? 1 : 0);

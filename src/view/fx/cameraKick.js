@@ -31,6 +31,10 @@ const SHAKE_DECAY = 0.05;
  * 用平方是为了让小冲击几乎不抖、大冲击才明显。
  */
 const MAX_TRAUMA_SHAKE = 0.034;
+/** FOV 外扩的弹簧（轨道炮发射瞬间外扩后回弹）：刚度与阻尼 */
+const FOV_SPRING_K = 190;
+const FOV_SPRING_C = 20;
+const FOV_MAX = 6;
 /** trauma 每秒衰减多少（1 → 0 大约 0.55 秒） */
 const TRAUMA_DECAY = 1.8;
 /** 震动的方向每这么久重新随机一次（秒）：太短会变成高频闪烁 */
@@ -61,6 +65,9 @@ export function createCameraKick() {
   let traumaX = 0;
   let traumaY = 0;
   let traumaTimer = 0;
+  /** FOV 偏移（度）与它的速度 */
+  let fov = 0;
+  let fovVel = 0;
 
   return {
     /** 开火一发：给后推一个冲量，并加一点震动 */
@@ -92,8 +99,36 @@ export function createCameraKick() {
       traumaTimer = 0; // 立刻换一个方向，第一帧就有反应
     },
 
+    /**
+     * FOV 瞬间外扩 `degrees` 度后回弹（轨道炮发射）。
+     * 偏移叠加在逻辑层给的 FOV 上：逻辑层每帧会把 camera.fov 写回基准值，
+     * 这里再把偏移加上去，所以只需要在 apply 里加一次、下一帧自然会还原。
+     */
+    fovPunch(degrees) {
+      fovVel += degrees * 46;
+    },
+
     /** @param {number} dt */
     update(dt) {
+      // FOV 弹簧
+      const fovSteps = dt > 0.02 ? Math.ceil(dt / 0.01) : 1;
+      const fh = dt / fovSteps;
+      for (let i = 0; i < fovSteps; i++) {
+        fovVel += (-FOV_SPRING_K * fov - FOV_SPRING_C * fovVel) * fh;
+        fov += fovVel * fh;
+      }
+      if (fov > FOV_MAX) {
+        fov = FOV_MAX;
+        if (fovVel > 0) fovVel = 0;
+      } else if (fov < -FOV_MAX * 0.5) {
+        fov = -FOV_MAX * 0.5;
+        if (fovVel < 0) fovVel = 0;
+      }
+      if (Math.abs(fov) < 1e-4 && Math.abs(fovVel) < 1e-3) {
+        fov = 0;
+        fovVel = 0;
+      }
+
       // 弹簧：半隐式积分，小步长更稳
       const steps = dt > 0.02 ? Math.ceil(dt / 0.01) : 1;
       const h = dt / steps;
@@ -163,6 +198,10 @@ export function createCameraKick() {
         camera.rotateX(shakeX);
         camera.rotateY(shakeY);
       }
+      if (fov !== 0) {
+        camera.fov += fov;
+        camera.updateProjectionMatrix();
+      }
       if (traumaX !== 0 || traumaY !== 0) {
         camera.rotateX(traumaX);
         camera.rotateY(traumaY);
@@ -174,7 +213,7 @@ export function createCameraKick() {
 
     /** 当前状态（调试 / 截图报告用） */
     state() {
-      return { back, backVel, shakeAmp, trauma };
+      return { back, backVel, shakeAmp, trauma, fov };
     },
 
     reset() {
@@ -187,6 +226,8 @@ export function createCameraKick() {
       traumaX = 0;
       traumaY = 0;
       traumaTimer = 0;
+      fov = 0;
+      fovVel = 0;
     },
   };
 }

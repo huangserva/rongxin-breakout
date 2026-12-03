@@ -1,12 +1,15 @@
 /**
- * 战斗 HUD（DOM）：准星、命中标记、弹匣与换弹进度、闪避冷却条、伤害数字，
- * 以及步骤 4 新增的护盾 / 生命条、受伤方向弧形指示、机体损毁提示。
+ * 战斗 HUD（DOM）：准星、命中标记、伤害数字、闪避冷却条、护盾 / 生命条、受伤方向弧形指示、机体损毁提示，
+ * 以及步骤 5 新增的武器栏（右下角三把枪的名称与弹匣、当前武器高亮）、脉冲雷冷却圆环、轨道炮蓄力进度环。
  *
  * 全部是「固定的节点 + 每帧改样式」，不新建任何 DOM：
  *   - 准星四条短线：把当前扩散角换算成屏幕像素，改一个 CSS 变量 --gap；
  *   - 命中标记：一个节点，0.12 秒内显示；击毁时换成橙色并放大一点；
  *   - 伤害数字：16 个节点的对象池，命中时取一个出来，投影到屏幕上浮淡出；
- *   - 弹匣 / 换弹 / 闪避冷却：右下角与左下角各一块；
+ *   - 武器栏：右下角三行（序号 / 名称 / 弹匣），当前武器高亮、换弹进度条；
+ *   - 脉冲雷冷却圆环：武器栏左侧的一个圆环（conic-gradient 画进度）；
+ *   - 轨道炮蓄力进度环：套在准星外圈，蓄力时才显示；
+ *   - 闪避冷却条：左下角一块；
  *   - 护盾条（青）/ 生命条（白）：左下角两块，带数值；
  *   - 受伤方向弧：4 个节点的对象池，0.6 秒淡出；
  *   - 机体损毁提示：一个节点，死亡时显示。
@@ -19,6 +22,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../../sim/config.js';
 import { EVENT } from '../../sim/events.js';
 import { FX } from '../fx/fxConfig.js';
+import { WEAPONS } from '../../sim/weapons.js';
 
 const _v = new THREE.Vector3();
 
@@ -49,21 +53,36 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
   let markerLeft = 0;
   let markerKill = false;
 
-  // ── 弹匣 ──
+  // ── 准星外圈的轨道炮蓄力进度环 ──
+  const chargeRing = el('div', 'charge-ring', crosshair);
+  let chargeShown = -1;
+  let chargeVisible = false;
+
+  // ── 武器栏：脉冲雷冷却圆环 + 三把枪（序号 / 名称 / 弹匣）──
   weapon.textContent = '';
-  const weaponName = el('div', 'name', weapon);
-  weaponName.textContent = CONFIG.weapon.name;
-  const ammoRow = el('div', 'ammo', weapon);
-  const ammoCur = el('span', 'cur', ammoRow);
-  const ammoSep = el('span', 'sep', ammoRow);
-  ammoSep.textContent = '/';
-  const ammoMax = el('span', 'max', ammoRow);
-  ammoMax.textContent = String(CONFIG.weapon.magazineSize);
-  const reloadRow = el('div', 'reload', weapon);
+  const skill = el('div', 'skill', weapon);
+  const skillRing = el('div', 'ring', skill);
+  const skillKey = el('span', 'key', skill);
+  skillKey.textContent = 'Q';
+  const skillLabel = el('span', 'label', skill);
+  skillLabel.textContent = '脉冲雷';
+  let skillShown = -1;
+  let skillReady = null;
+
+  const arsenal = el('div', 'arsenal', weapon);
+  const slotRows = [];
+  for (let i = 0; i < 3; i++) {
+    const row = el('div', 'slot', arsenal);
+    const key = el('span', 'key', row);
+    key.textContent = String(i + 1);
+    const name = el('span', 'wname', row);
+    const mag = el('span', 'mag', row);
+    slotRows.push({ row, name, mag, key: '' });
+  }
+  const reloadRow = el('div', 'reload', arsenal);
   const reloadBar = el('div', 'bar', reloadRow);
   const reloadLabel = el('span', 'label', reloadRow);
   reloadLabel.textContent = '换弹中';
-  let ammoShown = -1;
   let reloadShown = -1;
 
   // ── 闪避冷却条 ──
@@ -222,18 +241,62 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
         if (marker.style.opacity !== shown) marker.style.opacity = shown;
       }
 
-      // ── 弹匣 ──
-      if (w.magazine !== ammoShown) {
-        ammoShown = w.magazine;
-        ammoCur.textContent = String(ammoShown);
-        ammoCur.classList.toggle('low', ammoShown <= CONFIG.weapon.magazineSize * 0.25);
+      // ── 武器栏：三把枪的名称与弹匣，当前武器高亮 ──
+      const ars = state.arsenal;
+      if (ars && ars.slots) {
+        for (let i = 0; i < slotRows.length; i++) {
+          const slot = ars.slots[i];
+          const row = slotRows[i];
+          if (!slot) continue;
+          const current = slot.id === ars.current;
+          const target = ars.switching && slot.id === ars.switchTo;
+          const key = `${slot.id}|${slot.magazine}|${slot.magazineSize}|${current}|${target}`;
+          if (key === row.key) continue;
+          row.key = key;
+          row.name.textContent = slot.name;
+          row.mag.textContent = `${slot.magazine}/${slot.magazineSize}`;
+          row.row.classList.toggle('current', current);
+          row.row.classList.toggle('target', target && !current);
+          row.row.classList.toggle('low', slot.magazine <= slot.magazineSize * 0.25);
+        }
       }
-      const reloadProgress = w.reloading ? 1 - w.reloadLeft / CONFIG.weapon.reloadTime : -1;
+      const reloadTime = WEAPONS[w.id] ? WEAPONS[w.id].reloadTime : CONFIG.weapon.reloadTime;
+      const reloadProgress = w.reloading ? 1 - w.reloadLeft / reloadTime : -1;
       const reloadKey = Math.round(reloadProgress * 100);
       if (reloadKey !== reloadShown) {
         reloadShown = reloadKey;
         reloadRow.style.visibility = reloadKey >= 0 ? 'visible' : 'hidden';
         reloadBar.style.transform = `scaleX(${Math.max(0, reloadKey) / 100})`;
+      }
+
+      // ── 轨道炮蓄力进度环：套在准星外圈，蓄满时变亮 ──
+      const def = WEAPONS[w.id];
+      const charging = !!(def && def.charge && w.charging);
+      const chargePct = charging ? Math.round(Math.min(1, w.charge / def.charge.time) * 100) : -1;
+      if (charging !== chargeVisible) {
+        chargeVisible = charging;
+        chargeRing.classList.toggle('show', charging);
+      }
+      if (chargePct !== chargeShown) {
+        chargeShown = chargePct;
+        chargeRing.style.setProperty('--p', String(Math.max(0, chargePct)));
+        chargeRing.classList.toggle('full', w.chargeFull === true);
+      }
+
+      // ── 脉冲雷冷却圆环 ──
+      const gr = state.grenade;
+      if (gr) {
+        const ready = gr.ready === true;
+        const pct = Math.round((1 - Math.min(1, gr.cooldownLeft / gr.cooldown)) * 100);
+        const key = ready ? 100 : pct;
+        if (key !== skillShown) {
+          skillShown = key;
+          skillRing.style.setProperty('--p', String(pct));
+        }
+        if (ready !== skillReady) {
+          skillReady = ready;
+          skill.classList.toggle('ready', ready);
+        }
       }
 
       // ── 闪避冷却 ──

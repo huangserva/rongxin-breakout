@@ -74,6 +74,30 @@ export const CORRIDOR_TUNING = {
   BC: mixTuning(ZONE_TUNING.B, ZONE_TUNING.C, 'BC'),
 };
 
+/**
+ * C 区「红色警戒」：全场转红。
+ * 本步只是表现层的一个开关（?redalert=1 预览），以后 Boss 第二阶段使用。
+ * 环境贴图沿用 C 区的 HDRI，只换色调、雾、背景与主光。
+ */
+export const C_RED_TUNING = {
+  ...ZONE_TUNING.C,
+  variant: 'red',
+  envTint: [1.0, 0.3, 0.22],
+  envIntensity: 0.36,
+  fogColor: hex(0x1f0706),
+  fogDensity: 0.021,
+  bgTop: hex(0x3d0e0b),
+  bgBottom: hex(0x0b0202),
+  keyColor: hex(0xff5a48),
+  keyIntensity: 1.15,
+  exposure: 0.98,
+};
+
+/** 两组参数的线性插值（数组逐分量，数字直接插，其余取 from） */
+function tuningKey(tuning) {
+  return `${tuning.id}:${tuning.variant || 'normal'}`;
+}
+
 function mixTuning(a, b, id) {
   const out = { id };
   for (const key of Object.keys(a)) {
@@ -91,12 +115,17 @@ function mixTuning(a, b, id) {
 /**
  * 逻辑层给的区域信息 → 氛围参数。
  * @param {{id: string, kind: string}} zone
+ * @param {boolean} [redAlert] 红色警戒：玩家在 C 区时用红色版本
  */
-export function tuningFor(zone) {
+export function tuningFor(zone, redAlert = false) {
   if (!zone) return ZONE_TUNING.A;
   if (zone.kind === 'corridor') return CORRIDOR_TUNING[zone.id] || ZONE_TUNING.A;
+  if (redAlert && zone.id === 'C') return C_RED_TUNING;
   return ZONE_TUNING[zone.id] || ZONE_TUNING.A;
 }
+
+/** 区域 + 变体 → 唯一键（判断「目标氛围有没有变」用；只比 id 的话红色警戒切不过去） */
+export { tuningKey };
 
 /** 两组参数的线性插值（数组逐分量，数字直接插，其余取 from） */
 export function lerpTuning(from, to, t, out = {}) {

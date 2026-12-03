@@ -19,7 +19,10 @@ import { LEVEL, zoneAt, buildActiveColliders } from './level.js';
 import { moveCircle } from './collision.js';
 import { computeCamera, wrapAngle, aimDirection } from './camera.js';
 import { createEventQueue, EVENT } from './events.js';
-import { createWeapon, stepWeapon, effectiveAim } from './weapon.js';
+import { createArsenal, activeWeapon, stepArsenal, effectiveAim } from './weapon.js';
+import { WEAPONS, WEAPON_ORDER, WEAPON_SWITCH } from './weapons.js';
+import { createGrenadeSkill, stepGrenade } from './grenade.js';
+import { createPickups, rollDrops, spawnPickup, stepPickups } from './pickups.js';
 import { createDodge, stepDodge, snapshotDodge } from './dodge.js';
 import { createEntity, updateEntity, snapshotEntity } from './entities.js';
 import { createFlowField } from './flowfield.js';
@@ -52,6 +55,7 @@ function clamp(v, min, max) {
  * @param {boolean} [options.spawn] 是否开启临时刷怪（默认关；游戏入口会打开）
  * @param {boolean} [options.god] 玩家无敌（调试用）
  * @param {boolean} [options.targets] 是否放置 A 区的靶机（默认关；?targets=1 打开）
+ * @param {boolean} [options.pillarsDown] C 区立柱是否已是残骸形态（默认否；?pillarsdown=1 预览）
  */
 export function createGame(options = {}) {
   const level = options.level || LEVEL;
@@ -67,7 +71,9 @@ export function createGame(options = {}) {
   // 闸门状态是可变的规则数据；变化时重建生效碰撞体
   const gateOpen = {};
   for (const gate of level.gates) gateOpen[gate.id] = gate.open;
-  let colliders = buildActiveColliders(level, gateOpen);
+  /** C 区立柱是否已被撞毁（?pillarsdown=1 预览；以后由 Boss 战触发） */
+  let pillarsDown = options.pillarsDown === true;
+  let colliders = buildActiveColliders(level, gateOpen, pillarsDown);
 
   const spawn = level.spawns[startZone].player;
 
@@ -102,7 +108,9 @@ export function createGame(options = {}) {
   };
   initSurvival(player, god);
 
-  const weapon = createWeapon();
+  const arsenal = createArsenal();
+  const grenade = createGrenadeSkill();
+  const pickups = createPickups();
   const dodge = createDodge();
   const events = createEventQueue();
 
@@ -175,9 +183,14 @@ export function createGame(options = {}) {
     moveX: 0,
     moveZ: 0,
     fire: false,
+    firePressed: false,
     aim: false,
     dodge: false,
     reload: false,
+    weaponSlot: 0,
+    weaponCycle: 0,
+    grenade: false,
+    grenadeReleased: false,
   };
 
   function step(dt, input = {}) {
@@ -219,9 +232,14 @@ export function createGame(options = {}) {
       intent.moveX = mx;
       intent.moveZ = mz;
       intent.fire = input.fire === true;
+      intent.firePressed = input.firePressed === true;
       intent.aim = input.aim === true;
       intent.dodge = input.dodge === true;
       intent.reload = input.reload === true;
+      intent.weaponSlot = Number.isInteger(input.weaponSlot) ? input.weaponSlot : 0;
+      intent.weaponCycle = input.weaponCycle === 1 || input.weaponCycle === -1 ? input.weaponCycle : 0;
+      intent.grenade = input.grenade === true;
+      intent.grenadeReleased = input.grenadeReleased === true;
 
       // 前向量 (-sin yaw, -cos yaw)，右向量 (cos yaw, -sin yaw)
       const sinY = Math.sin(yaw);
@@ -230,7 +248,8 @@ export function createGame(options = {}) {
       const wishZ = -sinY * mx - cosY * mz;
 
       // ── 精确瞄准过渡：右键按住时平滑拉近，松开平滑复原 ──
-      const ads = CONFIG.weapon.ads;
+      const weaponDef = WEAPONS[arsenal.current];
+      const ads = weaponDef.ads;
       const aimTarget = intent.aim ? 1 : 0;
       const aimRate = h / ads.blendTime;
       player.aimBlend += clamp(aimTarget - player.aimBlend, -aimRate, aimRate);
@@ -263,8 +282,10 @@ export function createGame(options = {}) {
         player.distance += Math.hypot(player.x - player.prevX, player.z - player.prevZ);
       } else {
         const { maxSpeed, accelTime, decelTime } = CONFIG.player;
-        // 精确瞄准时移动速度降为 moveFactor（60%）
-        const speedLimit = maxSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend);
+        // 精确瞄准时移动速度降为 moveFactor（60%）；轨道炮蓄力时再降为 70%
+        const charging = activeWeapon(arsenal).charging;
+        const chargeFactor = charging && weaponDef.charge ? weaponDef.charge.moveFactor : 1;
+        const speedLimit = maxSpeed * (1 + (ads.moveFactor - 1) * player.aimBlend) * chargeFactor;
         const targetVx = wishX * speedLimit;
         const targetVz = wishZ * speedLimit;
         const rate = (ml > 1e-6 ? speedLimit / accelTime : maxSpeed / decelTime) * h;
@@ -307,9 +328,14 @@ export function createGame(options = {}) {
       intent.moveX = 0;
       intent.moveZ = 0;
       intent.fire = false;
+      intent.firePressed = false;
       intent.aim = false;
       intent.dodge = false;
       intent.reload = false;
+      intent.weaponSlot = 0;
+      intent.weaponCycle = 0;
+      intent.grenade = false;
+      intent.grenadeReleased = false;
       player.vx = 0;
       player.vz = 0;
       player.speed = 0;
@@ -319,7 +345,7 @@ export function createGame(options = {}) {
     }
 
     // ── 相机：用含后坐的有效瞄准角 ──
-    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     player.recoilYaw = _aim.yaw - player.yaw;
     player.recoilPitch = _aim.pitch - player.pitch;
     computeCamera(
@@ -335,18 +361,38 @@ export function createGame(options = {}) {
 
     // ── 武器（机体损毁后不再开火，但后坐等计时照常推进） ──
     const alive = !player.dead;
-    stepWeapon(
-      weapon,
+    stepArsenal(
+      arsenal,
       {
         fire: alive && intent.fire,
+        firePressed: alive && intent.firePressed,
         reload: alive && intent.reload,
-        moving: player.speed > CONFIG.weapon.spread.moveSpeedThreshold,
+        weaponSlot: alive ? intent.weaponSlot : 0,
+        weaponCycle: alive ? intent.weaponCycle : 0,
+        moving: player.speed > WEAPONS[arsenal.current].spread.moveSpeedThreshold,
         aiming: player.aimBlend > 0.5,
         player,
         camera,
         colliders,
         entities,
         rng,
+      },
+      h,
+      tick,
+      events,
+    );
+
+    // ── 脉冲雷：抛出、飞行、起爆、眩晕 ──
+    stepGrenade(
+      grenade,
+      {
+        player,
+        camera,
+        colliders,
+        entities,
+        grenade: alive && intent.grenade,
+        grenadeReleased: alive && intent.grenadeReleased,
+        dead: !alive,
       },
       h,
       tick,
@@ -375,6 +421,15 @@ export function createGame(options = {}) {
     // ── 玩家护盾回复与死亡计时 ──
     stepSurvival(player, h);
 
+    // ── 掉落物：每个死亡的敌人掷一次骰子（只掷一次），然后吸附拾取 / 到时间消失 ──
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.faction !== 'enemy' || !e.dead || e.dropsRolled) continue;
+      e.dropsRolled = true;
+      rollDrops(pickups, e, player, rng, events);
+    }
+    stepPickups(pickups, { player, grenade }, h, events);
+
     // ── 移除已经演完死亡表现的敌人（靶机留在数组里等重生） ──
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i];
@@ -383,7 +438,7 @@ export function createGame(options = {}) {
 
     // ── 后坐偏移：本步开火产生的后坐立刻反映到状态里（相机在武器之前算，
     //    所以画面上的后坐会晚一帧出现，正好让上抬有一个极短的起步） ──
-    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     player.recoilYaw = _aim.yaw - player.yaw;
     player.recoilPitch = _aim.pitch - player.pitch;
 
@@ -394,6 +449,7 @@ export function createGame(options = {}) {
 
   /** 状态快照。表现层只读它，不要改它。 */
   function getState() {
+    const weapon = activeWeapon(arsenal);
     return {
       tick,
       time: tick * FIXED_DT,
@@ -405,8 +461,47 @@ export function createGame(options = {}) {
       cameraPrev: { ...cameraPrev },
       zone: { ...zone },
       gates: { ...gateOpen },
+      /** C 区立柱是否已被撞毁 */
+      pillarsDown,
       intent: { ...intent },
+      /** 当前手里的枪 */
       weapon: { ...weapon },
+      /** 三把枪的槽位：HUD 按它画武器栏 */
+      arsenal: {
+        current: arsenal.current,
+        switching: arsenal.switching,
+        switchLeft: arsenal.switchLeft,
+        switchTo: arsenal.switchTo,
+        duration: WEAPON_SWITCH.duration,
+        slots: WEAPON_ORDER.map((id, index) => {
+          const w = arsenal.weapons[id];
+          const def = WEAPONS[id];
+          return {
+            id,
+            name: def.name,
+            slot: index + 1,
+            magazine: w.magazine,
+            magazineSize: def.magazineSize,
+            reloading: w.reloading,
+            reloadLeft: w.reloadLeft,
+            cooldown: w.cooldown,
+            charging: w.charging,
+            charge: w.charge,
+          };
+        }),
+      },
+      /** 脉冲雷：冷却、是否正按着 Q、正在飞的那颗 */
+      grenade: {
+        cooldownLeft: grenade.cooldownLeft,
+        cooldown: CONFIG.grenade.cooldown,
+        ready: grenade.cooldownLeft <= 0 && !grenade.active,
+        aiming: grenade.aiming,
+        active: grenade.active ? { ...grenade.active } : null,
+        /** 落点预览（按住 Q 且技能可用时才有）：points 前 count 个有效，land 是落点 */
+        preview: grenade.aiming && grenade.preview.count > 0 ? grenade.preview : null,
+      },
+      /** 场上的掉落物 */
+      pickups: pickups.list.map((p) => ({ ...p })),
       dodge: snapshotDodge(dodge),
       entities: entities.map(snapshotEntity),
       /** 能量弹（表现层按 id 复用对象池里的光球） */
@@ -432,7 +527,19 @@ export function createGame(options = {}) {
     const next = open === true;
     if (gateOpen[id] === next) return;
     gateOpen[id] = next;
-    colliders = buildActiveColliders(level, gateOpen);
+    colliders = buildActiveColliders(level, gateOpen, pillarsDown);
+    flow.rebuild(colliders);
+  }
+
+  /**
+   * 把 C 区的立柱切成「被撞毁」的残骸形态（或恢复成完好的立柱）。
+   * 碰撞体与流场一起重建；表现层读 getState().pillarsDown 切换模型。
+   */
+  function setPillarsDown(down) {
+    const next = down === true;
+    if (pillarsDown === next) return;
+    pillarsDown = next;
+    colliders = buildActiveColliders(level, gateOpen, pillarsDown);
     flow.rebuild(colliders);
   }
 
@@ -448,7 +555,7 @@ export function createGame(options = {}) {
       player.yaw = wrapAngle(yaw);
       player.prevYaw = player.yaw;
     }
-    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     computeCamera(
       player.x,
       player.z,
@@ -483,7 +590,7 @@ export function createGame(options = {}) {
 
   /** 瞄准方向（单位向量），供表现层与测试用 */
   function aimDir(out = { x: 0, y: 0, z: 0 }) {
-    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     return aimDirection(_aim.yaw, _aim.pitch, out);
   }
 
@@ -545,7 +652,9 @@ export function createGame(options = {}) {
       recoilPitch: 0,
     });
     initSurvival(player, god);
-    Object.assign(weapon, createWeapon());
+    Object.assign(arsenal, createArsenal());
+    Object.assign(grenade, createGrenadeSkill());
+    pickups.list.length = 0;
     Object.assign(dodge, createDodge());
     for (let i = entities.length - 1; i >= 0; i--) {
       if (entities[i].faction === 'enemy') entities.splice(i, 1);
@@ -554,7 +663,7 @@ export function createGame(options = {}) {
     spawner.timer = CONFIG.spawner.interval;
     events.clear();
     events.push(EVENT.RESTART, {});
-    effectiveAim(weapon, player.yaw, player.pitch, _aim);
+    effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     computeCamera(
       player.x,
       player.z,
@@ -586,7 +695,19 @@ export function createGame(options = {}) {
     step,
     getState,
     drainEvents,
+    /**
+     * 当前逻辑步数（零分配）。主循环每帧要读好几次 tick（冻结判定、脚本化输入、推进循环），
+     * 走 getState() 每次都会把整份状态深拷贝一遍；这个访问器只返回一个数字。
+     */
+    getTick: () => tick,
+    /** 玩家是否已损毁（零分配） */
+    isPlayerDead: () => player.dead === true,
+    /** 玩家当前朝向（零分配；按 R 重来时用） */
+    getPlayerYaw: () => player.yaw,
+    /** 玩家当前移动速度（零分配；脚步声回调用） */
+    getPlayerSpeed: () => player.speed,
     setGate,
+    setPillarsDown,
     teleport,
     placeEntity,
     aimDir,
@@ -601,8 +722,21 @@ export function createGame(options = {}) {
     getColliders: () => colliders,
     /** 实体列表（测试用；表现层请读 getState().entities） */
     getEntities: () => entities,
-    /** 武器状态（测试用） */
-    getWeapon: () => weapon,
+    /** 武器状态（测试用）：当前手里的那把 */
+    getWeapon: () => activeWeapon(arsenal),
+    /** 三把枪的全部状态（测试用） */
+    getArsenal: () => arsenal,
+    /** 脉冲雷技能状态（测试用） */
+    getGrenade: () => grenade,
+    /** 掉落物（测试用） */
+    getPickups: () => pickups,
+    /**
+     * 直接在指定位置放一个掉落物（截图场景 / 调试用）。
+     * @param {'repair'|'shield'|'charge'} kind
+     */
+    placePickup(kind, x, z) {
+      return spawnPickup(pickups, kind, x, z, events);
+    },
     /** 能量弹列表（测试用） */
     getBolts: () => bolts,
     /** 流场（测试用） */
