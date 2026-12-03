@@ -1,0 +1,104 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #161d29;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace;
+  color: #e8f4f8;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  outline: none;
+  cursor: pointer;
+}
+
+/* ── 屏幕正中的十字准星 ── */
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 10;
+}
+
+#crosshair::before,
+#crosshair::after {
+  content: '';
+  position: absolute;
+  background: #e8fbff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+
+#crosshair::before {
+  left: 50%;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+#crosshair::after {
+  top: 50%;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  transform: translateY(-50%);
+}
+
+/* ── 左上角调试信息 ── */
+#hud {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 10;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.62);
+  border: 1px solid rgba(31, 208, 224, 0.35);
+  font-size: 13px;
+  line-height: 1.55;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#hud .title {
+  font-weight: 700;
+  color: #1fd0e0;
+  margin-bottom: 2px;
+}
+
+#hud .row {
+  display: flex;
+  gap: 8px;
+}
+
+#hud .label {
+  color: #8fa3b3;
+  min-width: 5em;
+}
+
+#hud .value {
+  color: #e8f4f8;
+  font-variant-numeric: tabular-nums;
+}
+
+#hud .hint {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(143, 163, 179, 0.25);
+  color: #8fa3b3;
+  font-size: 12px;
+}
+
+#hud .hint.locked {
+  color: #7be495;
+}

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>熔芯突围 · 步骤 1</title>
+    <link rel="stylesheet" href="/src/view/style.css" />
+  </head>
+  <body>
+    <canvas id="game" tabindex="0"></canvas>
+    <!-- 屏幕正中的十字准星：纯 DOM + CSS -->
+    <div id="crosshair" aria-hidden="true"></div>
+    <!-- 左上角调试信息，由 src/view/debugHud.js 填充 -->
+    <div id="hud"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

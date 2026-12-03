@@ -1,0 +1,9 @@
+node_modules/
+dist/
+_inbox/
+
+# 本机临时产物
+*.log
+.DS_Store
+.vite/
+.tmp/
