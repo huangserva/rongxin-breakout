@@ -34,7 +34,7 @@ export function createRunStats() {
           if (event.pellets?.some((pellet) => pellet.hit?.entityId) ||
               event.pierce?.hits?.length || event.hit?.entityId) hits += 1;
         } else if (event.type === EVENT.HURT) {
-          damage += event.amount;
+          damage += event.applied ?? event.amount;
         } else if (event.type === EVENT.DESTROY &&
           (isEnemyKind(event.kind) || event.faction === 'enemy') && event.cause !== 'self') {
           const killAt = event.time ?? time;

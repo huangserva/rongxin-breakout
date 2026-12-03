@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three';
+import { QUALITY } from '../quality.js'; // [ui-audio]
 import { arcWallGeometry, boxGeometry, cylinderGeometry, discGeometry, StaticBatcher } from './geometry.js';
 import { makeRand } from './decals.js';
 import {
@@ -364,6 +365,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   // 改的就是共享实例 —— 所以 C 区自己留一份副本，dispose 时统一释放。
   const own = (material) => {
     const copy = material.clone();
+    copy.onBeforeCompile = material.onBeforeCompile; // [ui-audio] 克隆警戒材质保留灯光裁剪。
     ownMaterials.push(copy);
     return copy;
   };
@@ -831,7 +833,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   group.add(main, intact, wrecked, shaft);
 
   // ── 竖井光柱里的浮尘（固定容量的点云，不新建不销毁）──
-  const dustCap = quality && quality.dustCount > 0 ? Math.round(quality.dustCount * 0.45) : 0;
+  const dustCap = Math.round(QUALITY.high.dustCount * 0.45); // [ui-audio]
   let dust = null;
   if (dustCap > 0 && assets && assets.fx && assets.fx.glow) {
     const dustRand = makeRand(20261204);
@@ -891,7 +893,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   }
 
   // ── 残骸上的电火花（固定容量的对象池：只有残骸形态才发射）──
-  const sparkCap = quality && quality.dustCount > 0 ? 48 : 0;
+  const sparkCap = 48; // [ui-audio]
   let sparks = null;
   if (sparkCap > 0 && stumpTops.length > 0 && assets && assets.fx && (assets.fx.spark01 || assets.fx.glow)) {
     const positions = new Float32Array(sparkCap * 3);
@@ -981,7 +983,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
       : 0.88 + 0.12 * Math.sin(time * 0.9);
 
     // 竖井光柱里的浮尘：缓慢飘落，飘出范围就从另一侧回来
-    if (dust) {
+    if (dust?.points.visible) { // [ui-audio]
       dust.uniforms.uTime.value = time;
       const { positions, velocities, count, radius, top } = dust;
       for (let i = 0; i < count; i++) {
@@ -1001,7 +1003,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
     }
 
     // 残骸上的电火花
-    if (sparks) {
+    if (sparks?.points.visible) { // [ui-audio]
       const { positions, sizes, alphas, velocities, life, maxLife, count } = sparks;
       if (pillarsDown) {
         sparks.emit += dt * 26;
@@ -1050,6 +1052,18 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
     }
   }
 
+  // [ui-audio] 轨道与预警灯保持独立，低档仅关闭非必要粒子。
+  function setQuality(next) {
+    if (dust) {
+      dust.count = Math.round((next?.dustCount ?? QUALITY.high.dustCount) * 0.45);
+      dust.points.visible = dust.count > 0;
+      dust.geometry.setDrawRange(0, dust.count);
+    }
+    if (sparks) sparks.points.visible = next?.id !== 'low';
+  }
+
+  setQuality(quality);
+  group.userData.setQuality = setQuality;
   group.userData.update = update;
   group.userData.setRedAlert = setRedAlert;
   group.userData.setPillarsDown = setPillarsDown;

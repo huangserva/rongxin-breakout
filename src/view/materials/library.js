@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { TEXTURE_SETS } from '../assets/manifest.js';
+import { skipUnlitFragments } from '../render/localLights.js'; // [ui-audio]
 
 export function createMaterialLibrary(assets) {
   /** @type {Map<string, THREE.Material>} */
@@ -20,6 +21,7 @@ export function createMaterialLibrary(assets) {
 
   function track(key, material) {
     material.name = key;
+    material.onBeforeCompile = skipUnlitFragments; // [ui-audio]
     cache.set(key, material);
     return material;
   }

@@ -41,6 +41,14 @@ function envelope(ctx, t, attack, duration, peak) {
   return gain;
 }
 
+// [ui-audio] 节点在音符结束时断开，分轨长期播放时不会积累连接。
+function releaseOnEnd(source, ...nodes) {
+  source.onended = () => {
+    source.disconnect();
+    nodes.forEach((node) => node.disconnect());
+  };
+}
+
 /**
  * 低频冲击：正弦从 from 滑到 to，瞬间起音。
  * @param {AudioContext} ctx @param {AudioNode} out @param {number} t
@@ -53,6 +61,7 @@ export function thump(ctx, out, t, { from = 150, to = 48, duration = 0.13, peak 
   const gain = envelope(ctx, t, 0.004, duration, peak);
   osc.connect(gain);
   gain.connect(out);
+  releaseOnEnd(osc, gain);
   osc.start(t);
   osc.stop(t + duration + 0.02);
 }
@@ -71,6 +80,7 @@ export function click(ctx, out, t, { frequency = 2400, q = 2.5, duration = 0.035
   source.connect(filter);
   filter.connect(gain);
   gain.connect(out);
+  releaseOnEnd(source, filter, gain);
   source.start(t, (t * 0.37) % 0.5);
   source.stop(t + duration + 0.02);
 }
@@ -89,6 +99,7 @@ export function ping(ctx, out, t, { frequency = 1320, duration = 0.09, peak = 0.
     const gain = envelope(ctx, t, 0.002, duration * (mult === 1 ? 1 : 0.6), peak * level);
     osc.connect(gain);
     gain.connect(out);
+    releaseOnEnd(osc, gain);
     osc.start(t);
     osc.stop(t + duration + 0.02);
   }
@@ -107,6 +118,7 @@ export function confirm(ctx, out, t, { peak = 0.4 } = {}) {
     const gain = envelope(ctx, start, 0.003, 0.16, peak);
     osc.connect(gain);
     gain.connect(out);
+    releaseOnEnd(osc, gain);
     osc.start(start);
     osc.stop(start + 0.2);
   });
@@ -132,6 +144,7 @@ export function whoosh(ctx, out, t, { from = 500, to = 2600, duration = 0.3, pea
   source.connect(filter);
   filter.connect(gain);
   gain.connect(out);
+  releaseOnEnd(source, filter, gain);
   source.start(t);
   source.stop(t + duration + 0.02);
 }
@@ -161,6 +174,7 @@ export function scrape(ctx, out, t, { duration = 0.16, peak = 0.34, from = 3400,
     source.connect(filter);
     filter.connect(gain);
     gain.connect(out);
+    releaseOnEnd(source, filter, gain);
     source.start(t, (t * 0.61) % 0.5);
     source.stop(t + duration + 0.02);
   }
@@ -184,6 +198,7 @@ export function charge(ctx, out, t, { duration = 0.5, peak = 0.22, from = 190, t
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.03);
     osc.connect(gain);
     gain.connect(out);
+    releaseOnEnd(osc, gain);
     osc.start(t);
     osc.stop(t + duration + 0.06);
   }
@@ -205,6 +220,7 @@ export function blast(ctx, out, t, { peak = 0.4, from = 900, to = 180, duration 
   osc.connect(filter);
   filter.connect(gain);
   gain.connect(out);
+  releaseOnEnd(osc, filter, gain);
   osc.start(t);
   osc.stop(t + duration + 0.02);
 }
@@ -227,6 +243,7 @@ export function beep(ctx, out, t, { frequency = 1500, duration = 0.045, peak = 0
   osc.connect(filter);
   filter.connect(gain);
   gain.connect(out);
+  releaseOnEnd(osc, filter, gain);
   osc.start(t);
   osc.stop(t + duration + 0.02);
 }
@@ -266,6 +283,7 @@ export function shieldBreak(ctx, out, t, { peak = 0.34 } = {}) {
   const gain = envelope(ctx, t, 0.003, 0.34, peak);
   osc.connect(gain);
   gain.connect(out);
+  releaseOnEnd(osc, gain);
   osc.start(t);
   osc.stop(t + 0.36);
   click(ctx, out, t, { frequency: 5200, q: 1.5, duration: 0.16, peak: peak * 0.7 });
@@ -282,6 +300,7 @@ export function shutdown(ctx, out, t, { peak = 0.4 } = {}) {
   const gain = envelope(ctx, t, 0.01, 0.95, peak);
   osc.connect(gain);
   gain.connect(out);
+  releaseOnEnd(osc, gain);
   osc.start(t);
   osc.stop(t + 1.0);
   click(ctx, out, t + 0.05, { frequency: 800, q: 1.0, duration: 0.3, peak: peak * 0.35 });

@@ -363,7 +363,7 @@ export function createGame(options = {}) {
       colliders,
       camera,
       player.aimBlend,
-      input.fov, // [ui-audio]
+      clamp(num(input.fov, CONFIG.camera.baseFovDeg), 60, 90), // [ui-audio]
     );
 
     // ── 武器（机体损毁后不再开火，但后坐等计时照常推进） ──

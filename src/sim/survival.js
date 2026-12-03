@@ -46,6 +46,7 @@ export function damagePlayer(player, amount, fromX, fromZ, source, events) {
   if (!(amount > 0)) return false;
 
   const shieldBefore = player.shield;
+  const hpBefore = player.hp; // [ui-audio]
   const shieldDamage = Math.min(player.shield, amount);
   const hpDamage = amount - shieldDamage;
   player.shield -= shieldDamage;
@@ -57,6 +58,7 @@ export function damagePlayer(player, amount, fromX, fromZ, source, events) {
     amount,
     shieldDamage,
     hpDamage,
+    applied: shieldDamage + hpBefore - player.hp, // [ui-audio] 结算只统计实际生命与护盾损失。
     fromX,
     fromZ,
     source,

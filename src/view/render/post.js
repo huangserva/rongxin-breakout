@@ -3,14 +3,13 @@
  *
  *   RenderPass（线性 HDR，HalfFloat 渲染目标）
  *     → UnrealBloomPass（阈值 0.9，只让自发光和高亮泛光）
- *     → GradePass（轻微暗角 + 极轻的胶片颗粒，自定义 ShaderPass）
- *     → OutputPass（色调映射 ACESFilmic + sRGB 输出，全链只在这里做一次）
+ *     → GradePass（区域调色、ACESFilmic、sRGB，一次全屏绘制）
  *     → FXAAPass（抗锯齿，在显示空间里做）
  *
  * 抗锯齿只选一种：FXAA。渲染目标不开 MSAA —— HalfFloat 上的 4× MSAA 在 1080p 下要多花
  * 几十兆显存和一整遍 resolve，实测会把帧时间推过 18 毫秒的线。
  *
- * 色调映射与色彩空间转换只在 OutputPass 发生一次：
+ * 色调映射与色彩空间转换在 GradePass 内发生一次：
  *   three 只在「渲染到屏幕」时才会把 renderer.toneMapping / outputColorSpace 加进材质着色器，
  *   而 RenderPass 渲染到的是离屏目标，所以场景本身不带色调映射。
  */
@@ -22,12 +21,19 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { OutputShader } from 'three/addons/shaders/OutputShader.js'; // [ui-audio]
 
 const GradeShader = {
   name: 'GradeShader',
   uniforms: {
     tDiffuse: { value: null },
+    toneMappingExposure: { value: 1 }, // [ui-audio]
     uTime: { value: 0 },
+    // [ui-audio] 区域调色与战斗反馈共用原有全屏通道。
+    uTemperature: { value: new THREE.Vector3(1, 1, 1) },
+    uSatContrast: { value: new THREE.Vector2(1, 1) },
+    uImpact: { value: new THREE.Vector3(0, 0, 0) },
+    uHeatScreen: { value: new THREE.Vector2(0.5, 0.5) },
     uResolution: { value: new THREE.Vector2(1, 1) },
     /** 暗角强度：0 = 没有，1 = 四周压到全黑 */
     uVignette: { value: 0.32 },
@@ -46,16 +52,18 @@ const GradeShader = {
     /** 死亡后画面变灰（0..1） */
     uDesat: { value: 0 },
   },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
+  vertexShader: OutputShader.vertexShader, // [ui-audio]
   fragmentShader: /* glsl */ `
+    precision highp float;
     uniform sampler2D tDiffuse;
+    #include <tonemapping_pars_fragment>
+    #include <colorspace_pars_fragment>
     uniform float uTime;
+    // [ui-audio]
+    uniform vec3 uTemperature;
+    uniform vec2 uSatContrast;
+    uniform vec3 uImpact;
+    uniform vec2 uHeatScreen;
     uniform vec2 uResolution;
     uniform float uVignette;
     uniform float uGrain;
@@ -74,10 +82,24 @@ const GradeShader = {
     }
 
     void main() {
-      vec4 color = texture2D(tDiffuse, vUv);
+      // [ui-audio] 只有爆炸附近才改变采样坐标。没有冲击时沿用单采样。
+      vec2 uv = vUv;
+      if (uImpact.z > 0.004) {
+        vec2 delta = vUv - uHeatScreen;
+        float radius = length(delta * vec2(uResolution.x / uResolution.y, 1.0));
+        float local = 1.0 - smoothstep(0.04, 0.29, radius);
+        uv += delta * (sin(radius * 104.0 - uTime * 42.0) * 0.14 * local * uImpact.z);
+      }
+      vec4 color = texture2D(tDiffuse, uv);
 
       vec2 q = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
       float d = length(q) / length(vec2(uResolution.x / uResolution.y, 1.0) * 0.5);
+
+      // [ui-audio] 短暂的径向拖影保留准星中心清晰。
+      if (uImpact.y > 0.004) {
+        vec2 ray = (vUv - 0.5) * (0.06 * uImpact.y * d);
+        color.rgb = mix(color.rgb, texture2D(tDiffuse, uv - ray).rgb, 0.45);
+      }
 
       // 色差：红 / 蓝通道反向偏移，越靠边越明显
       if (uChroma > 0.0001) {
@@ -85,6 +107,12 @@ const GradeShader = {
         color.r = texture2D(tDiffuse, vUv + off).r;
         color.b = texture2D(tDiffuse, vUv - off).b;
       }
+
+      // [ui-audio] 线性 HDR 调色；输出仍只做一次色调映射。
+      color.rgb *= uTemperature;
+      float luminance = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+      color.rgb = max(vec3(0.0), mix(vec3(luminance), color.rgb, uSatContrast.x));
+      color.rgb *= 1.0 + (uSatContrast.y - 1.0) * (luminance / (luminance + 0.2) - 0.5);
 
       // 暗角：离画面中心越远越暗
       float vig = 1.0 - uVignette * smoothstep(0.45, 1.05, d);
@@ -111,6 +139,9 @@ const GradeShader = {
         color.rgb += vec3(0.08, 0.85, 1.0) * uShield * (0.2 + 0.8 * edge);
       }
 
+      // [ui-audio] 小幅琥珀色边缘反馈；连续击杀加强，但不遮挡准星。
+      color.rgb += vec3(0.23, 0.078, 0.023) * uImpact.x * edge * edge;
+
       // 死亡：变灰
       if (uDesat > 0.001) {
         float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -121,7 +152,7 @@ const GradeShader = {
       float n = hash(vUv * uResolution + fract(uTime) * 311.7) - 0.5;
       color.rgb *= 1.0 + n * uGrain;
 
-      gl_FragColor = color;
+      gl_FragColor = sRGBTransferOETF(vec4(ACESFilmicToneMapping(color.rgb), color.a)); // [ui-audio]
     }
   `,
 };
@@ -173,13 +204,18 @@ export function createPost({ renderer, scene, camera, quality }) {
 
   let grade = null;
   if (quality.grade) {
-    grade = new ShaderPass(GradeShader);
+    // [ui-audio] 与正式渲染器共用 three.js 的 ACES / sRGB 函数，省掉一轮整屏读写。
+    grade = new ShaderPass(new THREE.RawShaderMaterial({
+      ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms),
+      depthWrite: false, depthTest: false,
+    }));
     grade.name = 'grade';
     composer.addPass(grade);
   }
 
   const output = new OutputPass();
   output.name = 'output';
+  output.enabled = !grade; // [ui-audio] 只有跳过调色时才单独做输出转换。
   composer.addPass(output);
 
   let fxaa = null;
@@ -198,7 +234,10 @@ export function createPost({ renderer, scene, camera, quality }) {
     /** @param {number} dt */
     render(dt) {
       time += dt;
-      if (grade) grade.uniforms.uTime.value = time;
+      if (grade) {
+        grade.uniforms.uTime.value = time;
+        grade.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+      }
       composer.render(dt);
     },
 
@@ -234,10 +273,27 @@ export function createPost({ renderer, scene, camera, quality }) {
       if (v.lowHpRate !== undefined) u.uLowHpRate.value = v.lowHpRate;
     },
 
+    // [ui-audio]
+    setGrade([r, g, b, saturation, contrast, vignette]) {
+      if (!grade) return;
+      const u = grade.uniforms;
+      u.uTemperature.value.set(r, g, b);
+      u.uSatContrast.value.set(saturation, contrast);
+      u.uVignette.value = vignette;
+    },
+
+    setImpact({ pulse, radial, heat, heatX, heatY }) {
+      if (!grade) return;
+      const u = grade.uniforms;
+      u.uImpact.value.set(pulse, radial, heat);
+      u.uHeatScreen.value.set(heatX, heatY);
+    },
+
     /** 白盒对比镜头：关掉泛光与暗角，只保留输出 */
     setPlain(plain) {
       if (bloom) bloom.enabled = !plain;
       if (grade) grade.enabled = !plain;
+      output.enabled = plain || !grade; // [ui-audio]
     },
 
     dispose() {

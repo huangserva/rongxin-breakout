@@ -213,6 +213,13 @@
 .rx-region small, .rx-region span { color: var(--rx-ice); }
 .rx-notice { left: 50%; bottom: 23%; transform: translateX(-50%); max-width: 70vw; }
 .rx-combo { top: 11%; right: 3%; color: #ffd09c; }
+.rx-threat {
+  position: absolute; top: 45%; right: 2%; color: #ffc3a7;
+  font: 800 2em/1 var(--rx-mono);
+  filter: drop-shadow(0 0 4px #050e12);
+}
+.rx-threat:nth-last-child(1) { top: 50%; }
+.rx-threat[data-side="left"] { right: auto; left: 2%; transform: rotate(180deg); }
 #hud-vitals, #hud-dodge, #hud-weapon .arsenal { background: #081b23eb; border-color: var(--rx-border); }
 #hud-vitals .bar, #hud-dodge .bar { transition: transform 170ms ease-out; }
 #hud-vitals .row .after-damage { background: #f1f9fc; transition: transform 350ms 120ms ease-out; }
@@ -223,6 +230,21 @@
   box-shadow: 0 0 3px #07141b;
 }
 #crosshair[data-weapon="slagShotgun"] .ch { visibility: hidden; }
+
+#crosshair[data-weapon="railCannon"]::before {
+  content: ''; position: absolute; width: clamp(22px, 3.2vw, 50px); aspect-ratio: 1;
+  border: 1px dashed #b5f5fec2; border-radius: 50%; transform: translate(-50%, -50%);
+}
+#hud-weapon .arsenal .reload { background: transparent; height: 18px; }
+#hud-weapon .arsenal .reload .bar { display: none; }
+#hud-weapon .arsenal .reload .label { line-height: 18px; color: #d9faff; }
+#hud-weapon .arsenal .reload::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 18px;
+  background: conic-gradient(var(--rx-focus) var(--reload, 0%), #30565d 0);
+  mask: radial-gradient(transparent 50%, #000 55%);
+  border-radius: 50%;
+}
+
 
 body[data-rx-quality="low"] .rx-panel { backdrop-filter: none; }
 body[data-rx-mode="playing"] #game { cursor: crosshair; }

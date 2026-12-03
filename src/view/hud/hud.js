@@ -273,6 +273,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
         reloadShown = reloadKey;
         reloadRow.style.visibility = reloadKey >= 0 ? 'visible' : 'hidden';
         reloadBar.style.transform = `scaleX(${Math.max(0, reloadKey) / 100})`;
+        reloadRow.style.setProperty('--reload', `${Math.max(0, reloadKey)}%`); // [ui-audio]
       }
 
       // ── 轨道炮蓄力进度环：套在准星外圈，蓄满时变亮 ──

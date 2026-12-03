@@ -26,8 +26,12 @@ import { QUALITY } from './view/quality.js';
 import { parseParams } from './params.js';
 // [ui-audio] 菜单和会话负责流程，主循环保留输入、事件与渲染接线。
 import { createSession } from './ui/session.js';
-import { loadSettings } from './ui/settings.js';
+import { loadSettings, saveSettings } from './ui/settings.js';
 import { EVENT } from './sim/events.js';
+import { createLiveMix } from './audio/liveMix.js'; // [ui-audio]
+import { applyHitstop, createHitstop } from './view/fx/impact.js';
+import { UI_AUDIO_SHOTS } from './view/uiAudioShots.js';
+import { createQualityGuard } from './view/qualityGuard.js';
 import {
   resolveShot,
   applyShotScene,
@@ -37,7 +41,7 @@ import {
 } from './view/shots.js';
 
 const params = parseParams(window.location.search);
-const shot = resolveShot(params.shot);
+const shot = resolveShot(params.shot) ?? (Object.hasOwn(UI_AUDIO_SHOTS, params.shot) ? UI_AUDIO_SHOTS[params.shot] : null); // [ui-audio]
 if (params.shot && !shot) {
   console.warn(`[shots] 未知的截图场景：「${params.shot}」`);
 }
@@ -46,7 +50,7 @@ const canvas = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
 // [ui-audio]
 const query = new URLSearchParams(window.location.search);
-const direct = ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert']
+const direct = ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert', 'clean']
   .some((key) => query.has(key));
 const clean = query.has('clean');
 const settings = loadSettings();
@@ -85,9 +89,11 @@ let view;
 let debugHud;
 const audio = createAudio();
 const sfx = createSfx(audio);
-const unlockAudio = () => {
-  if (audio.unlock()) audio.setMasterVolume(settings.master);
-};
+const liveMix = createLiveMix(audio); // [ui-audio]
+const hitstop = createHitstop();
+const qualityGuard = createQualityGuard();
+audio.setVolumes(settings);
+const unlockAudio = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
 
@@ -107,16 +113,23 @@ const session = createSession({
     resetView = true;
   },
   onSettings(key) {
-    if (key === 'quality') setQuality(settings.quality);
+    if (key === 'quality') {
+      qualityGuard.cancel(); // [ui-audio] 明确选择优先于自动降档。
+      setQuality(settings.quality);
+    }
     input.setPreferences(settings);
     view?.setShakeScale?.(settings.shake);
-    audio.setMasterVolume(settings.master);
+    audio.setVolumes(settings); // [ui-audio]
   },
   resetFrame: (next) => {
     accumulator = 0;
+    hitstop.reset(); // [ui-audio]
     if (next === 'menu') resetView = true;
   },
-  sound: () => {}, // [ui-audio] 步骤 9 接入界面音效总线。
+  sound(name) {
+    liveMix.sound(name);
+    if (name === 'victory') view?.celebrate?.(); // [ui-audio]
+  },
 });
 
 try {
@@ -168,7 +181,7 @@ window.addEventListener('resize', syncViewport);
 syncViewport();
 
 // 调试句柄：控制台里可以直接看逻辑层状态
-window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session }; // [ui-audio]
+window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session, liveMix }; // [ui-audio]
 session.ready();
 if (clean) session.ui.setClean(true);
 
@@ -196,7 +209,7 @@ let measureRequest = null;
  */
 window.__shotMeasure = (durationMs = 5000, warmupMs = 1500) =>
   new Promise((resolve) => {
-    measureRequest = { durationMs, warmupMs, samples: [], t0: null, start: null, last: null, resolve };
+    measureRequest = { durationMs, warmupMs, samples: [], cpu: [], t0: null, start: null, last: null, resolve };
   });
 
 function finishMeasure(mr, now) {
@@ -212,6 +225,7 @@ function finishMeasure(mr, now) {
   mr.resolve({
     frames: samples.length,
     avgFrameMs: avg,
+    avgFrameCpuMs: mr.cpu.reduce((sum, value) => sum + value, 0) / Math.max(1, mr.cpu.length), // [ui-audio]
     medianFrameMs: median,
     p99FrameMs: p99,
     worstFrameMs: samples.length > 0 ? samples[samples.length - 1] : 0,
@@ -236,13 +250,14 @@ function finishMeasure(mr, now) {
       bolts: state.bolts.length,
       options: state.options,
     },
-    audio: audio.stats(),
+    audio: { ...audio.stats(), score: liveMix.stats() }, // [ui-audio]
     sfx: { ...sfx.counts },
     report: view.report,
   });
 }
 
 function frame(now) {
+  const cpuStart = measureRequest ? performance.now() : 0; // [ui-audio]
   requestAnimationFrame(frame);
 
   // 每帧核对一次视口：只靠 resize 事件在某些环境（嵌入、模拟器）下会漏
@@ -267,7 +282,8 @@ function frame(now) {
   let frozen = freezeTick !== null && game.getTick() >= freezeTick && !measureLive;
   let steps = 0;
   if (!frozen && session.flow.state === 'playing') { // [ui-audio]
-    accumulator += frameDt * timeScale;
+    // [ui-audio] 只缩放累加时间，模拟持续使用固定步长。旧截图保持相同定帧语义。
+    accumulator += (shot ? frameDt : hitstop.advance(frameDt)) * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
       // 截图场景喂脚本化输入，普通游玩喂真实输入
       if (!session.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample())) break; // [ui-audio]
@@ -302,6 +318,11 @@ function frame(now) {
   }
   view.handleEvents(events, state);
   sfx.handleEvents(events);
+  // [ui-audio] 混音包络与命中停顿独立消费同一批事件。
+  liveMix.events(events);
+  liveMix.update(state, session);
+  if (!shot && session.flow.state === 'playing') applyHitstop(events, hitstop);
+  if (events.some((event) => event.type === EVENT.RESTART)) hud.clear(); // [ui-audio]
   hud.handleEvents(events);
 
   // ── 按刷新率渲染（冻结时特效时间也停住：dt = 0）──
@@ -312,6 +333,15 @@ function frame(now) {
   const alpha = frozen || mode !== 'playing' ? 1 : accumulator / FIXED_DT;
   const renderDt = frozen || mode === 'paused' || mode === 'upgrade'
     ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
+  if (mode === 'playing' && !shot && !direct && !params.quality.forced) {
+    const next = qualityGuard.sample(frameDt, qualityId);
+    if (next) {
+      settings.quality = next;
+      saveSettings(settings);
+      setQuality(next);
+      session.ui.queueNotice(`已自动切换至${QUALITY[next].label}画质`);
+    }
+  }
   const renderState = session.presentation(state, renderDt, aspect, menuState);
   view.render(renderState, alpha, renderDt);
   hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
@@ -358,6 +388,7 @@ function frame(now) {
       finishMeasure(mr, now);
     } else {
       mr.samples.push(now - mr.last);
+      mr.cpu.push(performance.now() - cpuStart); // [ui-audio]
       mr.last = now;
     }
   }

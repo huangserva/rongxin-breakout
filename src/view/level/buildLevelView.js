@@ -172,6 +172,13 @@ export function buildFinishedLevel({ level, materials, props, anisotropy, qualit
       }
     },
 
+    // [ui-audio] 将画质传给已加载的区域和贴花。
+    setQuality(next) {
+      decals.texture.anisotropy = next.anisotropy;
+      decals.texture.needsUpdate = true;
+      for (const hooks of zoneHooks) hooks.setQuality?.(next);
+    },
+
     /** 红色警戒（?redalert=1 预览） */
     setRedAlert(on) {
       for (const hooks of zoneHooks) {

@@ -1,7 +1,7 @@
 /**
  * 音频底座：AudioContext、主音量、动态压缩器、音效缓存与限流。
  *
- *   播放链：音源 → 音量节点 → 主音量（GainNode）→ 动态压缩器 → 输出
+ *   播放链：音源 → 音量节点 → 分轨总线 → 主音量 → 动态压缩器 → 输出
  *
  * 三条硬规则：
  *   1. AudioContext 只在第一次用户点击之后创建并恢复（浏览器的自动播放策略要求）；
@@ -13,6 +13,8 @@
  */
 
 import { AUDIO_SOUNDS, AUDIO_BASE } from './sounds.js';
+// [ui-audio]
+import { BUS_LEVELS, createMixer } from './mixer.js';
 
 /** 同类音效的最小触发间隔（秒） */
 const DEDUPE_SECONDS = 0.03;
@@ -22,10 +24,9 @@ const MAX_VOICES = 24;
 export function createAudio() {
   /** @type {AudioContext|null} */
   let ctx = null;
-  /** @type {GainNode|null} */
-  let master = null;
-  /** @type {DynamicsCompressorNode|null} */
-  let compressor = null;
+  // [ui-audio] 保存尚未解锁时的设置。
+  let mixer = null;
+  const volumes = { ...BUS_LEVELS };
   /** 名字 → AudioBuffer */
   const buffers = new Map();
   /** 正在加载的名字 */
@@ -53,52 +54,53 @@ export function createAudio() {
       return;
     }
     pending.add(name);
+    const context = ctx; // [ui-audio] 忽略已释放上下文的异步结果。
     fetch(AUDIO_BASE + path)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.arrayBuffer();
       })
-      .then((data) => ctx.decodeAudioData(data))
+      .then((data) => context.decodeAudioData(data))
       .then((buffer) => {
+        if (context !== ctx) return;
         buffers.set(name, buffer);
         stats.decoded += 1;
       })
       .catch((err) => {
+        if (context !== ctx) return;
         stats.failed.push(`${path}（${err && err.message ? err.message : err}）`);
       })
-      .finally(() => pending.delete(name));
+      .finally(() => { if (context === ctx) pending.delete(name); });
   }
 
+  // [ui-audio] 复用声音名额，同时释放空间混音链路。
   function prune(now) {
-    if (voices.length === 0) return;
-    voices = voices.filter((v) => v.end > now);
+    let count = 0;
+    for (const voice of voices) {
+      if (voice.end > now) voices[count++] = voice;
+      else voice.release?.();
+    }
+    voices.length = count;
   }
 
-  /**
-   * 搭一条「音量 → 声像 → 主音量」的输出链。
-   * 不需要声像 / 额外增益时直接返回主音量节点（不额外建节点）。
-   * @param {number} [gain] 额外增益（距离衰减）
-   * @param {number} [pan] 声像 -1（左）.. 1（右）
-   * @returns {AudioNode}
-   */
-  function outputChain(gain, pan) {
-    const needGain = Number.isFinite(gain) && Math.abs(gain - 1) > 1e-3;
-    const needPan = Number.isFinite(pan) && Math.abs(pan) > 1e-3 && typeof ctx.createStereoPanner === 'function';
-    if (!needGain && !needPan) return master;
-    let node = master;
-    if (needPan) {
+  function outputChain(gain, pan, bus) {
+    let node = mixer.inputs[bus] ?? mixer.inputs.effects;
+    const links = [];
+    if (Number.isFinite(pan) && Math.abs(pan) > 1e-3 && ctx.createStereoPanner) {
       const panner = ctx.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, pan));
       panner.connect(node);
+      links.push(panner);
       node = panner;
     }
-    if (needGain) {
-      const g = ctx.createGain();
-      g.gain.value = Math.max(0, Math.min(2, gain));
-      g.connect(node);
-      node = g;
+    if (Number.isFinite(gain) && Math.abs(gain - 1) > 1e-3) {
+      const attenuator = ctx.createGain();
+      attenuator.gain.value = Math.max(0, Math.min(2, gain));
+      attenuator.connect(node);
+      links.push(attenuator);
+      node = attenuator;
     }
-    return node;
+    return { node, release: () => links.forEach((link) => link.disconnect()) };
   }
 
   /**
@@ -107,7 +109,7 @@ export function createAudio() {
    * @param {number} duration 这一声会持续多久（秒）
    * @returns {boolean} 允许播放时为 true
    */
-  function admit(key, duration) {
+  function admit(key, duration, bus) { // [ui-audio]
     if (!ctx) return false;
     const now = ctx.currentTime;
     prune(now);
@@ -116,14 +118,15 @@ export function createAudio() {
       stats.deduped += 1;
       return false;
     }
-    if (voices.length >= MAX_VOICES) {
+    if (voices.length >= (bus === 'effects' ? MAX_VOICES - 3 : MAX_VOICES)) {
       stats.droppedByLimit += 1;
       return false;
     }
     lastPlayed.set(key, now);
-    voices.push({ end: now + duration + 0.02 });
+    const voice = { end: now + duration + 0.02, release: null };
+    voices.push(voice);
     stats.played += 1;
-    return true;
+    return voice;
   }
 
   return {
@@ -133,17 +136,7 @@ export function createAudio() {
         const Ctor = window.AudioContext || window.webkitAudioContext;
         if (!Ctor) return false;
         ctx = new Ctor();
-        master = ctx.createGain();
-        master.gain.value = 0.85;
-        compressor = ctx.createDynamicsCompressor();
-        // 阈值压低、比率偏高：连射时十几发叠在一起也不会爆音
-        compressor.threshold.value = -16;
-        compressor.knee.value = 12;
-        compressor.ratio.value = 6;
-        compressor.attack.value = 0.003;
-        compressor.release.value = 0.18;
-        master.connect(compressor);
-        compressor.connect(ctx.destination);
+        mixer = createMixer(ctx, volumes); // [ui-audio]
         for (const name of Object.keys(AUDIO_SOUNDS)) load(name);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -161,13 +154,22 @@ export function createAudio() {
     },
 
     get output() {
-      return master;
+      return mixer?.master ?? null;
     },
 
-    /** 主音量 0..1 */
-    setMasterVolume(v) {
-      if (master) master.gain.value = Math.min(1, Math.max(0, v));
+    // [ui-audio] 保留旧调用入口，同时支持预设三条分轨。
+    setMasterVolume(value) { this.setVolumes({ master: value }); },
+
+    setVolumes(values) {
+      for (const name of Object.keys(volumes)) {
+        if (Number.isFinite(values[name])) volumes[name] = Math.min(1, Math.max(0, values[name]));
+      }
+      mixer?.setVolumes(volumes);
     },
+
+    bus(name) { return mixer?.inputs[name]; },
+    duck(explosion) { mixer?.duck(explosion); },
+    update() { if (ctx) prune(ctx.currentTime); },
 
     /**
      * 播放一个缓存里的音效文件。
@@ -190,7 +192,10 @@ export function createAudio() {
       }
       const pitch = o.pitch ?? 1;
       const delay = o.delay ?? 0;
-      if (!admit(name, buffer.duration / Math.max(0.2, pitch))) return false;
+      // [ui-audio] 延迟播放也占用名额，直到文件播放结束。
+      const bus = o.bus ?? 'effects';
+      const voice = admit(name, delay + buffer.duration / Math.max(0.2, pitch), bus);
+      if (!voice) return false;
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -198,7 +203,10 @@ export function createAudio() {
       const gain = ctx.createGain();
       gain.gain.value = o.volume ?? 1;
       source.connect(gain);
-      gain.connect(outputChain(o.gain, o.pan));
+      const output = outputChain(o.gain, o.pan, bus);
+      voice.release = output.release;
+      gain.connect(output.node);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
       source.start(ctx.currentTime + delay);
       return true;
     },
@@ -215,8 +223,12 @@ export function createAudio() {
      */
     synth(key, duration, fn, o = {}) {
       if (!ctx || ctx.state !== 'running') return false;
-      if (!admit(`synth:${key}`, duration)) return false;
-      fn(ctx, outputChain(o.gain, o.pan), ctx.currentTime);
+      const bus = o.bus ?? 'effects'; // [ui-audio]
+      const voice = admit(`synth:${bus}:${key}`, duration, bus);
+      if (!voice) return false;
+      const output = outputChain(o.gain, o.pan, bus);
+      voice.release = output.release;
+      fn(ctx, output.node, ctx.currentTime);
       return true;
     },
 
@@ -234,6 +246,7 @@ export function createAudio() {
         state: ctx ? ctx.state : 'none',
         voices: voices.length,
         pending: pending.size,
+        volumes: { ...volumes }, // [ui-audio]
       };
     },
 
@@ -245,7 +258,9 @@ export function createAudio() {
       buffers.clear();
       pending.clear();
       lastPlayed.clear();
+      for (const voice of voices) voice.release?.(); // [ui-audio]
       voices = [];
+      mixer = null;
     },
   };
 }

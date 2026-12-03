@@ -67,13 +67,15 @@ export function createInterface({ settings, records, action, onSetting, sound })
   hud.className = 'rx-overlay';
   hud.innerHTML = `<div class="rx-objective"><span></span><small></small></div>
     <div class="rx-region" hidden><small></small><strong></strong><span></span></div>
-    <div class="rx-notice" hidden></div><div class="rx-combo" hidden></div>`;
+    <div class="rx-notice" hidden></div><div class="rx-combo" hidden></div>
+    <div class="rx-threat" hidden aria-hidden="true">›</div><div class="rx-threat" hidden aria-hidden="true">›</div>`;
   document.body.append(hud, layer);
   const objective = hud.querySelector('.rx-objective span');
   const objectiveInfo = hud.querySelector('.rx-objective small');
   const region = hud.querySelector('.rx-region');
   const notice = hud.querySelector('.rx-notice');
   const combo = hud.querySelector('.rx-combo');
+  const arrows = [...hud.querySelectorAll('.rx-threat')];
   const combat = ['crosshair', 'hud-damage', 'hud-weapon', 'hud-vitals', 'hud-dodge', 'hud-arcs']
     .map((id) => document.getElementById(id));
 
@@ -175,7 +177,7 @@ export function createInterface({ settings, records, action, onSetting, sound })
   function render() {
     layer.dataset.mode = mode;
     document.body.dataset.rxMode = mode;
-    layer.hidden = clean || mode === 'playing' || mode === 'upgrade';
+    layer.hidden = mode === 'playing' || mode === 'upgrade';
     const hideHud = clean || mode !== 'playing';
     hud.hidden = hideHud;
     combat.forEach((element) => { element.hidden = hideHud; });
@@ -277,6 +279,22 @@ export function createInterface({ settings, records, action, onSetting, sound })
       text(objectiveInfo, `敌人 ${wave?.remaining ?? state.aliveEnemies}`);
       combo.hidden = streak < 2;
       if (streak >= 2) text(combo, `连杀 ×${streak}`);
+      let arrowIndex = 0;
+      if (state.aliveEnemies > 0 && state.aliveEnemies <= arrows.length) {
+        const { x, z, yaw } = state.player;
+        for (const enemy of state.entities) {
+          if (!enemy.alive || enemy.faction !== 'enemy' || arrowIndex >= arrows.length) continue;
+          const dx = enemy.x - x;
+          const dz = enemy.z - z;
+          const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+          const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+          if (Math.abs(Math.atan2(right, forward)) < 0.65) continue;
+          const arrow = arrows[arrowIndex++];
+          arrow.dataset.side = right < 0 ? 'left' : 'right';
+          arrow.hidden = false;
+        }
+      }
+      for (; arrowIndex < arrows.length; arrowIndex++) arrows[arrowIndex].hidden = true;
       if (cardTime > 0) {
         cardTime -= dt;
         if (cardTime <= 0) region.hidden = true;

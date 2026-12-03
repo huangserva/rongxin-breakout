@@ -64,7 +64,7 @@ export const QUALITY = {
     pixelRatioMax: 2,
     shadowMapSize: 2048,
     shadowRange: 50,
-    bloom: { strength: 0.6, radius: 0.4, threshold: 0.9, resolutionScale: 1 },
+    bloom: { strength: 0.6, radius: 0.4, threshold: 0.9, resolutionScale: 0.55 }, // [ui-audio] 泛光低分辨率计算；主场景保留原分辨率。
     msaaSamples: 0,
     fxaa: true,
     grade: true,

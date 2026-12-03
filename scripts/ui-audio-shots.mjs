@@ -48,10 +48,12 @@ export async function captureUiAudio(step, argv) {
   await mkdir(join(root, '.tmp'), { recursive: true });
   const profile = await mkdtemp(join(root, '.tmp/ui-audio-chrome-'));
   const server = staticServer();
+  const perfOnly = argv.includes('--perf-only');
+  const uncapped = argv.includes('--uncapped');
   const checks = [];
   const messages = [];
   let browser;
-  const report = { machine: cpus()[0]?.model, arch: arch(), viewport: fhd, checks, messages };
+  const report = { machine: cpus()[0]?.model, arch: arch(), viewport: fhd, timing: uncapped ? 'uncapped' : 'vsync', checks, messages };
   try {
     await new Promise((done, reject) => {
       server.once('error', reject);
@@ -64,10 +66,12 @@ export async function captureUiAudio(step, argv) {
       args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run',
         '--window-size=1920,1080', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
         '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
+        ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
         `--disk-cache-dir=${join(profile, 'cache')}`],
       env: { ...process.env, TMPDIR: profile },
     });
     const page = await browser.newPage();
+    page.on('console', (entry) => { if (entry.type() === 'error') messages.push(entry.text()); });
     page.on('pageerror', (error) => messages.push(`页面错误：${error.message}`));
     page.on('response', (response) => {
       if (response.status() >= 400) messages.push(`请求失败：${response.status()} ${new URL(response.url()).pathname}`);
@@ -107,7 +111,7 @@ export async function captureUiAudio(step, argv) {
       if (save) await page.screenshot({ path: join(out, `ui-audio-${name}.png`) });
     };
 
-    if (step === 8 || !argv.includes('--grades-only')) {
+    if (step === 8 || argv.includes('--with-ui')) {
       await load();
       await waitMode('menu');
       await bitmap('main-menu');
@@ -162,7 +166,9 @@ export async function captureUiAudio(step, argv) {
       await click('back');
       assert.equal(await page.$eval('#rx-title', (title) => title.textContent), '行动暂停');
 
-      await load('?zone=C&spawn=0');
+      await click('resume');
+      await lock();
+      await waitMode('playing');
       await page.evaluate(() => {
         const { game, ui } = window.__rongxin;
         game.teleport(1, -87, Math.PI - 0.36);
@@ -172,14 +178,144 @@ export async function captureUiAudio(step, argv) {
       await waitMode('victory');
       await delay(500);
       await bitmap('result');
+      await click('menu');
+      await waitMode('menu');
+      assert.match(await page.$eval('.rx-record strong', (element) => element.textContent), /05:22/);
     }
 
     if (step === 9) {
-      report.performance = [];
-      for (const [label, scene] of [['a', 'a-overview'], ['b', 'b-overview'], ['c', 'c-redalert']]) {
+      if (!perfOnly && !argv.includes('--grades-only')) {
+        await load();
+        await waitMode('menu');
+        await click('settings');
+        await page.waitForFunction(() => window.__rongxin.audio.stats().decoded >= 30);
+        await page.waitForFunction(() => window.__rongxin.liveMix.stats().mode === 'menu');
+        const audioStats = await page.evaluate(() => {
+          const { audio, liveMix } = window.__rongxin;
+          const input = document.querySelector('[data-setting="music"]');
+          input.value = '0.32';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return { ...audio.stats(), score: liveMix.stats() };
+        });
+        assert.equal(audioStats.volumes.music, 0.32);
+        assert.equal(audioStats.state, 'running');
+        assert.equal(audioStats.failed.length, 0);
+        assert.ok(audioStats.played > 0);
+        await click('back');
+        report.audio = audioStats;
+        await click('start');
+        await lock();
+        await waitMode('playing');
+        await page.evaluate(() => window.__rongxin.ui.setBossBar('调试阶段', 0.5, 2));
+        await page.waitForFunction(() => window.__rongxin.liveMix.stats().mode === 'boss2');
+        report.audio.bossScore = await page.evaluate(() => window.__rongxin.liveMix.stats());
+        await unlock();
+      }
+
+      if (!perfOnly) for (const [label, scene] of [
+        ['grade-a', 'a-overview'], ['grade-b', 'b-overview'], ['grade-c', 'c-redalert'],
+        ['compare-low', 'a-overview-low'], ['compare-whitebox', 'a-overview-whitebox'],
+        ['pulse-heat', 'pulse-explode'],
+      ]) {
         await load(`?shot=${scene}&fx=high&clean=1`);
         await page.waitForFunction(() => window.__shotReady === true);
-        await bitmap(`grade-${label}`);
+        await bitmap(label);
+        const pixels = await page.evaluate(async () => (await window.__shotMeasure(120, 60)).pixels);
+        checks.at(-1).pixels = pixels;
+      }
+
+      if (argv.includes('--profile')) {
+        report.profile = [];
+        await load('?shot=ui-audio-load-a&fx=high');
+        await page.waitForFunction(() => window.__shotReady === true);
+        for (const feature of ['base', 'bloom', 'shadows', 'grading', 'fxaa', 'fx', 'lights', 'enemies', 'hud']) {
+          const stats = await page.evaluate(async (key) => {
+            const { view } = window.__rongxin;
+            const passes = view.debugPasses();
+            const undo = [];
+            if (key === 'bloom') { passes.bloom.enabled = false; undo.push(() => { passes.bloom.enabled = true; }); }
+            if (key === 'shadows') { view.renderer.shadowMap.enabled = false; undo.push(() => { view.renderer.shadowMap.enabled = true; }); }
+            if (key === 'grading') {
+              passes.grade.enabled = false; passes.output.enabled = true;
+              undo.push(() => { passes.grade.enabled = true; passes.output.enabled = false; });
+            }
+            if (key === 'fxaa') { passes.fxaa.enabled = false; undo.push(() => { passes.fxaa.enabled = true; }); }
+            if (['fx', 'lights', 'enemies'].includes(key)) {
+              view.scene.traverse((object) => {
+                const name = object.name;
+                const match = key === 'lights' ? object.isPointLight || object.isSpotLight
+                  : key === 'enemies' ? /^enemy:(drone|gunner|roller)/.test(name)
+                  : /particles|dust|shafts|sparks|steam|heatHaze/i.test(name);
+                if (match && object.visible) {
+                  const affected = key === 'enemies' ? [] : [object];
+                  if (key === 'enemies') object.traverse((node) => { if (node.isMesh) affected.push(node); });
+                  for (const node of affected) {
+                    node.layers.disable(0);
+                    undo.push(() => node.layers.enable(0));
+                  }
+                }
+              });
+            }
+            if (key === 'hud') {
+              document.body.classList.add('rx-profile-no-hud');
+              const style = document.createElement('style');
+              style.textContent = '.rx-profile-no-hud :is(.rx-overlay,#hud-weapon,#hud-vitals,#hud-dodge,#hud-damage,#hud-arcs,#crosshair){visibility:hidden}';
+              document.head.appendChild(style);
+              undo.push(() => style.remove());
+            }
+            try {
+              const m = await window.__shotMeasure(1800, 700);
+              return { averageMs: m.avgFrameMs, p99Ms: m.p99FrameMs, cpuMs: m.avgFrameCpuMs, calls: m.drawCalls };
+            } finally { for (const restore of undo) restore(); }
+          }, feature);
+          report.profile.push({ feature, ...stats });
+          console.log(`· 性能对照 ${feature}：${stats.averageMs.toFixed(2)} ms，CPU 提交 ${stats.cpuMs.toFixed(2)} ms，${stats.calls} 次绘制`);
+        }
+      }
+
+      report.performance = [];
+      for (const zone of argv.includes('--profile') ? [] : ['a', 'b', 'c']) {
+        await load(`?shot=ui-audio-load-${zone}&fx=high`);
+        await page.waitForFunction(() => window.__shotReady === true);
+        const stats = await page.evaluate(async () => {
+          const start = window.__rongxin.game.getState();
+          const first = { ...window.__rongxin.view.renderer.info.memory };
+          const measured = await window.__shotMeasure(5000, 1600);
+          const last = { ...window.__rongxin.view.renderer.info.memory };
+          return {
+            startEnemies: start.aliveEnemies, endEnemies: measured.sim.aliveEnemies, first, last,
+            width: measured.pixels.width, height: measured.pixels.height,
+            avgMs: measured.avgFrameMs, cpuMs: measured.avgFrameCpuMs, p99Ms: measured.p99FrameMs, medianMs: measured.medianFrameMs,
+            frames: measured.frames, renderer: measured.renderer, calls: measured.drawCalls,
+            shadowCalls: measured.shadowDrawCalls, sceneCalls: measured.sceneDrawCalls,
+            fps: 1000 / measured.avgFrameMs,
+          };
+        });
+        report.performance.push({ zone: zone.toUpperCase(), ...stats });
+        console.log(`· ${zone.toUpperCase()} 区 1080p 高画质 ${stats.fps.toFixed(1)} FPS，P99 ${stats.p99Ms.toFixed(1)} ms，存活敌人 ${stats.startEnemies} → ${stats.endEnemies}`);
+      }
+      if (!perfOnly || argv.includes('--sustain')) {
+        await load('?shot=ui-audio-load-b&fx=high&clean=1');
+        await page.waitForFunction(() => window.__shotReady === true);
+        report.sustain = await page.evaluate(async () => {
+          const { game, view, shot } = window.__rongxin;
+          const dt = 1 / 60;
+          const readings = [];
+          for (let minute = 1; minute <= 10; minute++) {
+            game.restart();
+            game.teleport(shot.x, shot.z, shot.yaw);
+            for (const enemy of shot.enemies) game.spawnEnemy(enemy.kind, enemy.x, enemy.z, { ready: true });
+            for (let elapsed = 0; elapsed < 3600; elapsed += 60) {
+              for (let i = 0; i < 60; i++) {
+                game.step(dt, { fire: true, aimYaw: shot.yaw, aimPitch: shot.pitch });
+              }
+              await new Promise(requestAnimationFrame);
+            }
+            readings.push({ minute, ...view.renderer.info.memory, programs: view.renderer.info.programs.length });
+          }
+          return { acceleratedMinutes: 10, readings };
+        });
+        console.log('· 十分钟固定步长压力与资源计数已完成');
       }
     }
     assert.deepEqual(messages, []);
@@ -190,7 +326,7 @@ export async function captureUiAudio(step, argv) {
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
       await rm(profile, { recursive: true, force: true });
-      await writeFile(join(out, `ui-audio-step${step}-report.json`), `${JSON.stringify(report, null, 2)}\n`);
+      await writeFile(join(out, `ui-audio-step${step}${argv.includes('--profile') ? '-profile' : uncapped ? '-uncapped' : ''}-report.json`), `${JSON.stringify(report, null, 2)}\n`);
     }
   }
 }

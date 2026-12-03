@@ -1,0 +1,344 @@
+{
+  "machine": "Apple M2",
+  "arch": "arm64",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "timing": "vsync",
+  "checks": [
+    {
+      "name": "main-menu",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "menu"
+    },
+    {
+      "name": "main-menu-720",
+      "overflow": [],
+      "overlap": [],
+      "width": 1280,
+      "height": 720,
+      "mode": "menu"
+    },
+    {
+      "name": "main-menu-1440",
+      "overflow": [],
+      "overlap": [],
+      "width": 2560,
+      "height": 1440,
+      "mode": "menu"
+    },
+    {
+      "name": "settings-1440",
+      "overflow": [],
+      "overlap": [],
+      "width": 2560,
+      "height": 1440,
+      "mode": "menu"
+    },
+    {
+      "name": "settings",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "menu"
+    },
+    {
+      "name": "pause",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "paused"
+    },
+    {
+      "name": "hud-720",
+      "overflow": [],
+      "overlap": [],
+      "width": 1280,
+      "height": 720,
+      "mode": "playing"
+    },
+    {
+      "name": "death",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "death"
+    },
+    {
+      "name": "result",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "victory"
+    },
+    {
+      "name": "grade-a",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.3050640640424814,
+        "darkRatio": 0.00982349537037037,
+        "overRatio": 0.0018812692901234568
+      }
+    },
+    {
+      "name": "grade-b",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.1745835654070023,
+        "darkRatio": 0.20174575617283952,
+        "overRatio": 0
+      }
+    },
+    {
+      "name": "grade-c",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.155686267210837,
+        "darkRatio": 0.06857253086419753,
+        "overRatio": 0
+      }
+    },
+    {
+      "name": "compare-low",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.22285470367159338,
+        "darkRatio": 0.0850708912037037,
+        "overRatio": 0
+      }
+    },
+    {
+      "name": "compare-whitebox",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.2197011437690806,
+        "darkRatio": 0,
+        "overRatio": 0
+      }
+    },
+    {
+      "name": "pulse-heat",
+      "overflow": [],
+      "overlap": [],
+      "width": 1920,
+      "height": 1080,
+      "mode": "playing",
+      "pixels": {
+        "width": 1920,
+        "height": 1080,
+        "avgLuma": 0.31415957339092687,
+        "darkRatio": 0.0072280092592592595,
+        "overRatio": 0.0024527391975308643
+      }
+    }
+  ],
+  "messages": [],
+  "audio": {
+    "unlocked": true,
+    "decoded": 45,
+    "failed": [],
+    "played": 2,
+    "deduped": 0,
+    "droppedByLimit": 0,
+    "skippedNotReady": 0,
+    "state": "running",
+    "voices": 2,
+    "pending": 0,
+    "volumes": {
+      "master": 0.85,
+      "music": 0.32,
+      "effects": 0.85,
+      "interface": 0.7
+    },
+    "score": {
+      "mode": "menu",
+      "zone": "A",
+      "bars": 1
+    },
+    "bossScore": {
+      "mode": "boss2",
+      "zone": "A",
+      "bars": 2
+    }
+  },
+  "performance": [
+    {
+      "zone": "A",
+      "startEnemies": 14,
+      "endEnemies": 13,
+      "first": {
+        "geometries": 196,
+        "textures": 118
+      },
+      "last": {
+        "geometries": 201,
+        "textures": 118
+      },
+      "width": 1920,
+      "height": 1080,
+      "avgMs": 16.666000000000018,
+      "cpuMs": 3.6373333340883254,
+      "p99Ms": 16.800000000000182,
+      "medianMs": 16.699999999999818,
+      "frames": 300,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "calls": 339,
+      "shadowCalls": 74,
+      "sceneCalls": 250,
+      "fps": 60.002400096003775
+    },
+    {
+      "zone": "B",
+      "startEnemies": 14,
+      "endEnemies": 13,
+      "first": {
+        "geometries": 156,
+        "textures": 113
+      },
+      "last": {
+        "geometries": 162,
+        "textures": 113
+      },
+      "width": 1920,
+      "height": 1080,
+      "avgMs": 16.665666666666674,
+      "cpuMs": 2.8183333319425583,
+      "p99Ms": 16.800000000000182,
+      "medianMs": 16.699999999999818,
+      "frames": 300,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "calls": 300,
+      "shadowCalls": 82,
+      "sceneCalls": 203,
+      "fps": 60.003600216012934
+    },
+    {
+      "zone": "C",
+      "startEnemies": 14,
+      "endEnemies": 13,
+      "first": {
+        "geometries": 109,
+        "textures": 106
+      },
+      "last": {
+        "geometries": 124,
+        "textures": 107
+      },
+      "width": 1920,
+      "height": 1080,
+      "avgMs": 16.666000000000015,
+      "cpuMs": 2.856333336234093,
+      "p99Ms": 16.800000000000182,
+      "medianMs": 16.699999999999818,
+      "frames": 300,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+      "calls": 158,
+      "shadowCalls": 0,
+      "sceneCalls": 143,
+      "fps": 60.00240009600379
+    }
+  ],
+  "sustain": {
+    "acceleratedMinutes": 10,
+    "readings": [
+      {
+        "minute": 1,
+        "geometries": 166,
+        "textures": 113,
+        "programs": 50
+      },
+      {
+        "minute": 2,
+        "geometries": 166,
+        "textures": 113,
+        "programs": 50
+      },
+      {
+        "minute": 3,
+        "geometries": 166,
+        "textures": 113,
+        "programs": 50
+      },
+      {
+        "minute": 4,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 5,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 6,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 7,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 8,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 9,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      },
+      {
+        "minute": 10,
+        "geometries": 168,
+        "textures": 113,
+        "programs": 51
+      }
+    ]
+  }
+}

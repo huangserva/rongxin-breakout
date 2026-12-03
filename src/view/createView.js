@@ -18,6 +18,7 @@ import { createEnvironment } from './render/environment.js';
 import { createLighting } from './render/lighting.js';
 import { createVolumetrics } from './render/volumetrics.js';
 import { createPost } from './render/post.js';
+import { createZoneGrade } from './render/zoneGrade.js'; // [ui-audio]
 import { loadAssets } from './assets/loader.js';
 import { createMaterialLibrary } from './materials/library.js';
 import { createPropFactory } from './level/props.js';
@@ -302,6 +303,7 @@ export async function createView(canvas, level, options = {}) {
 
   /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 */
   const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0 };
+  const zoneGrade = createZoneGrade(); // [ui-audio]
 
   // ── 环境、灯光、体积感、后期 ──
   const environment = createEnvironment({ renderer, scene, assets });
@@ -327,6 +329,7 @@ export async function createView(canvas, level, options = {}) {
     scene: { calls: 0, triangles: 0 },
   };
   const shadowMap = renderer.shadowMap;
+  shadowMap.autoUpdate = false; // [ui-audio] 使用受控刷新节奏。
   const baseShadowRender = shadowMap.render.bind(shadowMap);
   shadowMap.render = (...args) => {
     const c0 = renderer.info.render.calls;
@@ -367,6 +370,9 @@ export async function createView(canvas, level, options = {}) {
   let viewportWidth = 1; // [ui-audio]
   let shakeScale = 1;
   let gateIsOpen = false;
+  let shadowElapsed = 1; // [ui-audio]
+  let shadowDirty = true;
+  const shadowFocus = new THREE.Vector3(Infinity, 0, Infinity);
   let redAlert = false;
   let pixelRatio = 1;
   /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
@@ -425,6 +431,7 @@ export async function createView(canvas, level, options = {}) {
       });
 
       const focus = playerView.group.position;
+      if (currentZone.id !== state.zone.id) shadowDirty = true; // [ui-audio]
       currentZone = state.zone;
 
       // 第一帧直接落到当前区域，不做淡入
@@ -436,6 +443,14 @@ export async function createView(canvas, level, options = {}) {
 
       environment.update(dt, state.zone, camera.position);
       lighting.update(dt, state.zone, focus, environment.current);
+      // [ui-audio] 阴影贴图最多每 1/30 秒更新一次；区域、闸门与大幅位移立即重绘。
+      shadowElapsed += dt;
+      if (shadowDirty || shadowElapsed >= 1 / 30 - 1e-4 || focus.distanceToSquared(shadowFocus) > 1) {
+        shadowMap.needsUpdate = true;
+        shadowElapsed = 0;
+        shadowDirty = false;
+        shadowFocus.copy(focus);
+      }
 
       const key = environment.current.keyColor;
       volumetrics.setDustColor(key[0], key[1], key[2]);
@@ -444,6 +459,7 @@ export async function createView(canvas, level, options = {}) {
       // 各区域的动态部分（熔液流动、蒸汽、火星、灯带……）
       levelView.update(dt);
 
+      zoneGrade.update(post, state.zone.id, camera, dt, quality.id, shakeScale); // [ui-audio]
       post.render(dt);
     },
 
@@ -466,7 +482,16 @@ export async function createView(canvas, level, options = {}) {
       volumetrics.dispose();
       post.dispose();
       quality = next;
+      levelView.setQuality(next);
+      for (const textures of Object.values(assets.textures)) {
+        for (const texture of Object.values(textures)) {
+          if (!texture) continue;
+          texture.anisotropy = next.anisotropy;
+          texture.needsUpdate = true;
+        }
+      }
       renderer.shadowMap.enabled = quality.shadowMapSize > 0;
+      shadowDirty = true;
       lighting = createLighting({ scene, quality });
       lighting.setRedAlert(redAlert);
       lighting.setZoneNow(currentZone);
@@ -480,11 +505,13 @@ export async function createView(canvas, level, options = {}) {
     },
 
     setShakeScale(value) { shakeScale = value; }, // [ui-audio]
+    celebrate() { cameraKick.shake(0.82); },
 
     /** 闸门状态变化时同步显示 */
     setGate(id, open) {
       levelView.setGate(id, open);
       gateIsOpen = open; // [ui-audio]
+      shadowDirty = true;
       lighting.setGateOpen(open);
     },
 
@@ -495,6 +522,7 @@ export async function createView(canvas, level, options = {}) {
     setRedAlert(on) {
       const flag = on === true;
       redAlert = flag; // [ui-audio]
+      zoneGrade.setAlert(flag);
       lighting.setRedAlert(flag);
       environment.setRedAlert(flag);
       volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
@@ -505,6 +533,7 @@ export async function createView(canvas, level, options = {}) {
     /** C 区立柱的残骸形态（逻辑层状态切换时通知） */
     setPillarsDown(on) {
       levelView.setPillarsDown(on === true);
+      shadowDirty = true; // [ui-audio]
     },
 
     /**
@@ -513,6 +542,7 @@ export async function createView(canvas, level, options = {}) {
      * @param {object} state
      */
     handleEvents(events, state) {
+      zoneGrade.events(events, state); // [ui-audio]
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === EVENT.FIRE) {
@@ -604,6 +634,7 @@ export async function createView(canvas, level, options = {}) {
 
     /** 调试用：只读访问场景图（性能诊断脚本逐个隐藏对象测帧时间用，不参与正常渲染） */
     debugScene: () => scene,
+    debugPasses: () => post.passes, // [ui-audio] 本机逐通道性能对照。
 
     lightCounts() {
       const accents = lighting.activeCounts();

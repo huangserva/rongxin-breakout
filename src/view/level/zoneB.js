@@ -14,7 +14,7 @@
  *   - 热浪：池面上方 4 片交叉的上升噪声片（加色混合）；
  *   - 火星：从池面飘升的橙色火星（固定容量的对象池）；
  *   - 蒸汽：4 个蒸汽口间歇喷出的蒸汽（固定容量的对象池）。
- * 低档位：熔池退回静态自发光材质，热浪不建，火星 / 蒸汽容量按 B_SPARK_CAP / B_STEAM_CAP 减少。
+ * 低档位：熔池退回静态自发光材质，热浪隐藏，火星与蒸汽按档位降低发射率。 // [ui-audio]
  *
  * 性能：静态几何全部进 StaticBatcher 按材质合并；动态部分只有几个 uniform 和两个固定容量的点云。
  */
@@ -301,8 +301,6 @@ function takeSlot(pool) {
  */
 export function buildZoneB({ level, materials, props, decals, report, quality, assets }) {
   const batch = new StaticBatcher();
-  const tier = tierOf(quality);
-  const lowTier = tier === 'low';
 
   /** 自己建的材质 / 贴图，dispose 时统一释放 */
   const ownMaterials = [];
@@ -737,13 +735,14 @@ export function buildZoneB({ level, materials, props, decals, report, quality, a
   let lavaUniforms = null;
   /** @type {object|null} */
   let hazeUniforms = null;
-  if (lowTier || !lavaMap || !noise) {
-    // 低档位（或贴图没加载成功）：退回静态自发光材质，不建着色器
-    batch.add(materials.textured('lava', { emissiveIntensity: 2.0 }), lavaGeometry, null, false);
-    // 上面的 batch 已经 build 过，这里重新收集一次
-    const fallback = batch.build({ name: 'zoneB-lava' });
-    group.add(fallback);
-  } else {
+  // [ui-audio] 两种熔池共用几何体，切画质时只切可见性。
+  const fallback = new THREE.Mesh(lavaGeometry, materials.textured('lava', { emissiveIntensity: 2.0 }));
+  fallback.name = 'zoneB-lava';
+  fallback.matrixAutoUpdate = false;
+  group.add(fallback);
+  let lavaMesh;
+  const haze = [];
+  if (lavaMap && noise) {
     lavaUniforms = {
       uMap: { value: lavaMap },
       uNoise: { value: noise },
@@ -760,7 +759,7 @@ export function buildZoneB({ level, materials, props, decals, report, quality, a
       fog: false,
     });
     ownMaterials.push(lavaMaterial);
-    const lavaMesh = new THREE.Mesh(lavaGeometry, lavaMaterial);
+    lavaMesh = new THREE.Mesh(lavaGeometry, lavaMaterial);
     lavaMesh.name = 'zoneB:lava';
     lavaMesh.matrixAutoUpdate = false;
     group.add(lavaMesh);
@@ -798,13 +797,14 @@ export function buildZoneB({ level, materials, props, decals, report, quality, a
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       group.add(mesh);
+      haze.push(mesh);
     }
   }
 
   // ── 火星：从池面飘升（固定容量的对象池）──
   const rand = makeRand(20261205);
   const sparkMap = assets && assets.fx ? assets.fx.star || assets.fx.glow : null;
-  const sparkCap = B_SPARK_CAP[tier] ?? B_SPARK_CAP.high;
+  const sparkCap = B_SPARK_CAP.high; // [ui-audio]
   let sparks = null;
   if (sparkCap > 0 && sparkMap) {
     sparks = createParticlePool({
@@ -822,7 +822,7 @@ export function buildZoneB({ level, materials, props, decals, report, quality, a
 
   // ── 蒸汽：4 个蒸汽口间歇喷出（固定容量的对象池）──
   const steamMap = assets && assets.fx ? assets.fx.smoke03 || assets.fx.smoke : null;
-  const steamCap = B_STEAM_CAP[tier] ?? B_STEAM_CAP.high;
+  const steamCap = B_STEAM_CAP.high; // [ui-audio]
   let steam = null;
   /** 每个蒸汽口的发射器：位置、朝房间内的方向、周期 / 相位 / 喷发时长、发射累计 */
   const emitters = B_STEAM_VENTS.map((spec) => {
@@ -940,10 +940,28 @@ export function buildZoneB({ level, materials, props, decals, report, quality, a
     time += dt;
     if (lavaUniforms) lavaUniforms.uTime.value = time;
     if (hazeUniforms) hazeUniforms.uTime.value = time;
-    if (sparks) updateSparks(dt);
-    if (steam) updateSteam(dt);
+    if (sparks?.points.visible) updateSparks(dt);
+    if (steam?.points.visible) updateSteam(dt);
   }
 
+  // [ui-audio] 可见性与发射率同帧切换。
+  function setQuality(next) {
+    const tier = tierOf(next);
+    fallback.visible = !lavaMesh || tier === 'low';
+    if (lavaMesh) lavaMesh.visible = !fallback.visible;
+    for (const mesh of haze) mesh.visible = tier === 'high';
+    if (sparks) {
+      sparks.points.visible = B_SPARK_CAP[tier] > 0;
+      sparks.rate = B_SPARK_CAP[tier] / 2.4;
+    }
+    if (steam) {
+      steam.points.visible = B_STEAM_CAP[tier] > 0;
+      for (const emitter of emitters) emitter.rate = B_STEAM_CAP[tier] / (emitters.length * emitter.burst) * 1.5;
+    }
+  }
+
+  setQuality(quality);
+  group.userData.setQuality = setQuality;
   group.userData.update = update;
   group.userData.dispose = () => {
     for (const material of ownMaterials) material.dispose();
