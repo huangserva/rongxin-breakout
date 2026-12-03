@@ -23,6 +23,11 @@ import { createAudio } from './audio/audio.js';
 import { createSfx } from './audio/sfx.js';
 import { QUALITY } from './view/quality.js';
 import { parseParams } from './params.js';
+// [mobile-prep] 移动端生命周期与演示输入集中在入口接线。
+import { createMobileSession, createResolutionScaler, readPlatform } from './platform/mobile.js';
+import { createTouchControls, touchAimAssist } from './input/touchControls.js';
+import { createAutopilot } from './demo/autopilot.js';
+import { createCameraDirector } from './demo/cameraDirector.js';
 import {
   resolveShot,
   applyShotScene,
@@ -32,6 +37,8 @@ import {
 } from './view/shots.js';
 
 const params = parseParams(window.location.search);
+// [mobile-prep] URL 中的截图场景保留既有优先级。
+const platform = readPlatform(window.location.search);
 const shot = resolveShot(params.shot);
 if (params.shot && !shot) {
   console.warn(`[shots] 未知的截图场景：「${params.shot}」`);
@@ -51,17 +58,23 @@ const game = createGame({
 });
 /** 闸门状态快照：要在截图场景改闸门之前取，这样改动才会通知表现层 */
 let gateSnapshot = { ...game.getState().gates };
-const input = createInput(canvas, {
-  yaw: game.getState().player.yaw,
-  pitch: 0,
-});
-
-const qualityId = shot && shot.fx ? shot.fx : params.quality.id;
+// [mobile-prep] 三种输入都复用游戏原来的输入协议。
+const initialAim = { yaw: game.getState().player.yaw, pitch: 0 };
+const input = platform.demo && !shot ? createAutopilot(game, platform.bot)
+  : platform.touch && !shot ? createTouchControls({
+    ...initialAim,
+    sensitivity: platform.touchSensitivity,
+    assist: platform.touchAssist
+      ? (aspect) => touchAimAssist(game.getState(), game.getColliders(), aspect)
+      : undefined,
+  }) : createInput(canvas, initialAim);
+const qualityId = shot?.fx || (params.quality.forced ? params.quality.id : platform.quality);
 const whitebox = shot ? shot.whitebox === true : params.whitebox;
-
-const view = await createView(canvas, game.level, { qualityId, whitebox });
+const resolution = createResolutionScaler(platform.touch && !shot);
+const cameraDirector = platform.camera && !shot ? createCameraDirector(platform.camera, game.getColliders) : null;
+let view;
 const debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
-debugHud.setVisible(params.debug && !shot);
+debugHud.setVisible(params.debug && !shot && !platform.clean);
 const hud = createHud({
   crosshair: document.getElementById('crosshair'),
   weapon: document.getElementById('hud-weapon'),
@@ -75,10 +88,28 @@ const hud = createHud({
 // ── 音频：AudioContext 要等第一次用户点击之后才能创建并恢复 ──
 const audio = createAudio();
 const sfx = createSfx(audio);
-const unlockAudio = () => audio.unlock();
-window.addEventListener('pointerdown', unlockAudio);
-window.addEventListener('keydown', unlockAudio);
-view.setFootstepHandler((side) => sfx.footstep(side, game.getState().player.speed));
+// [mobile-prep] 暂停时挂起音频。静音演示不创建 AudioContext。
+const unlockAudio = () => {
+  if (platform.sound && mobileSession.canPlay()) audio.unlock();
+};
+const mobileSession = createMobileSession(platform, {
+  canvas, input, shot,
+  onPlay: unlockAudio,
+  onPause() {
+    accumulator = 0;
+    resolution.reset();
+    drawPaused = true;
+    audio.context?.suspend().catch(() => {});
+  },
+  onRestore() {
+    view?.restoreContext?.();
+    drawPaused = true;
+  },
+});
+if (platform.sound) {
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
+}
 
 if (shot) {
   // 截图场景：隐藏调试文字，把逻辑层摆到固定位置（准星、命中标记、伤害数字照常显示）
@@ -88,29 +119,34 @@ if (shot) {
 let viewWidth = 0;
 let viewHeight = 0;
 let aspect = 16 / 9;
+// [mobile-prep] 视口、安全区和分辨率的变化都使用现有 resize 入口。
+let drawPaused = true;
+function resizeView() {
+  view.resize(viewWidth, viewHeight, platform.pixelRatioMax, resolution.factor);
+  drawPaused = true;
+}
 
 function syncViewport() {
   const width = window.innerWidth;
   const height = window.innerHeight;
-  if (width === viewWidth && height === viewHeight) return;
+  if (!view || width < 1 || height < 1 || (width === viewWidth && height === viewHeight)) return;
   viewWidth = width;
   viewHeight = height;
   aspect = width / height;
-  view.resize(width, height);
+  // [mobile-prep]
+  mobileSession.setViewport(width, height);
+  resizeView();
   // 宽高比交给逻辑层：竖窗口时相机会自动拉远并加大 FOV
   input.setAspect(aspect);
 }
-window.addEventListener('resize', syncViewport);
-syncViewport();
-
-// 调试句柄：控制台里可以直接看逻辑层状态
-window.__rongxin = { game, input, view, params, shot, audio, sfx, hud };
 
 let lastTime = performance.now();
 let accumulator = 0;
 let fps = 0;
 let frameMs = 0;
 let frameCount = 0;
+// [mobile-prep] 重试等待使用前台的实际时间，不受演示慢速参数影响。
+let demoDeathTime = 0;
 
 /** 截图场景：逻辑步走到这个数之后冻结画面（不再推进逻辑，特效时间也停住） */
 const freezeTick = shot && Number.isFinite(shot.freezeTick) ? shot.freezeTick : null;
@@ -181,13 +217,29 @@ function frame(now) {
   // 切回标签页时第一帧的间隔可能很长：不追帧，避免一口气补很多步
   if (frameDt > 0.25) frameDt = 0.25;
 
+  // [mobile-prep] 暂停和上下文丢失时丢弃经过的时间，前台恢复时不补跑。
+  if (!mobileSession.canPlay()) {
+    accumulator = 0;
+    if (drawPaused && !mobileSession.contextLost && !document.hidden) {
+      view.render(game.getState(), 1, 0);
+      drawPaused = false;
+    }
+    return;
+  }
+  if (resolution.sample(frameDt)) resizeView();
+
   // 机体损毁后画面放慢（只是把时间放慢，不改任何规则）；按 R 从当前区域出生点满状态重来
-  const deadNow = game.getState().player.dead;
-  if (deadNow && !shot && input.consumeRestart()) {
+  let deadNow = game.getState().player.dead;
+  // [mobile-prep] 演示阵亡自动重试，触屏用按钮重试。
+  demoDeathTime = deadNow && platform.demo ? demoDeathTime + frameDt : 0;
+  if (deadNow && !shot && (input.consumeRestart() || mobileSession.consumeRestart() || demoDeathTime >= 2)) {
     game.restart();
     input.setAim(game.getState().player.yaw, 0);
+    demoDeathTime = 0;
+    deadNow = false;
   }
-  const timeScale = deadNow ? FX.player.death.timeScale : 1;
+  mobileSession.setDead(deadNow);
+  const timeScale = (deadNow ? FX.player.death.timeScale : 1) * platform.timeScale;
 
   // ── 固定步长推进逻辑 ──
   // 冻结判定必须在推进之后重新算一次：截图场景里第一帧就可能直接走到冻结步，
@@ -202,7 +254,8 @@ function frame(now) {
     accumulator += frameDt * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
       // 截图场景喂脚本化输入，普通游玩喂真实输入
-      game.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getState().tick) : input.sample());
+      // [mobile-prep] 机器人按固定步长采样，与键鼠和触屏使用同一推进入口。
+      game.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getState().tick) : input.sample(FIXED_DT));
       accumulator -= FIXED_DT;
       steps += 1;
       if (freezeTick !== null && game.getState().tick >= freezeTick && !measureLive) {
@@ -227,7 +280,8 @@ function frame(now) {
     sfx.setListener(l.x, l.z, l.rx, l.rz);
   }
   view.handleEvents(events, state);
-  sfx.handleEvents(events);
+  cameraDirector?.handleEvents(events); // [mobile-prep]
+  if (platform.sound) sfx.handleEvents(events); // [mobile-prep]
   hud.handleEvents(events);
 
   // ── 按刷新率渲染（冻结时特效时间也停住：dt = 0）──
@@ -280,4 +334,24 @@ function frame(now) {
   }
 }
 
-requestAnimationFrame(frame);
+// [mobile-prep] 避免顶层 await，让 Vite 可输出给 Chrome 80 和 Safari 14。
+async function start() {
+  mobileSession.setViewport(window.innerWidth, window.innerHeight);
+  view = await createView(canvas, game.level, {
+    qualityId,
+    whitebox,
+    hideHealthBars: platform.clean || platform.minimalHud,
+    cameraDirector,
+  });
+  if (platform.sound) view.setFootstepHandler((side) => sfx.footstep(side, game.getState().player.speed));
+  window.addEventListener('resize', syncViewport);
+  syncViewport();
+  window.__rongxin = { game, input, view, params, shot, audio, sfx, hud };
+  mobileSession.setReady();
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+}
+start().catch((error) => {
+  console.error('[rongxin] 游戏加载失败', error);
+  mobileSession.setError();
+});

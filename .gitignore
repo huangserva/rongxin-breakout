@@ -7,3 +7,6 @@ _inbox/
 .DS_Store
 .vite/
 .tmp/
+
+# [mobile-prep] 安卓调试包
+/release/*.apk

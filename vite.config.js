@@ -13,7 +13,8 @@ export default defineConfig({
     port: 4173,
   },
   build: {
-    target: 'es2022',
+    // [mobile-prep] 覆盖安卓 WebView 与 Safari 的语法目标。
+    target: ['chrome80', 'safari14'],
     sourcemap: false,
     chunkSizeWarningLimit: 900,
     rollupOptions: {

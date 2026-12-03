@@ -158,7 +158,8 @@ function createHealthBars(capacity) {
  * @param {Record<string, object>} options.protos prepareEnemyModels 的结果
  * @param {number} [options.maxBars] 血条容量
  */
-export function createEnemyViews({ scene, protos, maxBars = 24 }) {
+// [mobile-prep] 纯画面录制可关闭世界空间血条。
+export function createEnemyViews({ scene, protos, maxBars = 24, showHealthBars = true }) {
   const bars = createHealthBars(maxBars);
   scene.add(bars.mesh);
 
@@ -600,7 +601,7 @@ export function createEnemyViews({ scene, protos, maxBars = 24 }) {
         updateInstance(inst, e, alpha, dt, camera);
 
         // 头顶血条：受伤之后才显示
-        if (!e.dead && e.hp < e.maxHp && inst.group.visible) {
+        if (showHealthBars && !e.dead && e.hp < e.maxHp && inst.group.visible) {
           const spec = CONFIG.enemies[e.kind];
           bars.push(
             inst.group.position.x,
