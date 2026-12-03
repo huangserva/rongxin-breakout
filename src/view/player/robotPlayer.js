@@ -20,9 +20,13 @@ import { CONFIG } from '../../sim/config.js';
 import { lerpAngle } from '../../sim/camera.js';
 import { boxGeometry } from '../level/geometry.js';
 import { PALETTE } from '../render/zoneTuning.js';
+import { FX } from '../fx/fxConfig.js';
 
 /** 相机被墙拉到这么近时，把机体隐藏掉，免得模型糊满画面 */
 const HIDE_DISTANCE = 0.85;
+
+/** 冲刺时机体前倾的最大角度（弧度） */
+const DASH_LEAN = FX.dodge.lean;
 
 /** 动画交叉淡入淡出时间（秒） */
 const FADE_TIME = 0.15;
@@ -181,8 +185,12 @@ export function createRobotPlayerView({ gltf, materials }) {
   rig.rotation.y = Math.PI;
   rig.scale.setScalar(scale);
   rig.position.y = -bbox.min.y * scale;
+  /** 冲刺前倾挂在这一层：它不参与缩放，也不带固定朝向 */
+  const tilt = new THREE.Group();
+  tilt.name = 'playerTilt';
   rig.add(model);
-  group.add(rig);
+  tilt.add(rig);
+  group.add(tilt);
 
   // ── 骨骼（必须在模型还挂在原始位置时取绑定姿势的模型空间矩阵）──
   // 注意：bone.matrixWorld 此刻是「模型空间」下的绑定矩阵。之后模型会被套进缩放过的容器，
@@ -361,8 +369,23 @@ export function createRobotPlayerView({ gltf, materials }) {
   let moveMode = 'walk';
   play('idle');
 
+  // ── 脚步声：脚骨骼高度从下降转为上升的那一刻就是落脚 ──
+  /** 外部（音频层）挂上来的回调：落脚时调用，参数是 'L' / 'R' */
+  let onFootstep = null;
+  const footY = { L: null, R: null };
+  const footDy = { L: 0, R: 0 };
+
+  const _leanAxis = new THREE.Vector3();
+  const _leanQuat = new THREE.Quaternion();
+  const _groupQuat = new THREE.Quaternion();
+
   return {
     group,
+    rig,
+    tilt,
+    model,
+    /** 骨骼表（名字 → THREE.Bone）：持枪视图用它做手臂 IK */
+    bones,
     /** 调试 / 报告用的信息 */
     info: {
       scale,
@@ -374,6 +397,11 @@ export function createRobotPlayerView({ gltf, materials }) {
       hasPack: true,
     },
     naturalSpeed: NATURAL_SPEED,
+
+    /** 设置落脚回调（音频层用） */
+    setFootstepHandler(fn) {
+      onFootstep = fn;
+    },
 
     /**
      * @param {object} state 逻辑层状态快照
@@ -392,7 +420,13 @@ export function createRobotPlayerView({ gltf, materials }) {
 
       // ── 动画选择 ──
       const speed = p.speed;
-      if (speed > MOVE_EPSILON) {
+      const dodge = state.dodge;
+      if (dodge && dodge.active) {
+        // 冲刺：腿按跑步动画快速倒腾，速度由冲刺自己接管
+        play('run');
+        const action = actions.run;
+        if (action) action.timeScale = 2.4;
+      } else if (speed > MOVE_EPSILON) {
         if (moveMode === 'run') {
           if (speed < RUN_EXIT) moveMode = 'walk';
         } else if (speed > RUN_ENTER) {
@@ -418,7 +452,47 @@ export function createRobotPlayerView({ gltf, materials }) {
       }
 
       mixer.update(dt);
+
+      // ── 冲刺前倾：机体朝冲刺方向压下去，起步快、回正也快 ──
+      let lean = 0;
+      if (dodge && dodge.active) {
+        const t = 1 - dodge.timeLeft / CONFIG.dodge.duration;
+        const up = Math.min(1, t / 0.2);
+        const down = Math.min(1, Math.max(0, (1 - t) / 0.25));
+        lean = up * up * (3 - 2 * up) * down * down * (3 - 2 * down);
+        // 绕「上 × 冲刺方向」转，上半身就朝冲刺方向倒
+        _leanAxis.set(dodge.dirZ, 0, -dodge.dirX).normalize();
+        _leanQuat.setFromAxisAngle(_leanAxis, DASH_LEAN * lean);
+        // 换到 group 的局部空间（group 自己绕 Y 转了 yaw）
+        _groupQuat.setFromAxisAngle(_leanAxis.set(0, 1, 0), group.rotation.y).invert();
+        tilt.quaternion.copy(_groupQuat).multiply(_leanQuat).multiply(_groupQuat.invert());
+        tilt.position.y = -0.1 * lean;
+      } else if (tilt.quaternion.w !== 1 || tilt.position.y !== 0) {
+        tilt.quaternion.identity();
+        tilt.position.y = 0;
+      }
+
       group.visible = state.camera.distance > HIDE_DISTANCE;
+      group.updateMatrixWorld(true);
+
+      // ── 脚步：脚骨骼的世界高度出现局部最小值 = 落脚 ──
+      if (onFootstep && (speed > 0.8 || (dodge && dodge.active))) {
+        for (const side of ['L', 'R']) {
+          const bone = bones.get(`Foot${side}`);
+          if (!bone) continue;
+          const y = bone.matrixWorld.elements[13];
+          const prev = footY[side];
+          if (prev !== null) {
+            const dy = y - prev;
+            if (footDy[side] < -0.004 && dy > 0.002) onFootstep(side);
+            footDy[side] = dy;
+          }
+          footY[side] = y;
+        }
+      } else {
+        footY.L = null;
+        footY.R = null;
+      }
     },
 
     dispose() {

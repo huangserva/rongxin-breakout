@@ -1,10 +1,11 @@
-# 素材报告（步骤 2）
+# 素材报告（步骤 2–3）
 
 对应任务要求第 7 条：逐项写明「计划用的素材 → 状态 → 实际使用的替代方案」。
+第 1–5 节是步骤 2 的记录，第 6–8 节是步骤 3 新增的内容。
 下载失败的项写明具体网址与报错 / HTTP 状态码。
 
-- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（78 条）
-- 校验脚本：`npm run check:assets`（当前结果：**通过**，78 个文件 / 41 个 glb / 24.28MB，上限 80MB）
+- 逐文件的路径、字节数、作者、许可、来源网址：`public/assets/manifest.json`（123 条）
+- 校验脚本：`npm run check:assets`（当前结果：**通过**，123 个文件 / 47 个 glb / 25.51MB，上限 80MB）
 - 素材纪律与每项修改说明：`CREDITS.md`
 
 ## 1. 计划用的素材 → 状态 → 实际使用
@@ -90,3 +91,52 @@ Kenney 三个包的 zip、poly.pizza 的 `static.poly.pizza` GLB 直链）都返
 - 每个包：`public/assets/licenses/` 下有对应许可文件（7 个包 7 个文件），`CREDITS.md` 逐包写明作者、来源网址、许可。
 - 运行时：`docs/shots/step2-report.json` 每个场景的 `level` 字段记录了素材加载失败清单、
   关卡构建时缺的模型、警告、每个掩体的非等比缩放倍数、实际摆放的下载模型道具清单。
+
+---
+
+## 6. 步骤 3：计划用的素材 → 状态 → 实际使用
+
+| # | 计划用的素材 | 状态 | 实际使用 |
+| --- | --- | --- | --- |
+| 16 | 枪械模型：Kenney Blaster Kit（https://kenney.nl/assets/blaster-kit ） | **已接入** | 6 个 GLB → `models/kenney-blaster-kit/`：`rifle.glb`（包内 `blaster-p.glb`，脉冲步枪）、`shotgun.glb`（`blaster-g.glb`，霰弹枪）、`heavy.glb`（`blaster-e.glb`，重型枪）、`target.glb`（`target-large.glb`，靶面）、`target-fragment-a/b.glb`（击毁碎片）。三把枪按任务要求一并入库，后两把本步只入库不接入 |
+| 17 | 特效贴图：Kenney Particle Pack（枪口火焰 / 火花 / 烟 / 光斑） | **已接入 14 张** | `_inbox/kenney-particle-pack.zip` 是步骤 2 就下载好的，本步直接从里面取，没有重新下载：`muzzle_01/04/05`（枪口火焰）、`spark_05`（击中 / 击毁火花）、`smoke_01`（弹痕外圈灼痕、闪避尘土）、`smoke_03/06`（击中烟团、爆炸烟、闪避尘土）、`scorch_01`（弹痕中心崩口，取中心子矩形）、`flare_01`（爆炸光晕）、`star_05`（弹道拖尾、枪口亮斑与火星、命中 / 爆炸光斑）、`fire_01`（爆炸闪光）；另有 `spark_01`、`spark_07`、`trace_01/02` 已入库但本步未使用（弹道与火星改用 `star_05`） |
+| 18 | 音效：Kenney Sci-Fi Sounds（https://kenney.nl/assets/sci-fi-sounds ） | **已接入 7 个** | `audio/sci-fi-sounds/`：`laserSmall_000/001/002`（开火）、`explosionCrunch_000` + `lowFrequency_explosion_001`（击毁爆炸）、`forceField_001`（闪避气流）；`forceField_000` 已入库但本步未使用 |
+| 19 | 音效：Kenney Impact Sounds（https://kenney.nl/assets/impact-sounds ） | **已接入 15 个** | `audio/impact-sounds/`：`impactMetal_medium_000/003/004`（换弹、击中地面）、`impactMetal_light_000/001/002/004`（击中金属墙、换弹退出弹匣、空仓）、`impactBell_heavy_004`（击毁确认音）、`footstep_concrete_000–003`（脚步）；`impactGlass_light_000/001/002` 已入库但本步未使用（命中提示音改用代码合成） |
+| 20 | `_inbox/` 里现成的 zip | **有 1 个可用** | `kenney-particle-pack.zip`（步骤 2 下载）直接复用。枪械与音效包是本步新下载的，已一并放进 `_inbox/` |
+
+**步骤 3 没有下载失败的项**：三个 Kenney 页面（`/assets/blaster-kit`、`/assets/sci-fi-sounds`、
+`/assets/impact-sounds`）都返回 HTTP 200，页面写明 `CC0 License`；三个 zip 都下载成功
+（1.72MB / 5.88MB / 0.80MB），文件头是 `PK\x03\x04`；解包后逐个核对了包内 `License.txt`，
+三份都写明 `License: (Creative Commons Zero, CC0)`，已复制到 `public/assets/licenses/`。
+落地到 `public/assets/` 的 45 个新文件全部校验过文件头（glb 为 `glTF`、png 为 `\x89PNG`、ogg 为 `OggS`）。
+
+**下载方式说明**（以后再下 Kenney 的包会用到）：页面 HTML 里没有直接的 zip 地址，
+`Continue without donating…` 链接上的 `data-download-id` 是包路径的十六进制
+（`assets/blaster-kit` → `6173736574732f626c61737465722d6b6974`），
+请求 `https://kenney.nl/download-link/<id>` 会返回 `{"url": "…"}` 的签名直链（带 `expires`）。
+
+## 7. 步骤 3：下载成功但没有用到的素材
+
+| 素材 | 来源 | 为什么没用 |
+| --- | --- | --- |
+| Kenney Blaster Kit 其余 38 个 GLB | Blaster Kit | 18 把枪里只挑了 3 把（步枪 `blaster-p`、霰弹枪 `blaster-g`、重型枪 `blaster-e`）；靶标只用了 `target-large`，`target-small` / `target-detail` 尺寸不合适 |
+| Kenney Particle Pack 其余 PNG（`flame_*`、`magic_*`、`star_*` 其余、`twirl_*` 等） | Particle Pack | 选定清单已覆盖枪口火焰 / 火花 / 拖尾 / 烟 / 光斑 / 弹痕；`flame_*` 的火苗形状不像枪口火焰 |
+| Kenney Sci-Fi Sounds 其余 71 个 ogg | Sci-Fi Sounds | `laserLarge` / `laserRetro` 偏"激光炮"，`spaceEngine*` / `thrusterFire` 是 5 秒循环音，不适合单发 |
+| Kenney Impact Sounds 其余 119 个 ogg | Impact Sounds | `footstep_carpet/grass/snow/wood` 地面材质不符（地面是防滑钢板）；`impactWood*` / `impactSoft*` 不适合金属表面 |
+
+这些都没有放进 `public/assets/`（`check:assets` 会把磁盘上多出来的文件判为错误），
+原始 zip 都在 `_inbox/`（`blaster-kit.zip`、`sci-fi-sounds.zip`、`impact-sounds.zip`）。
+
+## 8. 步骤 3：仍为代码几何体 / 代码合成的部分
+
+如实点名，汇报里也按这个口径：
+
+- **枪身的青色自发光条**：代码生成的细长盒体，贴在枪身两侧。枪身本体是下载的模型。
+- **靶机的立柱与底座**：代码几何体（圆台 + 圆柱）+ ambientCG Metal032 PBR 贴图。靶面是下载的模型。
+- **靶机血条、弹壳、弹痕贴花、闪避残影、点光对象池**：代码生成。弹痕贴花与各项粒子用的贴图
+  来自 Kenney Particle Pack。
+- **音效合成层**：步枪开火声下面的低频冲击与咔哒、击中表面 / 地面的短促咔哒、换弹的机械咔哒、
+  空仓的干涩咔哒、闪避的气流扫频、击毁的下行确认音，是 Web Audio 实时合成，没有音频文件；
+  这些类别都至少有一个下载的 CC0 文件打底。**命中目标的提示音是纯合成**（`synth.js` 的 `ping`，
+  1320Hz 短促正弦），没有对应的音频文件 —— 包里的 `impactGlass_light_*` 本来打算用它，
+  最后没有接入。脚步声只有文件，没有合成层。

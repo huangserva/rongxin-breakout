@@ -1,9 +1,12 @@
 /**
  * 表现层：左上角的调试信息（DOM）。只在 ?debug=1 时显示。
  *
- *   熔芯突围 · 步骤 2
+ *   熔芯突围 · 步骤 3
  *   FPS / 帧时间 / draw calls / 三角形数 / 当前画质档位 / 玩家坐标 / 当前所在区域
  */
+
+const HINT_UNLOCKED = '点击画面锁定鼠标 · WASD 移动 · 左键开火 · 右键瞄准 · R 换弹 · 空格闪避';
+const HINT_LOCKED = '左键开火 · 右键瞄准 · R 换弹 · 空格闪避 · Esc 退出锁定';
 
 /**
  * @param {HTMLElement} root
@@ -16,7 +19,7 @@ export function createDebugHud(root, options = {}) {
 
   const title = document.createElement('div');
   title.className = 'title';
-  title.textContent = '熔芯突围 · 步骤 2';
+  title.textContent = '熔芯突围 · 步骤 3';
 
   const rows = {};
   for (const [key, label] of [
@@ -42,7 +45,7 @@ export function createDebugHud(root, options = {}) {
 
   const hint = document.createElement('div');
   hint.className = 'hint';
-  hint.textContent = '点击画面锁定鼠标 · WASD 移动 · Esc 退出锁定';
+  hint.textContent = HINT_UNLOCKED;
 
   root.append(
     title,
@@ -91,9 +94,7 @@ export function createDebugHud(root, options = {}) {
       set('tris', Number.isFinite(stats.triangles) ? String(stats.triangles) : '--');
 
       hint.classList.toggle('locked', locked);
-      hint.textContent = locked
-        ? '鼠标已锁定 · Esc 退出锁定'
-        : '点击画面锁定鼠标 · WASD 移动 · Esc 退出锁定';
+      hint.textContent = locked ? HINT_LOCKED : HINT_UNLOCKED;
     },
   };
 }

@@ -56,24 +56,29 @@ export function portraitProfile(aspect) {
  * @param {number} aspect 画面宽高比
  * @param {Array} colliders 当前生效的碰撞体
  * @param {object} out 结果写入这里：{x,y,z,tx,ty,tz,fov,distance}
+ * @param {number} [aimBlend] 精确瞄准的过渡量 0..1（0 = 普通越肩，1 = 完全拉近）
  */
-export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out) {
+export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0) {
   const cam = CONFIG.camera;
+  const ads = CONFIG.weapon.ads;
   const profile = portraitProfile(aspect);
   const dir = aimDirection(yaw, pitch, _dir);
   const rightX = Math.cos(yaw);
   const rightZ = -Math.sin(yaw);
 
-  const back = cam.back * profile.distanceScale;
+  const k = aimBlend < 0 ? 0 : aimBlend > 1 ? 1 : aimBlend;
+  const back = (cam.back + (ads.back - cam.back) * k) * profile.distanceScale;
+  const right = cam.right + (ads.right - cam.right) * k;
+  const up = cam.up + (ads.up - cam.up) * k;
 
   // 期望相机位置（没有遮挡时）
-  const wantX = px - dir.x * back + rightX * cam.right;
-  const wantY = cam.up - dir.y * back;
-  const wantZ = pz - dir.z * back + rightZ * cam.right;
+  const wantX = px - dir.x * back + rightX * right;
+  const wantY = up - dir.y * back;
+  const wantZ = pz - dir.z * back + rightZ * right;
 
   // 视线落点：瞄准方向上角色前方的点
   out.tx = px + dir.x * cam.lookAhead;
-  out.ty = cam.up + dir.y * cam.lookAhead;
+  out.ty = up + dir.y * cam.lookAhead;
   out.tz = pz + dir.z * cam.lookAhead;
 
   // 射线：角色身体中心 → 期望相机位置
@@ -114,7 +119,7 @@ export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out) {
   out.x = ox + dx * len * frac;
   out.y = oy + dy * len * frac;
   out.z = oz + dz * len * frac;
-  out.fov = profile.fov;
+  out.fov = profile.fov * (1 + (ads.fovFactor - 1) * k);
   out.distance = len * frac;
   return out;
 }

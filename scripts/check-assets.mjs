@@ -29,6 +29,9 @@ const LICENSE_FILE = {
   'Kenney Space Station Kit': 'kenney-space-station-kit.txt',
   'Kenney Space Kit': 'kenney-space-kit.txt',
   'Kenney Particle Pack': 'kenney-particle-pack.txt',
+  'Kenney Blaster Kit': 'kenney-blaster-kit.txt',
+  'Kenney Sci-Fi Sounds': 'kenney-sci-fi-sounds.txt',
+  'Kenney Impact Sounds': 'kenney-impact-sounds.txt',
   'ambientCG PBR 贴图': 'ambientcg.txt',
   'Poly Haven HDRI': 'polyhaven.txt',
 };

@@ -17,6 +17,8 @@ import {
   FX_TEXTURES,
   MODELS,
   PLAYER_MODEL,
+  WEAPON_MODELS,
+  TARGET_MODELS,
   COLOR_MAP_KINDS,
 } from './manifest.js';
 
@@ -181,6 +183,18 @@ export async function loadAssets(options = {}) {
     jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (models[key] = gltf)));
   }
 
+  // 枪械与靶机模型（同样是调色板贴图）
+  const weapons = {};
+  for (const [key, path] of Object.entries(WEAPON_MODELS)) {
+    total += 1;
+    jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (weapons[key] = gltf)));
+  }
+  const targets = {};
+  for (const [key, path] of Object.entries(TARGET_MODELS)) {
+    total += 1;
+    jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (targets[key] = gltf)));
+  }
+
   // 主角模型
   let player = null;
   total += 1;
@@ -189,5 +203,5 @@ export async function loadAssets(options = {}) {
   if (options.onProgress) options.onProgress(0, total);
   await Promise.all(jobs);
 
-  return { textures, hdri, models, fx, player, failures };
+  return { textures, hdri, models, fx, weapons, targets, player, failures };
 }

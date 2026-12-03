@@ -15,6 +15,7 @@
  *   --step N        第几步（默认 2）
  *   --only a,b      只拍这几个场景（调试用；可以是 SHOT_SCENES 里的任意场景，不限于该步登记的）
  *   --no-build      跳过构建（调试用）
+ *   --no-sustain    跳过「连续射击 60 秒」的帧时间测量（默认第 3 步会做）
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -23,7 +24,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
-import { SHOT_STEPS, SHOT_SCENES } from '../src/view/shots.js';
+import { SHOT_STEPS, SHOT_SCENES, SUSTAIN_SCENE } from '../src/view/shots.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4173;
@@ -32,6 +33,8 @@ const VIEWPORT = { width: 1920, height: 1080 };
 const READY_TIMEOUT_MS = 90_000;
 const SETTLE_MS = 2000;
 const MEASURE_MS = 5000;
+/** 连续射击的帧时间测量时长（毫秒） */
+const SUSTAIN_MS = 60_000;
 
 const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -39,12 +42,13 @@ const CHROME_CANDIDATES = [
 ];
 
 function parseArgs(argv) {
-  const out = { step: 2, only: null, build: true };
+  const out = { step: 2, only: null, build: true, sustain: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--step') out.step = Number(argv[++i]);
     else if (arg === '--only') out.only = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (arg === '--no-build') out.build = false;
+    else if (arg === '--no-sustain') out.sustain = false;
   }
   return out;
 }
@@ -221,6 +225,11 @@ async function main() {
         shadowDrawCalls: measured.shadowDrawCalls,
         shadowTriangles: measured.shadowTriangles,
         lights: measured.lights,
+        /** 特效对象池占用、持枪与靶机情况、音频统计（步骤 3 起） */
+        fx: measured.fx || null,
+        combat: measured.combat || null,
+        audio: measured.audio || null,
+        sfx: measured.sfx || null,
         softwareRendering: software,
         frameTimeValid: !software,
         /** 素材与关卡构建情况（白盒场景没有这些内容） */
@@ -261,6 +270,61 @@ async function main() {
       }
     }
 
+    // ── 5b. 连续射击 60 秒的帧时间（步骤 3 起）+ 音频自检 ──
+    let sustainFire = null;
+    let audioSelfCheck = null;
+    if (args.sustain && step >= 3 && SHOT_SCENES[SUSTAIN_SCENE]) {
+      const scene = SHOT_SCENES[SUSTAIN_SCENE];
+      console.log(`· ${SUSTAIN_SCENE}（${scene.title}）`);
+      pageProblems = [];
+      await page.goto(`${BASE_URL}?shot=${SUSTAIN_SCENE}`, { waitUntil: 'load', timeout: READY_TIMEOUT_MS });
+      await page.waitForFunction('window.__shotReady === true', { timeout: READY_TIMEOUT_MS });
+      // 模拟一次点击：AudioContext 只能在这个用户手势里创建并恢复
+      await page.mouse.click(VIEWPORT.width / 2, VIEWPORT.height / 2);
+      await new Promise((r) => setTimeout(r, 3000));
+      const measured = await page.evaluate((ms) => window.__shotMeasure(ms), SUSTAIN_MS);
+      const state = await page.evaluate(() => {
+        const g = window.__rongxin;
+        const s = g.game.getState();
+        return { shotsFired: s.weapon.shotsFired, tick: s.tick, magazine: s.weapon.magazine };
+      });
+      audioSelfCheck = {
+        note: '无头浏览器静音运行：这里只验证「能创建、能解码、能触发」，听不到声音',
+        audio: measured.audio,
+        sfx: measured.sfx,
+      };
+      sustainFire = {
+        scene: SUSTAIN_SCENE,
+        title: scene.title,
+        seconds: SUSTAIN_MS / 1000,
+        frames: measured.frames,
+        avgFrameMs: round(measured.avgFrameMs, 3),
+        p99FrameMs: round(measured.p99FrameMs, 3),
+        worstFrameMs: round(measured.worstFrameMs, 3),
+        renderer: measured.renderer,
+        softwareRendering: isSoftwareRenderer(measured.renderer),
+        frameTimeValid: !isSoftwareRenderer(measured.renderer),
+        drawCalls: measured.drawCalls,
+        sceneDrawCalls: measured.sceneDrawCalls,
+        triangles: measured.triangles,
+        lights: measured.lights,
+        shotsFired: state.shotsFired,
+        /** 60 秒里平均每秒打出多少发（含换弹时间） */
+        shotsPerSecond: round(state.shotsFired / (SUSTAIN_MS / 1000), 3),
+        fx: measured.fx,
+        problems: pageProblems.slice(0, 20),
+      };
+      console.log(
+        `    60 秒 ${sustainFire.frames} 帧，平均 ${sustainFire.avgFrameMs}ms / 最差1% ${sustainFire.p99FrameMs}ms，` +
+          `共打出 ${sustainFire.shotsFired} 发（${sustainFire.shotsPerSecond} 发/秒）`,
+      );
+      console.log(
+        `    音频：状态 ${audioSelfCheck.audio.state}，解码 ${audioSelfCheck.audio.decoded} 个，` +
+          `触发 ${audioSelfCheck.audio.played} 次，去重 ${audioSelfCheck.audio.deduped}，` +
+          `超限丢弃 ${audioSelfCheck.audio.droppedByLimit}，失败 ${audioSelfCheck.audio.failed.length} 条`,
+      );
+    }
+
     // ── 6. 验收数值（只记录，不因为不达标而失败；不达标由人工调整后重拍）──
     const highScenes = scenes.filter((s) => s.quality === 'high' && !s.whitebox);
     const acceptance = {
@@ -278,6 +342,13 @@ async function main() {
         darkRatioOk: s.darkRatio <= 0.4,
         overRatioOk: s.overRatio <= 0.02,
         avgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+      });
+    }
+    if (sustainFire) {
+      acceptance.checks.push({
+        scene: SUSTAIN_SCENE,
+        sustainAvgFrameMsOk: sustainFire.frameTimeValid ? sustainFire.avgFrameMs <= 18 : null,
+        avgFrameMs: sustainFire.avgFrameMs,
       });
     }
     for (const s of scenes.filter((x) => x.name.startsWith('a-'))) {
@@ -299,6 +370,8 @@ async function main() {
         ? '渲染器是软件渲染（SwiftShader 等），帧时间数据无效'
         : '帧时间在无头 Chrome + 本机 GPU 下测得',
       measureSeconds: MEASURE_MS / 1000,
+      sustainFire,
+      audioSelfCheck,
       brightness: '显示空间（sRGB 编码后）Rec.709 加权亮度；近黑 < 0.04，过曝 > 0.98',
       scenes,
       acceptance,

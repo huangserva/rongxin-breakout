@@ -3,15 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>熔芯突围 · 步骤 2</title>
+    <title>熔芯突围 · 步骤 3</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/view/style.css" />
   </head>
   <body>
     <canvas id="game" tabindex="0"></canvas>
-    <!-- 屏幕正中的十字准星：纯 DOM + CSS -->
+    <!-- 屏幕正中的准星：四条短线 + 命中标记，样式在 style.css -->
     <div id="crosshair" aria-hidden="true"></div>
-    <!-- 左上角调试信息，由 src/view/debugHud.js 填充 -->
+    <!-- 伤害数字对象池 -->
+    <div id="hud-damage" aria-hidden="true"></div>
+    <!-- 右下角：武器名 / 弹匣 / 换弹进度 -->
+    <div id="hud-weapon" aria-hidden="true"></div>
+    <!-- 左下角：闪避冷却条 -->
+    <div id="hud-dodge" aria-hidden="true"></div>
+    <!-- 左上角调试信息，由 src/view/debugHud.js 填充（只在 ?debug=1 时显示） -->
     <div id="hud"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

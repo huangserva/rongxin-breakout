@@ -18,40 +18,247 @@ body {
   cursor: pointer;
 }
 
-/* ── 屏幕正中的十字准星 ── */
+/* ── 屏幕正中的十字准星：四条短线，间距由 JS 按当前扩散改 --gap ── */
 #crosshair {
+  --gap: 6px;
+  --line: 9px;
+  --thick: 2px;
   position: fixed;
   left: 50%;
   top: 50%;
-  width: 22px;
-  height: 22px;
-  transform: translate(-50%, -50%);
+  width: 0;
+  height: 0;
   pointer-events: none;
   z-index: 10;
 }
 
-#crosshair::before,
-#crosshair::after {
-  content: '';
+#crosshair .ch {
   position: absolute;
   background: #e8fbff;
   box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
 }
 
-#crosshair::before {
-  left: 50%;
-  top: 0;
-  width: 2px;
-  height: 100%;
-  transform: translateX(-50%);
+#crosshair .ch-t,
+#crosshair .ch-b {
+  left: 0;
+  width: var(--thick);
+  height: var(--line);
+  margin-left: calc(var(--thick) / -2);
 }
 
-#crosshair::after {
-  top: 50%;
+#crosshair .ch-l,
+#crosshair .ch-r {
+  top: 0;
+  height: var(--thick);
+  width: var(--line);
+  margin-top: calc(var(--thick) / -2);
+}
+
+#crosshair .ch-t {
+  top: 0;
+  transform: translateY(calc(-100% - var(--gap)));
+}
+
+#crosshair .ch-b {
+  top: 0;
+  transform: translateY(var(--gap));
+}
+
+#crosshair .ch-l {
   left: 0;
-  height: 2px;
-  width: 100%;
-  transform: translateY(-50%);
+  transform: translateX(calc(-100% - var(--gap)));
+}
+
+#crosshair .ch-r {
+  left: 0;
+  transform: translateX(var(--gap));
+}
+
+/* ── 命中标记：四条小斜线，击毁时变橙并稍大 ── */
+#crosshair .hitmarker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+#crosshair .hitmarker i {
+  position: absolute;
+  left: -1px;
+  top: -5px;
+  width: 2px;
+  height: 10px;
+  background: #ffffff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+
+#crosshair .hitmarker i:nth-child(1) {
+  transform: rotate(45deg) translateY(-13px);
+}
+
+#crosshair .hitmarker i:nth-child(2) {
+  transform: rotate(135deg) translateY(-13px);
+}
+
+#crosshair .hitmarker i:nth-child(3) {
+  transform: rotate(225deg) translateY(-13px);
+}
+
+#crosshair .hitmarker i:nth-child(4) {
+  transform: rotate(315deg) translateY(-13px);
+}
+
+#crosshair .hitmarker.kill i {
+  background: #ff8a3c;
+  height: 14px;
+  top: -7px;
+}
+
+/* ── 伤害数字（对象池：节点固定，位置与透明度每帧改） ── */
+#hud-damage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+#hud-damage .dmg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffd9a8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+/* ── 右下角：武器名 / 弹匣 / 换弹进度 ── */
+#hud-weapon {
+  position: fixed;
+  right: 28px;
+  bottom: 24px;
+  z-index: 10;
+  min-width: 168px;
+  padding: 10px 14px 12px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.55);
+  border: 1px solid rgba(31, 208, 224, 0.32);
+  pointer-events: none;
+  text-align: right;
+}
+
+#hud-weapon .name {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #1fd0e0;
+}
+
+#hud-weapon .ammo {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+#hud-weapon .ammo .cur {
+  font-size: 34px;
+  font-weight: 700;
+  color: #e8f4f8;
+}
+
+#hud-weapon .ammo .cur.low {
+  color: #ff8a3c;
+}
+
+#hud-weapon .ammo .sep {
+  margin: 0 4px;
+  font-size: 20px;
+  color: #8fa3b3;
+}
+
+#hud-weapon .ammo .max {
+  font-size: 20px;
+  color: #8fa3b3;
+}
+
+#hud-weapon .reload {
+  position: relative;
+  height: 14px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: rgba(143, 163, 179, 0.18);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+#hud-weapon .reload .bar {
+  position: absolute;
+  inset: 0;
+  background: #1fd0e0;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+#hud-weapon .reload .label {
+  position: absolute;
+  inset: 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  color: #06141a;
+  font-weight: 700;
+}
+
+/* ── 左下角：闪避冷却条 ── */
+#hud-dodge {
+  position: fixed;
+  left: 28px;
+  bottom: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.55);
+  border: 1px solid rgba(143, 163, 179, 0.28);
+  pointer-events: none;
+}
+
+#hud-dodge .label {
+  font-size: 13px;
+  color: #8fa3b3;
+}
+
+#hud-dodge.ready .label {
+  color: #1fd0e0;
+}
+
+#hud-dodge .track {
+  position: relative;
+  width: 120px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(143, 163, 179, 0.22);
+  overflow: hidden;
+}
+
+#hud-dodge .bar {
+  position: absolute;
+  inset: 0;
+  background: #6c7c8a;
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+#hud-dodge.ready .bar {
+  background: #1fd0e0;
 }
 
 /* ── 左上角调试信息 ── */

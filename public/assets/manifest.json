@@ -1,8 +1,176 @@
 {
   "version": 1,
   "note": "《熔芯突围》素材清单。每个文件一条：path 相对 public/assets/。由 scripts/check-assets.mjs 校验。",
-  "totalBytes": 25456507,
+  "totalBytes": 26754639,
   "files": [
+    {
+      "path": "audio/impact-sounds/footstep_concrete_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/footstep_concrete_001.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/footstep_concrete_002.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/footstep_concrete_003.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactBell_heavy_004.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactGlass_light_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactGlass_light_001.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactGlass_light_002.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_light_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_light_001.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_light_002.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_light_004.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_medium_000.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_medium_003.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/impact-sounds/impactMetal_medium_004.ogg",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/explosionCrunch_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/forceField_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/forceField_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserSmall_000.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserSmall_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/laserSmall_002.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "audio/sci-fi-sounds/lowFrequency_explosion_001.ogg",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+      "path": "fx/fire_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/flare_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
     {
       "path": "fx/light_01.png",
       "pack": "Kenney Particle Pack",
@@ -11,7 +179,91 @@
       "source": "https://kenney.nl/assets/particle-pack"
     },
     {
+      "path": "fx/muzzle_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/muzzle_04.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/muzzle_05.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/scorch_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
       "path": "fx/smoke_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/smoke_03.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/smoke_06.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/spark_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/spark_05.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/spark_07.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/star_05.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/trace_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/trace_02.png",
       "pack": "Kenney Particle Pack",
       "author": "Kenney Vleugels (kenney.nl)",
       "license": "CC0 1.0",
@@ -46,11 +298,32 @@
       "source": "https://docs.ambientcg.com/license/"
     },
     {
+      "path": "licenses/kenney-blaster-kit.txt",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "licenses/kenney-impact-sounds.txt",
+      "pack": "Kenney Impact Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
       "path": "licenses/kenney-particle-pack.txt",
       "pack": "Kenney Particle Pack",
       "author": "Kenney Vleugels (kenney.nl)",
       "license": "CC0 1.0",
       "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "licenses/kenney-sci-fi-sounds.txt",
+      "pack": "Kenney Sci-Fi Sounds",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/sci-fi-sounds"
     },
     {
       "path": "licenses/kenney-space-kit.txt",
@@ -86,6 +359,56 @@
       "author": "Tomás Laulhé (Quaternius), Don McCurdy 修改",
       "license": "CC0 1.0",
       "source": "https://github.com/mrdoob/three.js/tree/r170/examples/models/gltf/RobotExpressive"
+    },
+    {
+      "path": "models/kenney-blaster-kit/heavy.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/rifle.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/shotgun.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/target-fragment-a.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/target-fragment-b.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/target.glb",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit"
+    },
+    {
+      "path": "models/kenney-blaster-kit/Textures/colormap.png",
+      "pack": "Kenney Blaster Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/blaster-kit",
+      "note": "包内 GLB 模型引用的调色板贴图，原样保留相对路径 Textures/colormap.png"
     },
     {
       "path": "models/kenney-space-kit/chimney_detailed.glb",
@@ -130,14 +453,6 @@
       "source": "https://kenney.nl/assets/space-kit"
     },
     {
-      "path": "models/kenney-space-station/Textures/colormap.png",
-      "pack": "Kenney Space Station Kit",
-      "author": "Kenney (kenney.nl)",
-      "license": "CC0 1.0",
-      "source": "https://kenney.nl/assets/space-station-kit",
-      "note": "包内模型引用的调色板贴图，原样保留相对路径 Textures/colormap.png"
-    },
-    {
       "path": "models/kenney-space-station/display-wall.glb",
       "pack": "Kenney Space Station Kit",
       "author": "Kenney (kenney.nl)",
@@ -164,6 +479,14 @@
       "author": "Kenney (kenney.nl)",
       "license": "CC0 1.0",
       "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/Textures/colormap.png",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit",
+      "note": "包内模型引用的调色板贴图，原样保留相对路径 Textures/colormap.png"
     },
     {
       "path": "models/kenney-space-station/wall-detail.glb",

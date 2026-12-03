@@ -201,6 +201,38 @@ function buildLevel() {
     ],
 
     /**
+     * 靶机（步骤 3 的测试用目标）：3 个固定、2 个沿直线来回平移、1 个绕圈。
+     * 全部放在 A 区，都不与掩体 / 墙重叠，中轴线（|x| < 3）留空给玩家走。
+     * 生命值、半径、高度、重生时间这些数值在 CONFIG.target 里。
+     */
+    targets: [
+      // ── 固定 ──
+      { id: 'target-1', x: -5, z: 0, motion: { type: 'static' } },
+      { id: 'target-2', x: 5, z: -4, motion: { type: 'static' } },
+      { id: 'target-3', x: -12, z: -4, motion: { type: 'static' } },
+      // ── 沿直线来回平移（速度 CONFIG.target.moverSpeed） ──
+      {
+        id: 'target-4',
+        x: -4,
+        z: -16.5,
+        motion: { type: 'line', ax: -8, az: -16.5, bx: 8, bz: -16.5, t: 0.25 },
+      },
+      {
+        id: 'target-5',
+        x: 17.5,
+        z: -8.5,
+        motion: { type: 'line', ax: 17.5, az: -14, bx: 17.5, bz: -3, t: 0.5 },
+      },
+      // ── 绕圈 ──
+      {
+        id: 'target-6',
+        x: 0,
+        z: 7,
+        motion: { type: 'circle', cx: 0, cz: 3.5, r: 3.5, angle: 0 },
+      },
+    ],
+
+    /**
      * 闸门：open 为 true 时门板不参与碰撞、也不显示；false 时门板挡住通道。
      * frame 是门框装饰（不参与碰撞）。
      */
@@ -237,8 +269,7 @@ function buildLevel() {
      * 出生点：本步只是数据，不使用。
      * yaw = 0 表示面向 -Z（推进方向）。
      */
-    spawns: {
-      A: {
+    spawns: {      A: {
         // 离南墙留足 6 米：出生时相机（向后 4.2 米）不会被墙挡住
         player: { x: 0, z: 12, yaw: 0 },
         enemies: [

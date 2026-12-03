@@ -6,6 +6,7 @@
 import { FIXED_DT, CONFIG } from '../src/sim/config.js';
 import { createRng } from '../src/sim/rng.js';
 import { circleHitsAny } from '../src/sim/collision.js';
+import { aimDirection } from '../src/sim/camera.js';
 
 /** 一份「什么都不按」的输入 */
 export function idle(extra = {}) {
@@ -155,4 +156,83 @@ export function assertClean(assert, game, label) {
       `${label}: 第 ${i} 步玩家与碰撞体相交，位置 (${p.x.toFixed(4)}, ${p.z.toFixed(4)})`,
     );
   };
+}
+
+/**
+ * 算出「让准星正好指着世界里的某个点」所需的 aimYaw / aimPitch。
+ *
+ * 准星方向不是瞄准方向本身：相机在角色身后偏右上方，准星射线从相机出发指向视线落点，
+ *   视线落点 − 相机位置 = 瞄准方向 × (lookAhead + back) − 右向量 × right
+ * 所以要解一个小方程组。这里用解析解 + 几次迭代（相机位置本身又依赖瞄准角）。
+ *
+ * @param {object} game
+ * @param {number} tx 目标点 x
+ * @param {number} ty 目标点 y
+ * @param {number} tz 目标点 z
+ * @param {number} [iterations] 迭代次数
+ * @returns {{aimYaw: number, aimPitch: number}} 可以直接塞进输入
+ */
+export function aimAt(game, tx, ty, tz, iterations = 12) {
+  const cam = CONFIG.camera;
+  const ads = CONFIG.weapon.ads;
+  const p = game.getState().player;
+  const k = p.aimBlend;
+  const back = cam.back + (ads.back - cam.back) * k;
+  const right = cam.right + (ads.right - cam.right) * k;
+  const up = cam.up + (ads.up - cam.up) * k;
+  const L = cam.lookAhead + back;
+  const A = Math.hypot(L, right);
+
+  // 先用「从角色身体指向目标」的方向做初值
+  let yaw = Math.atan2(-(tx - p.x), -(tz - p.z));
+  let pitch = Math.atan2(ty - up, Math.hypot(tx - p.x, tz - p.z));
+
+  for (let i = 0; i < iterations; i++) {
+    const dir = aimDirection(yaw, pitch);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const cx = p.x - dir.x * back + rx * right;
+    const cy = up - dir.y * back;
+    const cz = p.z - dir.z * back + rz * right;
+
+    let ux = tx - cx;
+    let uy = ty - cy;
+    let uz = tz - cz;
+    const ulen = Math.hypot(ux, uy, uz);
+    if (ulen < 1e-9) break;
+    ux /= ulen;
+    uy /= ulen;
+    uz /= ulen;
+
+    // 解析解：见上面注释里的方程组
+    const sinPitch = Math.max(-1, Math.min(1, (uy * A) / L));
+    const cp = Math.sqrt(Math.max(0, 1 - sinPitch * sinPitch));
+    const det = cp * cp * L * L + right * right;
+    if (det < 1e-9) break;
+    const s = (A * (-ux * cp * L + right * uz)) / det;
+    const c = (A * (-cp * L * uz - right * ux)) / det;
+    yaw = Math.atan2(s, c);
+    pitch = Math.asin(sinPitch);
+  }
+
+  return { aimYaw: yaw, aimPitch: pitch };
+}
+
+/** 把某个实体摆到指定位置并冻结（测试用） */
+export function freezeEntity(game, id, x, z) {
+  game.placeEntity(id, x, z, { motion: { type: 'static' } });
+}
+
+/** 收集一段时间内产生的全部事件 */
+export function collectEvents(game, seconds, input, onStep) {
+  const steps = Math.round(seconds / FIXED_DT);
+  const all = [];
+  for (let i = 0; i < steps; i++) {
+    const inp = typeof input === 'function' ? input(i) : input;
+    game.step(FIXED_DT, inp);
+    const events = game.drainEvents();
+    for (const e of events) all.push({ ...e, step: i });
+    if (onStep) onStep(i, game.getState(), events);
+  }
+  return all;
 }

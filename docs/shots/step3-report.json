@@ -1,0 +1,5806 @@
+{
+  "step": 3,
+  "generatedAt": "2026-12-03T09:27:32.334Z",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "softwareRendering": false,
+  "frameTimeValid": true,
+  "note": "帧时间在无头 Chrome + 本机 GPU 下测得",
+  "measureSeconds": 5,
+  "sustainFire": {
+    "scene": "sustain-fire",
+    "title": "连续射击 60 秒（帧时间测量）",
+    "seconds": 60,
+    "frames": 3600,
+    "avgFrameMs": 16.666,
+    "p99FrameMs": 16.8,
+    "worstFrameMs": 16.8,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+    "softwareRendering": false,
+    "frameTimeValid": true,
+    "drawCalls": 252,
+    "sceneDrawCalls": 157,
+    "triangles": 134071,
+    "lights": {
+      "spots": 6,
+      "points": 3,
+      "total": 9,
+      "shafts": 14,
+      "dust": 600,
+      "fxPoints": 4
+    },
+    "shotsFired": 434,
+    "shotsPerSecond": 7.233,
+    "fx": {
+      "add": 4,
+      "alpha": 0,
+      "decal": 0,
+      "casings": 11,
+      "debris": 0,
+      "fragments": 0,
+      "lights": 0
+    },
+    "problems": []
+  },
+  "audioSelfCheck": {
+    "note": "无头浏览器静音运行：这里只验证「能创建、能解码、能触发」，听不到声音",
+    "audio": {
+      "unlocked": true,
+      "decoded": 22,
+      "failed": [],
+      "played": 997,
+      "deduped": 22,
+      "droppedByLimit": 0,
+      "skippedNotReady": 2,
+      "state": "running",
+      "voices": 4,
+      "pending": 0
+    },
+    "sfx": {
+      "fire": 433,
+      "impactWorld": 36,
+      "impactGround": 0,
+      "hitMark": 10,
+      "destroy": 2,
+      "reload": 12,
+      "dryFire": 12,
+      "dodge": 0,
+      "footstep": 0
+    }
+  },
+  "brightness": "显示空间（sRGB 编码后）Rec.709 加权亮度；近黑 < 0.04，过曝 > 0.98",
+  "scenes": [
+    {
+      "name": "fire-muzzle",
+      "title": "开火瞬间：枪口火焰、枪口光、青色弹道",
+      "file": "step3-fire-muzzle.png",
+      "url": "http://127.0.0.1:4173/?shot=fire-muzzle",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.163,
+      "darkRatio": 0.2065,
+      "overRatio": 0.0001,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 172,
+      "triangles": 96713,
+      "sceneDrawCalls": 84,
+      "sceneTriangles": 87201,
+      "shadowDrawCalls": 72,
+      "shadowTriangles": 9496,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 24,
+        "alpha": 2,
+        "decal": 2,
+        "casings": 1,
+        "debris": 0,
+        "fragments": 0,
+        "lights": 1
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.2320951648847516,
+          "lowerArmLength": 0.5566836358493823
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0,
+          "backVel": 0.95,
+          "shakeAmp": 0.0022
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 1,
+        "impactWorld": 1,
+        "impactGround": 0,
+        "hitMark": 0,
+        "destroy": 0,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 0,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "fire-impact",
+      "title": "弹道打在金属墙上：火花、烟、弹痕、光斑",
+      "file": "step3-fire-impact.png",
+      "url": "http://127.0.0.1:4173/?shot=fire-impact",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.1523,
+      "darkRatio": 0.1973,
+      "overRatio": 0,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 177,
+      "triangles": 96515,
+      "sceneDrawCalls": 89,
+      "sceneTriangles": 87003,
+      "shadowDrawCalls": 72,
+      "shadowTriangles": 9496,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 68,
+        "alpha": 8,
+        "decal": 8,
+        "casings": 4,
+        "debris": 0,
+        "fragments": 0,
+        "lights": 1
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.2320951648847516,
+          "lowerArmLength": 0.5566836358493823
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0.018854083742971803,
+          "backVel": -0.03233421735172118,
+          "shakeAmp": 0.0008943007975154306
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 4,
+        "impactWorld": 4,
+        "impactGround": 0,
+        "hitMark": 0,
+        "destroy": 0,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 0,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "fire-target",
+      "title": "命中靶机：闪白、橙色碎屑、伤害数字、命中标记",
+      "file": "step3-fire-target.png",
+      "url": "http://127.0.0.1:4173/?shot=fire-target",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.289,
+      "darkRatio": 0.0582,
+      "overRatio": 0.0002,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 253,
+      "triangles": 133811,
+      "sceneDrawCalls": 158,
+      "sceneTriangles": 124017,
+      "shadowDrawCalls": 79,
+      "shadowTriangles": 9778,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 16,
+        "alpha": 0,
+        "decal": 0,
+        "casings": 1,
+        "debris": 3,
+        "fragments": 0,
+        "lights": 1
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.23209516488475146,
+          "lowerArmLength": 0.556683635849382
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0,
+          "backVel": 0.95,
+          "shakeAmp": 0.0022
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 1,
+        "impactWorld": 0,
+        "impactGround": 0,
+        "hitMark": 1,
+        "destroy": 0,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 0,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "target-destroy",
+      "title": "靶机被击毁：爆炸闪光与碎片",
+      "file": "step3-target-destroy.png",
+      "url": "http://127.0.0.1:4173/?shot=target-destroy",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.3126,
+      "darkRatio": 0.0491,
+      "overRatio": 0.0007,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 247,
+      "triangles": 132283,
+      "sceneDrawCalls": 154,
+      "sceneTriangles": 122665,
+      "shadowDrawCalls": 77,
+      "shadowTriangles": 9602,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 75,
+        "alpha": 7,
+        "decal": 2,
+        "casings": 6,
+        "debris": 15,
+        "fragments": 12,
+        "lights": 2
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.23209516488475146,
+          "lowerArmLength": 0.556683635849382
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0.014869981152345065,
+          "backVel": 0.7937302905389394,
+          "shakeAmp": 0.002505014455043006
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 6,
+        "impactWorld": 1,
+        "impactGround": 0,
+        "hitMark": 5,
+        "destroy": 1,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 0,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "dodge",
+      "title": "闪避中：前倾、青色残影、脚下尘土",
+      "file": "step3-dodge.png",
+      "url": "http://127.0.0.1:4173/?shot=dodge",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.344,
+      "darkRatio": 0.0146,
+      "overRatio": 0.0021,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 356,
+      "triangles": 157206,
+      "sceneDrawCalls": 263,
+      "sceneTriangles": 147348,
+      "shadowDrawCalls": 77,
+      "shadowTriangles": 9842,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 6,
+        "alpha": 10,
+        "decal": 0,
+        "casings": 0,
+        "debris": 0,
+        "fragments": 0,
+        "lights": 0
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.23209516488475154,
+          "lowerArmLength": 0.5566836358493821
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0,
+          "backVel": 0,
+          "shakeAmp": 0
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 0,
+        "impactWorld": 0,
+        "impactGround": 0,
+        "hitMark": 0,
+        "destroy": 0,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 1,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "ads",
+      "title": "右键精确瞄准：越肩近景，枪口朝向准星",
+      "file": "step3-ads.png",
+      "url": "http://127.0.0.1:4173/?shot=ads",
+      "quality": "high",
+      "whitebox": false,
+      "width": 1920,
+      "height": 1080,
+      "avgLuma": 0.2644,
+      "darkRatio": 0.0478,
+      "overRatio": 0.0001,
+      "frames": 300,
+      "avgFrameMs": 16.666,
+      "p99FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "drawCalls": 242,
+      "triangles": 132863,
+      "sceneDrawCalls": 152,
+      "sceneTriangles": 123265,
+      "shadowDrawCalls": 74,
+      "shadowTriangles": 9582,
+      "lights": {
+        "spots": 6,
+        "points": 3,
+        "total": 9,
+        "shafts": 14,
+        "dust": 600,
+        "fxPoints": 4
+      },
+      "fx": {
+        "add": 0,
+        "alpha": 0,
+        "decal": 0,
+        "casings": 0,
+        "debris": 0,
+        "fragments": 0,
+        "lights": 0
+      },
+      "combat": {
+        "weapon": {
+          "modelLoaded": true,
+          "modelLength": 0.7327680066227913,
+          "scale": 0.85,
+          "ik": true,
+          "leftArmIk": true,
+          "torsoBone": "Torso_1",
+          "armBones": [
+            "UpperArmR",
+            "LowerArmR",
+            "Palm2R"
+          ],
+          "leftArmBones": [
+            "UpperArmL",
+            "LowerArmL",
+            "Palm2L"
+          ],
+          "upperArmLength": 0.23209516488475154,
+          "lowerArmLength": 0.5566836358493821
+        },
+        "targets": {
+          "modelLoaded": true,
+          "count": 6
+        },
+        "afterimages": 4,
+        "fxAtlasMissing": [],
+        "cameraKick": {
+          "back": 0,
+          "backVel": 0,
+          "shakeAmp": 0
+        }
+      },
+      "audio": {
+        "unlocked": false,
+        "decoded": 0,
+        "failed": [],
+        "played": 0,
+        "deduped": 0,
+        "droppedByLimit": 0,
+        "skippedNotReady": 0,
+        "state": "none",
+        "voices": 0,
+        "pending": 0
+      },
+      "sfx": {
+        "fire": 0,
+        "impactWorld": 0,
+        "impactGround": 0,
+        "hitMark": 0,
+        "destroy": 0,
+        "reload": 0,
+        "dryFire": 0,
+        "dodge": 0,
+        "footstep": 0
+      },
+      "softwareRendering": false,
+      "frameTimeValid": true,
+      "level": {
+        "playerModel": "robot.glb",
+        "assetFailures": [],
+        "envFailures": [],
+        "missingModels": [],
+        "warnings": [],
+        "coverScales": [
+          {
+            "id": "coverA_1",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_2",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_3",
+            "model": "containerSmall",
+            "ratio": 1.176
+          },
+          {
+            "id": "coverA_4",
+            "model": "containerRed",
+            "ratio": 1.053
+          },
+          {
+            "id": "coverA_5",
+            "model": "containerGreen",
+            "ratio": 1.052
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_6",
+            "model": "crateB",
+            "ratio": 1.2
+          },
+          {
+            "id": "coverA_7",
+            "model": "containerSmall",
+            "ratio": 1.05
+          },
+          {
+            "id": "coverA_8",
+            "model": "containerSmall",
+            "ratio": 1.12
+          },
+          {
+            "id": "coverA_9",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          },
+          {
+            "id": "coverA_10",
+            "model": "shippingContainer",
+            "ratio": 1.356
+          }
+        ],
+        "props": [
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "displayWall",
+            "where": "贴n墙",
+            "note": "闸门旁状态屏"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "shelfTall",
+            "where": "贴n墙",
+            "note": "货柜"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴n墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴n墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "computerLarge",
+            "where": "贴w墙",
+            "note": "控制台"
+          },
+          {
+            "model": "machineGenerator",
+            "where": "贴w墙",
+            "note": "发电机"
+          },
+          {
+            "model": "machineWireless",
+            "where": "贴w墙",
+            "note": "无线电机柜"
+          },
+          {
+            "model": "barrelA",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "barrelB",
+            "where": "贴w墙",
+            "note": "油桶"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴w墙",
+            "note": "通风口"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "support",
+            "where": "贴w墙",
+            "note": "墙面支架"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴w墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "scifiComputer",
+            "where": "贴e墙",
+            "note": "终端"
+          },
+          {
+            "model": "propaneTank",
+            "where": "贴e墙",
+            "note": "储气罐"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "chimney",
+            "where": "贴e墙",
+            "note": "排气筒"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴e墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴e墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "lightStand",
+            "where": "贴e墙",
+            "note": "落地工作灯"
+          },
+          {
+            "model": "machineBarrel",
+            "where": "贴s墙",
+            "note": "机械罐"
+          },
+          {
+            "model": "satelliteDish",
+            "where": "贴s墙",
+            "note": "天线"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "vent",
+            "where": "贴s墙",
+            "note": "通风口"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "pipesPanel",
+            "where": "贴s墙",
+            "note": "管线面板"
+          },
+          {
+            "model": "tableInset",
+            "where": "贴w墙",
+            "note": "嵌入式桌台"
+          },
+          {
+            "model": "deskComputer",
+            "where": "贴w墙",
+            "note": "桌面终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "computer",
+            "where": "贴e墙",
+            "note": "立式终端"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴n墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "pipe",
+            "where": "贴s墙",
+            "note": "墙角竖管"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴n墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴s墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴w墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "metalSupport",
+            "where": "贴e墙",
+            "note": "横向钢梁"
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_1 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_2 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiPod",
+            "where": "掩体 coverA_3 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_4 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiContainer",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "antenna",
+            "where": "掩体 coverA_5 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_6 顶部",
+            "note": ""
+          },
+          {
+            "model": "cubeCrate",
+            "where": "掩体 coverA_7 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_8 顶部",
+            "note": ""
+          },
+          {
+            "model": "scifiCrate",
+            "where": "掩体 coverA_9 顶部",
+            "note": ""
+          },
+          {
+            "model": "pallet",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "crateA",
+            "where": "掩体 coverA_10 顶部",
+            "note": ""
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "吊顶",
+            "note": "冷白顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "B 区吊顶",
+            "note": "暖色顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "lightCeiling",
+            "where": "C 区吊顶",
+            "note": "暗青顶灯"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "AB 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "AB 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "AB 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "AB 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "AB 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "AB 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道西墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道西墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道西墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道西墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道西墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallModular",
+            "where": "BC 通道东墙",
+            "note": "墙板模块"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "wallPillar",
+            "where": "BC 通道东墙",
+            "note": "墙脚墩"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "pipesA",
+            "where": "BC 通道东墙",
+            "note": "横向管线"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "kenneyPipe",
+            "where": "BC 通道东墙",
+            "note": "管线接头"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "wallDetail",
+            "where": "BC 通道东墙",
+            "note": "墙面装饰"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          },
+          {
+            "model": "structurePanel",
+            "where": "BC 通道吊顶",
+            "note": "结构板"
+          }
+        ]
+      },
+      "problems": []
+    }
+  ],
+  "acceptance": {
+    "lumaRange": [
+      0.14,
+      0.5
+    ],
+    "darkRatioMax": 0.4,
+    "overRatioMax": 0.02,
+    "avgFrameMsMax": 18,
+    "zoneADrawCallsMax": 250,
+    "checks": [
+      {
+        "scene": "fire-muzzle",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "fire-impact",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "fire-target",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "target-destroy",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "dodge",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "ads",
+        "avgLumaOk": true,
+        "darkRatioOk": true,
+        "overRatioOk": true,
+        "avgFrameMsOk": true
+      },
+      {
+        "scene": "sustain-fire",
+        "sustainAvgFrameMsOk": true,
+        "avgFrameMs": 16.666
+      }
+    ]
+  }
+}

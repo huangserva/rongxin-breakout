@@ -2,7 +2,7 @@
  * 输入层：把键盘鼠标整理成一个普通对象交给逻辑层。
  *
  * 逻辑层不知道输入来自键盘还是手柄还是脚本：它只认
- *   { moveX, moveZ, aimYaw, aimPitch, fire, aim, dodge, aspect }
+ *   { moveX, moveZ, aimYaw, aimPitch, fire, aim, dodge, reload, aspect }
  *
  * 这一层是唯一碰 window / document 事件的地方。
  */
@@ -38,8 +38,9 @@ export function createInput(canvas, options = {}) {
   const keys = new Set();
   let mouseLeft = false;
   let mouseRight = false;
-  /** 一次性动作（闪避）：按下时置位，被采样一次后清掉 */
+  /** 一次性动作（闪避、换弹）：按下时置位，被采样一次后清掉 */
   let dodgeQueued = false;
+  let reloadQueued = false;
 
   let aimYaw = options.yaw ?? 0;
   let aimPitch = options.pitch ?? 0;
@@ -56,6 +57,7 @@ export function createInput(canvas, options = {}) {
     if (event.repeat) return;
     keys.add(event.code);
     if (event.code === 'Space' || event.code === 'ShiftLeft') dodgeQueued = true;
+    if (event.code === 'KeyR') reloadQueued = true;
   }
 
   function onKeyUp(event) {
@@ -86,6 +88,8 @@ export function createInput(canvas, options = {}) {
       keys.clear();
       mouseLeft = false;
       mouseRight = false;
+      dodgeQueued = false;
+      reloadQueued = false;
     }
   }
 
@@ -121,6 +125,8 @@ export function createInput(canvas, options = {}) {
     sample() {
       const dodge = dodgeQueued;
       dodgeQueued = false;
+      const reload = reloadQueued;
+      reloadQueued = false;
       return {
         moveX: (held(MOVE_KEYS.right) ? 1 : 0) - (held(MOVE_KEYS.left) ? 1 : 0),
         moveZ: (held(MOVE_KEYS.forward) ? 1 : 0) - (held(MOVE_KEYS.back) ? 1 : 0),
@@ -129,6 +135,7 @@ export function createInput(canvas, options = {}) {
         fire: mouseLeft,
         aim: mouseRight,
         dodge,
+        reload,
         aspect,
       };
     },

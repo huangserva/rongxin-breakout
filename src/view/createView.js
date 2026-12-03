@@ -25,6 +25,14 @@ import { buildFinishedLevel } from './level/buildLevelView.js';
 import { createWhiteboxLevel, COLORS } from './level/whitebox.js';
 import { createPlayerView } from './playerView.js';
 import { createRobotPlayerView } from './player/robotPlayer.js';
+import { createWeaponView } from './player/weaponView.js';
+import { createTargetViews } from './entities/targetView.js';
+import { createFxAtlas } from './fx/fxAtlas.js';
+import { createCameraKick } from './fx/cameraKick.js';
+import { createAfterimages } from './fx/afterimages.js';
+import { createCombatFx } from './fx/combatFx.js';
+import { FX } from './fx/fxConfig.js';
+import { EVENT } from '../sim/events.js';
 import { CEILING_LAMPS, B_CEILING_LAMPS, C_CEILING_LAMPS } from './level/plan.js';
 
 const SHAFT_COLORS = { A: 0xd8ecff, B: 0xffb070, C: 0x7fe6f0 };
@@ -131,6 +139,10 @@ export async function createView(canvas, level, options = {}) {
         levelView.setGate(id, open);
       },
 
+      /** 白盒镜头不画战斗特效：事件直接丢掉 */
+      handleEvents() {},
+      setFootstepHandler() {},
+
       renderStats() {
         const frame = readRenderStats(renderer);
         return {
@@ -181,6 +193,57 @@ export async function createView(canvas, level, options = {}) {
   }
 
   scene.add(levelView.group, playerView.group);
+
+  // ── 战斗表现：持枪、靶机、特效 ──
+  const cameraKick = createCameraKick();
+  const atlas = createFxAtlas(assets.fx);
+  report.fxAtlasMissing = atlas.missing;
+  if (atlas.missing.length > 0) {
+    report.warnings.push(`特效贴图缺失：${atlas.missing.join('、')}`);
+  }
+
+  const weaponView = createWeaponView({
+    scene,
+    gltf: assets.weapons ? assets.weapons.rifle : null,
+    materials,
+    playerView,
+  });
+  report.weapon = { ...weaponView.info };
+  if (!weaponView.info.modelLoaded) {
+    report.warnings.push('步枪模型加载失败，持枪退回代码几何体（不是下载模型）');
+  }
+
+  const targetViews = createTargetViews({
+    scene,
+    gltf: assets.targets ? assets.targets.target : null,
+    materials,
+    count: (level.targets || []).length,
+  });
+  report.targets = { modelLoaded: targetViews.modelLoaded, count: targetViews.views.length };
+  if (!targetViews.modelLoaded) {
+    report.warnings.push('靶盘模型加载失败，靶机退回代码几何体（不是下载模型）');
+  }
+
+  const afterimages = assets.player
+    ? createAfterimages({
+        gltf: assets.player,
+        source: playerView.model,
+        scene,
+        count: FX.dodge.ghostCount,
+      })
+    : null;
+
+  const combatFx = createCombatFx({
+    scene,
+    camera,
+    atlas,
+    targetModels: assets.targets,
+    materials,
+    level,
+    cameraKick,
+    afterimages,
+    anchors: weaponView.anchors,
+  });
 
   // ── 环境、灯光、体积感、后期 ──
   const environment = createEnvironment({ renderer, scene, assets });
@@ -257,7 +320,17 @@ export async function createView(canvas, level, options = {}) {
       passStats.scene.triangles = 0;
 
       applyCamera(state, alpha);
+      // 镜头后坐叠在逻辑相机之上（必须在 lookAt 之后），之后立刻更新矩阵：
+      // 粒子系统要读相机的右 / 上向量来面向镜头
+      cameraKick.update(dt);
+      cameraKick.apply(camera);
+      camera.updateMatrixWorld();
+
       playerView.update(state, alpha, dt);
+      weaponView.update(state, alpha, dt);
+      targetViews.update(state, alpha, dt);
+      if (afterimages) afterimages.update(dt);
+      combatFx.update(dt, state);
 
       const focus = playerView.group.position;
 
@@ -294,6 +367,39 @@ export async function createView(canvas, level, options = {}) {
       lighting.setGateOpen(open);
     },
 
+    /**
+     * 消费逻辑层事件：开火 → 枪械后坐动作，其余交给特效层。
+     * @param {Array<object>} events
+     * @param {object} state
+     */
+    handleEvents(events, state) {
+      for (let i = 0; i < events.length; i++) {
+        if (events[i].type === EVENT.FIRE) weaponView.onFire();
+      }
+      combatFx.handleEvents(events, state);
+    },
+
+    /** 主角落脚时回调（音频层播脚步声用） */
+    setFootstepHandler(fn) {
+      if (playerView.setFootstepHandler) playerView.setFootstepHandler(fn);
+    },
+
+    /** 当前各特效对象池的占用情况（调试 / 截图报告用） */
+    fxCounts() {
+      return combatFx.counts();
+    },
+
+    /** 持枪与靶机的实际情况（调试 / 截图报告用） */
+    combatInfo() {
+      return {
+        weapon: { ...weaponView.info },
+        targets: { modelLoaded: targetViews.modelLoaded, count: targetViews.views.length },
+        afterimages: afterimages ? afterimages.count : 0,
+        fxAtlasMissing: atlas.missing.slice(),
+        cameraKick: cameraKick.state(),
+      };
+    },
+
     /** 当前帧的绘制统计：整帧 / 主场景（不含阴影通道）/ 阴影通道 */
     renderStats() {
       const frame = readRenderStats(renderer);
@@ -313,10 +419,14 @@ export async function createView(canvas, level, options = {}) {
     lightCounts() {
       const accents = lighting.activeCounts();
       const vol = volumetrics.counts();
-      return { ...accents, shafts: vol.shafts, dust: vol.dust };
+      return { ...accents, shafts: vol.shafts, dust: vol.dust, fxPoints: combatFx.lights.slots.length };
     },
 
     dispose() {
+      combatFx.dispose();
+      if (afterimages) afterimages.dispose();
+      targetViews.dispose();
+      weaponView.dispose();
       levelView.dispose();
       playerView.dispose();
       environment.dispose();

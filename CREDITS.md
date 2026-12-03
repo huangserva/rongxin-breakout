@@ -173,21 +173,130 @@
 | 许可 | CC0 1.0（包内 `License.txt`） |
 | 许可文件 | `public/assets/licenses/kenney-particle-pack.txt` |
 
-**用到的文件**（`public/assets/fx/`）
+**用到的文件**（`public/assets/fx/`，16 张）
 
-- `light_01.png` —— 浮尘粒子的光斑
-- `smoke_01.png` —— 光柱里的柔和噪声
+| 文件 | 用途 |
+| --- | --- |
+| `light_01.png` | 浮尘粒子的光斑 |
+| `smoke_01.png` | 光柱里的柔和噪声；弹痕贴花的外圈灼痕；闪避起步的尘土 |
+| `muzzle_01.png`、`muzzle_04.png`、`muzzle_05.png` | 枪口火焰精灵（每发随机挑一张） |
+| `spark_05.png` | 击中表面 / 击中目标 / 击毁爆炸的火花粒子 |
+| `smoke_03.png`、`smoke_06.png` | 击中表面的一小团烟、击毁爆炸的烟、闪避起步的尘土 |
+| `scorch_01.png` | 弹痕贴花的中心崩口（只取贴图中心一块子矩形） |
+| `flare_01.png` | 击毁爆炸的橙色光晕 |
+| `star_05.png` | 弹道拖尾（只取贴图中心一条横带）、枪口中心亮斑与向前喷出的火星、击中与爆炸的瞬时光斑、火花 |
+| `fire_01.png` | 靶机击毁的爆炸闪光 |
+| `spark_01.png`、`spark_07.png`、`trace_01.png`、`trace_02.png` | 已入库但本步没有用到（弹道与火星改用 `star_05.png`） |
 
 **做了哪些修改**
 
 - `light_01.png`：着色器里只采样贴图正中最亮的一小团（外圈有一道暗环，整张用会像肥皂泡），
   再乘一个径向衰减。
 - `smoke_01.png`：在光柱着色器里当两层缓慢滚动的噪声用。
+- 其余贴图原样使用，只在着色器里乘上项目配色（青白色枪口火光 / 青色弹道 / 橙红命中碎屑 /
+  橙黄火花）并按需做加色混合。
 - 包里的 `circle_01.png` 下载过但最终没有用到，已从 `public/assets` 移除。
+- 全部取自包内的 `PNG (Transparent)` 目录（不是 `PNG (Black background)`）。
 
 ---
 
-## 6. ambientCG PBR 贴图
+## 6. Kenney Blaster Kit
+
+| 项 | 内容 |
+| --- | --- |
+| 作者 | Kenney Vleugels（kenney.nl） |
+| 来源网址 | https://kenney.nl/assets/blaster-kit |
+| 下载直链 | 页面上的 `Continue without donating…` → `https://kenney.nl/download-link/6173736574732f626c61737465722d6b6974` 返回的签名地址（Blaster Kit 2.1，2025-07-31） |
+| 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
+| 许可文件 | `public/assets/licenses/kenney-blaster-kit.txt` |
+
+**用到的文件**（`public/assets/models/kenney-blaster-kit/`，6 个 GLB + 1 张贴图）
+
+| 文件 | 包内原名 | 用途 |
+| --- | --- | --- |
+| `rifle.glb` | `blaster-p.glb` | 脉冲步枪（步骤 3 的主武器） |
+| `shotgun.glb` | `blaster-g.glb` | 霰弹枪（后续步骤用，本步只入库） |
+| `heavy.glb` | `blaster-e.glb` | 重型枪（后续步骤用，本步只入库） |
+| `target.glb` | `target-large.glb` | 靶机的靶面 |
+| `target-fragment-a.glb` | `target-fragment-large.glb` | 靶机击毁碎片（大） |
+| `target-fragment-b.glb` | `target-fragment-small.glb` | 靶机击毁碎片（小） |
+| `Textures/colormap.png` | `Textures/colormap.png` | 上面 6 个 GLB 共用的调色板贴图（原样保留相对路径） |
+
+**做了哪些修改**
+
+- 改名：包内文件名是 `blaster-p.glb` 这类字母编号，本项目按用途重命名（`rifle.glb` 等），
+  原名记录在上面的表里。
+- 贴图：模型用的是包内的 `colormap.png` 调色板（512×512、16×16 色块）。**它没有内嵌在 GLB 里** ——
+  6 个 GLB 的 `images[0].uri` 都是相对路径 `Textures/colormap.png`，所以必须把贴图按原相对路径
+  一起放进来（`Textures/colormap.png`，10223 字节），否则加载时每把枪都会缺贴图。
+  加载时关掉 mipmap 并改成最近邻采样（与其它调色板模型同一个 `applyPaletteFilter`），
+  避免远景把相邻色块混色。
+- 枪械材质：原贴图色块是冷灰蓝（步枪）/ 橙黄（霰弹枪、重型枪的强调色）。按任务要求把三把枪
+  统一压成**深色金属**（颜色系数 0xbcc8d6 + 金属度 0.75 + 粗糙度 0.38），并各自加一条**青色自发光条**
+  （代码生成的细长盒体，贴在枪身两侧，材质是青色自发光）。自发光条几何体由本项目代码生成，
+  见最后一节。
+- 靶面：原贴图色块本身就是橙红（225,93,73 / 249,106,66 / 213,86,77）加白色环，**没有改色**，
+  只加了自发光（颜色贴图同时当自发光贴图用）让它在暗场景里读得出来。
+- 靶机的立柱与底座：不是这个包里的模型，由本项目代码生成（见最后一节）。
+- 缩放：步枪模型长 0.862 个单位，按主角 1.8 米身高整体放大 0.85 倍到 0.733 米（等比）；
+  靶面直径 0.34 个单位，放大到 0.9 米。
+- 朝向：三个枪模型的枪口都朝 -Z、枪托朝 +Z，与主角 yaw = 0 的朝向一致，不需要额外旋转。
+
+---
+
+## 7. Kenney Sci-Fi Sounds
+
+| 项 | 内容 |
+| --- | --- |
+| 作者 | Kenney Vleugels（kenney.nl） |
+| 来源网址 | https://kenney.nl/assets/sci-fi-sounds |
+| 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
+| 许可文件 | `public/assets/licenses/kenney-sci-fi-sounds.txt` |
+
+**用到的文件**（`public/assets/audio/sci-fi-sounds/`，7 个 `.ogg`，44.1kHz）
+
+| 文件 | 用途 |
+| --- | --- |
+| `laserSmall_000.ogg`、`laserSmall_001.ogg`、`laserSmall_002.ogg` | 步枪开火（随机挑一个，叠代码合成层加厚） |
+| `explosionCrunch_000.ogg` | 靶机击毁的爆炸声 |
+| `lowFrequency_explosion_001.ogg` | 靶机击毁的低频余震（与上面叠加） |
+| `forceField_001.ogg` | 闪避冲刺的气流声（截短到 0.35 秒并淡出，叠代码合成的气流扫频） |
+| `forceField_000.ogg` | 已入库但本步没有用到 |
+
+**做了哪些修改**
+
+- 原样使用（文件名、采样率、音量都没改）。播放时的随机音高（±5%）、音量、淡出都在
+  `src/audio/` 里按用途设置。
+
+---
+
+## 8. Kenney Impact Sounds
+
+| 项 | 内容 |
+| --- | --- |
+| 作者 | Kenney Vleugels（kenney.nl） |
+| 来源网址 | https://kenney.nl/assets/impact-sounds |
+| 许可 | CC0 1.0（包内 `License.txt` 原文：`License: (Creative Commons Zero, CC0)`） |
+| 许可文件 | `public/assets/licenses/kenney-impact-sounds.txt` |
+
+**用到的文件**（`public/assets/audio/impact-sounds/`，15 个 `.ogg`，44.1kHz）
+
+| 文件 | 用途 |
+| --- | --- |
+| `impactMetal_medium_000.ogg`、`impactMetal_medium_003.ogg`、`impactMetal_medium_004.ogg` | 换弹（弹匣退出 / 插入 / 上膛）；子弹击中地面的叮当声（三条随机挑一条） |
+| `impactMetal_light_000.ogg`、`impactMetal_light_001.ogg`、`impactMetal_light_002.ogg`、`impactMetal_light_004.ogg` | 子弹击中金属墙的叮当声（四条随机挑一条）；其中 `_001` 用于换弹退出弹匣、`_004` 用于空仓 |
+| `impactBell_heavy_004.ogg` | 击毁确认音（更重） |
+| `footstep_concrete_000.ogg` – `footstep_concrete_003.ogg` | 脚步声（按移动动画节奏触发，四条随机挑一条，±8% 随机音高） |
+| `impactGlass_light_000.ogg`、`impactGlass_light_001.ogg`、`impactGlass_light_002.ogg` | 已入库但本步没有用到（命中目标的提示音改用代码合成） |
+
+**做了哪些修改**
+
+- 原样使用。地面是防滑钢板，包里没有金属脚步声，脚步直接用 `footstep_concrete`
+  （没有再叠合成层）。
+
+---
+
+## 9. ambientCG PBR 贴图
 
 | 项 | 内容 |
 | --- | --- |
@@ -219,7 +328,7 @@
 
 ---
 
-## 7. Poly Haven HDRI
+## 10. Poly Haven HDRI
 
 | 项 | 内容 |
 | --- | --- |
@@ -261,3 +370,22 @@
   Kenney Particle Pack。
 - **浮尘**：对象池粒子 + 自定义着色器，光斑贴图来自 Kenney Particle Pack。
 - **后期**（泛光、暗角、胶片颗粒）：`src/view/render/post.js`。
+- **枪械的青色自发光条**：三把枪两侧的细长盒体（`src/view/player/weaponView.js`），青色自发光材质。
+  枪身本体是 Kenney Blaster Kit 的模型，只有这条发光条是代码几何体。
+- **靶机的立柱与底座**：圆台 + 圆柱（`src/view/entities/targetView.js`），材质用 ambientCG 的 Metal032
+  （拉丝金属）PBR 贴图。靶面是 Kenney Blaster Kit 的 `target.glb`。
+- **靶机头顶的血条**：始终朝向相机的平面条（底板 + 前景条），着色器按生命比例裁切。
+- **弹壳**：圆柱体实例化网格（`src/view/fx/chunks.js` 的对象池，容量 24），黄铜色金属材质。
+- **弹痕贴花**：粒子系统里固定朝向的四边形（`src/view/fx/particles.js` 的 `fxDecal`），
+  沿命中法线偏移 0.01 米贴在表面上，材质开 polygonOffset、不写深度。一颗弹痕画两层：
+  外圈深色灼痕用 Kenney Particle Pack 的 `smoke_01.png`（图集里的 `smoke` 格），
+  中心亮色崩口用 `scorch_01.png` 的中心子矩形。数量上限 64，循环复用。
+- **闪避残影**：主角模型的姿态快照副本（`SkeletonUtils.clone` + 拷贝世界矩阵），加色混合的
+  青色 MeshBasicMaterial（`src/view/fx/afterimages.js`），对象池 4 个。
+- **枪口点光 / 命中闪光 / 爆炸闪光**：代码创建并复用的 `THREE.PointLight` 对象池。
+- **音效的合成层**（`src/audio/synth.js`）：步枪开火声下面的低频冲击与咔哒、击中表面 / 地面的
+  短促咔哒、命中目标的清脆提示音、击毁的下行确认音、换弹的机械咔哒、空仓的干涩咔哒、
+  闪避的气流扫频。全部用 Web Audio 振荡器 + 噪声 + 包络实时合成，没有音频文件。
+  这些是「代码合成」，不是下载的音频。脚步声只有文件，没有合成层。
+- **HUD**（准星、命中标记、弹匣、换弹进度、闪避冷却条、伤害数字）：DOM + CSS（`src/view/hud/`）。
+

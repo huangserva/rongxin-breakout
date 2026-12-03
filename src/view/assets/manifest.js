@@ -79,16 +79,57 @@ export const HDRI = {
   machine_shop_02: 'hdri/machine_shop_02_1k.hdr',
 };
 
-/** 特效贴图（Kenney Particle Pack） */
+/**
+ * 特效贴图（Kenney Particle Pack）。
+ * 键名同时是特效图集里的格子名（见 src/view/fx/fxAtlas.js）。
+ */
 export const FX_TEXTURES = {
   /** 柔光斑：浮尘粒子 */
   glow: 'fx/light_01.png',
   /** 柔和烟尘：光柱里的噪声 */
   smoke: 'fx/smoke_01.png',
+  /** 枪口火焰（三种） */
+  muzzle01: 'fx/muzzle_01.png',
+  muzzle04: 'fx/muzzle_04.png',
+  muzzle05: 'fx/muzzle_05.png',
+  /** 火花 / 电弧（三种） */
+  spark01: 'fx/spark_01.png',
+  spark05: 'fx/spark_05.png',
+  spark07: 'fx/spark_07.png',
+  /** 弹道拖尾（两种细线） */
+  trace01: 'fx/trace_01.png',
+  trace02: 'fx/trace_02.png',
+  /** 团状烟（两种） */
+  smoke03: 'fx/smoke_03.png',
+  smoke06: 'fx/smoke_06.png',
+  /** 弹痕灼痕 */
+  scorch: 'fx/scorch_01.png',
+  /** 横向镜头光斑 */
+  flare: 'fx/flare_01.png',
+  /** 柔光圆点：命中光斑 / 火星 */
+  star: 'fx/star_05.png',
+  /** 爆炸火球 */
+  fire: 'fx/fire_01.png',
 };
 
 /** 主角模型 */
 export const PLAYER_MODEL = 'models/robot.glb';
+
+/**
+ * 枪械模型（Kenney Blaster Kit）。本步只用 rifle；shotgun / heavy 留给后面的步骤。
+ */
+export const WEAPON_MODELS = {
+  rifle: 'models/kenney-blaster-kit/rifle.glb',
+  shotgun: 'models/kenney-blaster-kit/shotgun.glb',
+  heavy: 'models/kenney-blaster-kit/heavy.glb',
+};
+
+/** 靶机模型与击毁碎片（Kenney Blaster Kit） */
+export const TARGET_MODELS = {
+  target: 'models/kenney-blaster-kit/target.glb',
+  fragmentA: 'models/kenney-blaster-kit/target-fragment-a.glb',
+  fragmentB: 'models/kenney-blaster-kit/target-fragment-b.glb',
+};
 
 /**
  * 场景模型：键 → 相对 public/assets/ 的路径。
