@@ -1,0 +1,333 @@
+/**
+ * 截图自查工具：npm run shots -- --step 2
+ *
+ * 流程：
+ *   1. 先构建（vite build）；
+ *   2. 启动 vite preview（固定端口 4173）；
+ *   3. 用 puppeteer-core 驱动本机 Chrome（无头 + GPU），视口 1920×1080；
+ *   4. 逐个打开该步的截图场景（?shot=场景名），等 window.__shotReady，再等 2 秒，截图；
+ *   5. 连续统计 5 秒帧时间，并读回画布像素算亮度；
+ *   6. 结果写入 docs/shots/step<N>-<场景名>.png 与 docs/shots/step<N>-report.json。
+ *
+ * 无论成功还是出错，finally 里都会关闭浏览器并结束 preview 服务。
+ *
+ * 可选参数：
+ *   --step N        第几步（默认 2）
+ *   --only a,b      只拍这几个场景（调试用；可以是 SHOT_SCENES 里的任意场景，不限于该步登记的）
+ *   --no-build      跳过构建（调试用）
+ */
+
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+import { SHOT_STEPS, SHOT_SCENES } from '../src/view/shots.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PORT = 4173;
+const BASE_URL = `http://127.0.0.1:${PORT}/`;
+const VIEWPORT = { width: 1920, height: 1080 };
+const READY_TIMEOUT_MS = 90_000;
+const SETTLE_MS = 2000;
+const MEASURE_MS = 5000;
+
+const CHROME_CANDIDATES = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+];
+
+function parseArgs(argv) {
+  const out = { step: 2, only: null, build: true };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--step') out.step = Number(argv[++i]);
+    else if (arg === '--only') out.only = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    else if (arg === '--no-build') out.build = false;
+  }
+  return out;
+}
+
+/** 等 preview 服务起来（轮询首页） */
+async function waitForServer(url, timeoutMs = 30_000) {
+  const start = Date.now();
+  for (;;) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // 还没起来
+    }
+    if (Date.now() - start > timeoutMs) throw new Error(`等待 ${url} 超时`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+function isSoftwareRenderer(name) {
+  return /swiftshader|llvmpipe|software|basic render/i.test(String(name || ''));
+}
+
+function round(value, digits = 4) {
+  return Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const step = args.step;
+  const names = SHOT_STEPS[step];
+  if (!names) {
+    console.error(`✗ src/view/shots.js 里没有登记第 ${step} 步的截图场景`);
+    process.exit(1);
+  }
+  const sceneNames = args.only ? args.only : names;
+  if (sceneNames.length === 0) {
+    console.error('✗ --only 没有匹配到任何场景');
+    process.exit(1);
+  }
+  for (const name of sceneNames) {
+    if (!SHOT_SCENES[name]) {
+      console.error(`✗ 未定义的场景：${name}`);
+      process.exit(1);
+    }
+  }
+
+  const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
+  if (!chromePath) {
+    console.error('✗ 找不到本机 Chrome（/Applications/Google Chrome.app/Contents/MacOS/Google Chrome）');
+    process.exit(1);
+  }
+
+  // ── 1. 构建 ──
+  if (args.build) {
+    console.log('· 构建中…');
+    const result = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+    if (result.status !== 0) {
+      console.error('✗ 构建失败');
+      process.exit(1);
+    }
+  }
+
+  const outDir = join(ROOT, 'docs', 'shots');
+  mkdirSync(outDir, { recursive: true });
+
+  let preview = null;
+  let browser = null;
+  let failed = false;
+
+  try {
+    // ── 2. 启动 preview ──
+    preview = spawn(
+      process.execPath,
+      ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let previewLog = '';
+    preview.stdout.on('data', (d) => (previewLog += d));
+    preview.stderr.on('data', (d) => (previewLog += d));
+    preview.on('exit', (code) => {
+      // 143 = 我们自己发的 SIGTERM，不算异常
+      if (code !== 0 && code !== null && code !== 143) console.error(`· preview 退出码 ${code}\n${previewLog}`);
+    });
+    await waitForServer(BASE_URL);
+    console.log(`· preview 已启动：${BASE_URL}`);
+
+    // ── 3. 启动浏览器（整个过程只开这一个实例）──
+    browser = await puppeteer.launch({
+      executablePath: chromePath,
+      headless: true,
+      defaultViewport: { ...VIEWPORT, deviceScaleFactor: 1 },
+      args: [
+        '--use-angle=metal',
+        '--enable-gpu',
+        '--ignore-gpu-blocklist',
+        '--enable-webgl',
+        `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
+        '--hide-scrollbars',
+        '--mute-audio',
+        '--disable-background-timer-throttling',
+        '--disable-renderer-backgrounding',
+        '--disable-backgrounding-occluded-windows',
+      ],
+    });
+
+    const page = await browser.newPage();
+    /** @type {string[]} */
+    let pageProblems = [];
+    page.on('console', (msg) => {
+      const type = msg.type();
+      if (type === 'error' || type === 'warning') pageProblems.push(`[console.${type}] ${msg.text()}`);
+    });
+    page.on('pageerror', (err) => {
+      pageProblems.push(`[pageerror] ${err && err.message ? err.message : String(err)}`);
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400) pageProblems.push(`[http ${res.status()}] ${res.url()}`);
+    });
+
+    const scenes = [];
+    let rendererString = 'unknown';
+
+    // ── 4. 逐个场景 ──
+    for (const name of sceneNames) {
+      const scene = SHOT_SCENES[name];
+      if (!scene) {
+        console.error(`✗ 未定义的场景：${name}`);
+        failed = true;
+        continue;
+      }
+      pageProblems = [];
+      const query = new URLSearchParams({ shot: name });
+      if (scene.fx) query.set('fx', scene.fx);
+      if (scene.whitebox) query.set('whitebox', '1');
+      const url = `${BASE_URL}?${query.toString()}`;
+      const file = `step${step}-${name}.png`;
+
+      console.log(`· ${name}（${scene.title}）`);
+      await page.goto(url, { waitUntil: 'load', timeout: READY_TIMEOUT_MS });
+      await page.waitForFunction('window.__shotReady === true', { timeout: READY_TIMEOUT_MS });
+      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      await page.screenshot({ path: join(outDir, file), type: 'png' });
+
+      // ── 5. 统计 ──
+      const measured = await page.evaluate((ms) => window.__shotMeasure(ms), MEASURE_MS);
+      rendererString = measured.renderer || rendererString;
+
+      const software = isSoftwareRenderer(measured.renderer);
+      const lv = measured.report || {};
+      const entry = {
+        name,
+        title: scene.title,
+        file,
+        url,
+        quality: scene.fx || 'high',
+        whitebox: scene.whitebox === true,
+        width: measured.pixels.width,
+        height: measured.pixels.height,
+        avgLuma: round(measured.pixels.avgLuma),
+        darkRatio: round(measured.pixels.darkRatio),
+        overRatio: round(measured.pixels.overRatio),
+        frames: measured.frames,
+        avgFrameMs: round(measured.avgFrameMs, 3),
+        p99FrameMs: round(measured.p99FrameMs, 3),
+        worstFrameMs: round(measured.worstFrameMs, 3),
+        drawCalls: measured.drawCalls,
+        triangles: measured.triangles,
+        sceneDrawCalls: measured.sceneDrawCalls,
+        sceneTriangles: measured.sceneTriangles,
+        shadowDrawCalls: measured.shadowDrawCalls,
+        shadowTriangles: measured.shadowTriangles,
+        lights: measured.lights,
+        softwareRendering: software,
+        frameTimeValid: !software,
+        /** 素材与关卡构建情况（白盒场景没有这些内容） */
+        level: {
+          playerModel: lv.playerModel ?? null,
+          assetFailures: lv.assetFailures || [],
+          envFailures: lv.envFailures || [],
+          missingModels: lv.missingModels || [],
+          warnings: lv.warnings || [],
+          /** 每个掩体用的模型与非等比缩放倍数（上限 1.5） */
+          coverScales: lv.coverScales || [],
+          /** 实际摆放的下载模型道具 */
+          props: lv.props || [],
+        },
+        problems: pageProblems.slice(0, 20),
+      };
+      if (software) {
+        entry.note = '渲染器是软件渲染，帧时间数据无效';
+      }
+      scenes.push(entry);
+
+      console.log(
+        `    亮度 ${entry.avgLuma}  近黑 ${(entry.darkRatio * 100).toFixed(1)}%  过曝 ${(entry.overRatio * 100).toFixed(2)}%  ` +
+          `帧 ${entry.avgFrameMs}ms / 最差1% ${entry.p99FrameMs}ms  ` +
+          `draw ${entry.drawCalls}（场景 ${entry.sceneDrawCalls}）  三角形 ${entry.triangles}`,
+      );
+      if (pageProblems.length > 0) {
+        console.log(`    页面警告/错误 ${pageProblems.length} 条：${pageProblems.slice(0, 3).join(' | ')}`);
+      }
+      const lvIssues = [
+        ...entry.level.assetFailures,
+        ...entry.level.envFailures,
+        ...entry.level.missingModels,
+        ...entry.level.warnings,
+      ];
+      if (lvIssues.length > 0) {
+        console.log(`    素材 / 关卡问题 ${lvIssues.length} 条：${lvIssues.slice(0, 3).join(' | ')}`);
+      }
+    }
+
+    // ── 6. 验收数值（只记录，不因为不达标而失败；不达标由人工调整后重拍）──
+    const highScenes = scenes.filter((s) => s.quality === 'high' && !s.whitebox);
+    const acceptance = {
+      lumaRange: [0.14, 0.5],
+      darkRatioMax: 0.4,
+      overRatioMax: 0.02,
+      avgFrameMsMax: 18,
+      zoneADrawCallsMax: 250,
+      checks: [],
+    };
+    for (const s of highScenes) {
+      acceptance.checks.push({
+        scene: s.name,
+        avgLumaOk: s.avgLuma >= 0.14 && s.avgLuma <= 0.5,
+        darkRatioOk: s.darkRatio <= 0.4,
+        overRatioOk: s.overRatio <= 0.02,
+        avgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+      });
+    }
+    for (const s of scenes.filter((x) => x.name.startsWith('a-'))) {
+      acceptance.checks.push({
+        scene: s.name,
+        zoneADrawCallsOk: s.sceneDrawCalls <= 250,
+        sceneDrawCalls: s.sceneDrawCalls,
+      });
+    }
+
+    const report = {
+      step,
+      generatedAt: new Date().toISOString(),
+      viewport: VIEWPORT,
+      renderer: rendererString,
+      softwareRendering: isSoftwareRenderer(rendererString),
+      frameTimeValid: !isSoftwareRenderer(rendererString),
+      note: isSoftwareRenderer(rendererString)
+        ? '渲染器是软件渲染（SwiftShader 等），帧时间数据无效'
+        : '帧时间在无头 Chrome + 本机 GPU 下测得',
+      measureSeconds: MEASURE_MS / 1000,
+      brightness: '显示空间（sRGB 编码后）Rec.709 加权亮度；近黑 < 0.04，过曝 > 0.98',
+      scenes,
+      acceptance,
+    };
+    const reportPath = join(outDir, `step${step}-report.json`);
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(`· 报告：${reportPath}`);
+    console.log(`· 渲染器：${rendererString}`);
+    if (report.softwareRendering) console.log('· 渲染器是软件渲染，帧时间数据无效');
+  } catch (err) {
+    failed = true;
+    console.error('✗ 截图过程出错：', err && err.stack ? err.stack : err);
+  } finally {
+    // ── 无论成功还是出错：关浏览器、关 preview ──
+    if (browser) {
+      try {
+        await browser.close();
+      } catch {
+        // 忽略
+      }
+    }
+    if (preview) {
+      preview.kill('SIGTERM');
+      // 给一点时间让端口释放
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+
+  process.exit(failed ? 1 : 0);
+}
+
+main();

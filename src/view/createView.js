@@ -2,15 +2,32 @@
  * 表现层入口：读逻辑层状态，创建并更新 three.js 物体。
  *
  * 规则全在 src/sim 里；这里只做「把状态画出来」：
- *   - 白盒关卡（src/view/levelView.js）
- *   - 机体占位模型（src/view/playerView.js）
+ *   - 成品关卡（src/view/level/buildLevelView.js）或白盒关卡（?whitebox=1）
+ *   - 主角「扳手」（src/view/player/robotPlayer.js；模型加载失败时退回步骤 1 的几何体机体）
+ *   - 渲染管线（src/view/render/*）：渲染器、环境、灯光、体积感、后期
  *   - 相机：把逻辑层算好的位置 / 视线落点 / FOV 贴到 three.js 相机上
+ *
+ * 素材是异步加载的，所以这个函数是 async：调用方 await 之后才能 render。
  */
 
 import * as THREE from 'three';
 import { CONFIG } from '../sim/config.js';
-import { createLevelView, COLORS } from './levelView.js';
+import { QUALITY } from './quality.js';
+import { createRenderer, resetRenderStats, readRenderStats, rendererName } from './render/renderer.js';
+import { createEnvironment } from './render/environment.js';
+import { createLighting } from './render/lighting.js';
+import { createVolumetrics } from './render/volumetrics.js';
+import { createPost } from './render/post.js';
+import { loadAssets } from './assets/loader.js';
+import { createMaterialLibrary } from './materials/library.js';
+import { createPropFactory } from './level/props.js';
+import { buildFinishedLevel } from './level/buildLevelView.js';
+import { createWhiteboxLevel, COLORS } from './level/whitebox.js';
 import { createPlayerView } from './playerView.js';
+import { createRobotPlayerView } from './player/robotPlayer.js';
+import { CEILING_LAMPS, B_CEILING_LAMPS, C_CEILING_LAMPS } from './level/plan.js';
+
+const SHAFT_COLORS = { A: 0xd8ecff, B: 0xffb070, C: 0x7fe6f0 };
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -19,39 +36,27 @@ function lerp(a, b, t) {
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {object} level 关卡数据（静态）
+ * @param {object} [options]
+ * @param {'low'|'mid'|'high'} [options.qualityId] 画质档位，默认 high
+ * @param {boolean} [options.whitebox] 切回步骤 1 的白盒外观
  */
-export function createView(canvas, level) {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
+export async function createView(canvas, level, options = {}) {
+  const quality = QUALITY[options.qualityId] || QUALITY.high;
+  const whitebox = options.whitebox === true;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLORS.background);
-  scene.fog = new THREE.Fog(COLORS.background, 38, 130);
-
-  // 一个平行光 + 一个环境光
-  const ambient = new THREE.AmbientLight(0xffffff, 1.15);
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  const sunOffset = new THREE.Vector3(26, 48, 22);
-  sun.position.copy(sunOffset);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -46;
-  sun.shadow.camera.right = 46;
-  sun.shadow.camera.top = 46;
-  sun.shadow.camera.bottom = -46;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 140;
-  sun.shadow.bias = -0.0006;
-  scene.add(ambient, sun, sun.target);
-
-  const levelView = createLevelView(level);
-  const playerView = createPlayerView();
-  scene.add(levelView.group, playerView.group);
+  /** 汇总给调试面板与截图报告用的信息 */
+  const report = {
+    quality: quality.id,
+    whitebox,
+    /** 素材加载失败清单 */
+    assetFailures: [],
+    /** 关卡构建时缺了哪些模型 */
+    missingModels: [],
+    warnings: [],
+    /** 主角用的是不是下载来的模型 */
+    playerModel: null,
+    envFailures: [],
+  };
 
   const camera = new THREE.PerspectiveCamera(
     CONFIG.camera.baseFovDeg,
@@ -61,54 +66,224 @@ export function createView(canvas, level) {
   );
   const lookTarget = new THREE.Vector3();
 
+  // ═════════════ 白盒对比镜头：完全沿用步骤 1 的渲染设置 ═════════════
+  if (whitebox) {
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.info.autoReset = false;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(COLORS.background);
+    scene.fog = new THREE.Fog(COLORS.background, 38, 130);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 1.15);
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    const sunOffset = new THREE.Vector3(26, 48, 22);
+    sun.position.copy(sunOffset);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -46;
+    sun.shadow.camera.right = 46;
+    sun.shadow.camera.top = 46;
+    sun.shadow.camera.bottom = -46;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 140;
+    sun.shadow.bias = -0.0006;
+    scene.add(ambient, sun, sun.target);
+
+    const levelView = createWhiteboxLevel(level);
+    const playerView = createPlayerView();
+    scene.add(levelView.group, playerView.group);
+
+    return {
+      renderer,
+      scene,
+      camera,
+      report,
+
+      render(state, alpha, dt = 0) {
+        resetRenderStats(renderer);
+        applyCamera(state, alpha);
+        playerView.update(state, alpha, dt);
+        sun.position.set(
+          playerView.group.position.x + sunOffset.x,
+          sunOffset.y,
+          playerView.group.position.z + sunOffset.z,
+        );
+        sun.target.position.copy(playerView.group.position);
+        sun.target.updateMatrixWorld();
+        renderer.render(scene, camera);
+      },
+
+      resize(width, height) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      },
+
+      setGate(id, open) {
+        levelView.setGate(id, open);
+      },
+
+      renderStats() {
+        const frame = readRenderStats(renderer);
+        return {
+          frame: { drawCalls: frame.drawCalls, triangles: frame.triangles },
+          scene: { drawCalls: frame.drawCalls, triangles: frame.triangles },
+          shadow: { drawCalls: 0, triangles: 0 },
+        };
+      },
+
+      rendererName: () => rendererName(renderer),
+      measurePixels: () => measurePixels(renderer),
+      lightCounts: () => ({ spots: 0, points: 0, total: 0, shafts: 0, dust: 0 }),
+
+      dispose() {
+        levelView.dispose();
+        playerView.dispose();
+        renderer.dispose();
+      },
+    };
+  }
+
+  // ═════════════ 成品渲染管线 ═════════════
+  const renderer = createRenderer(canvas, quality);
+  const scene = new THREE.Scene();
+
+  // ── 素材 ──
+  const assets = await loadAssets({ anisotropy: quality.anisotropy });
+  report.assetFailures = assets.failures.map((f) => `${f.kind}: ${f.path}（${f.error}）`);
+
+  const materials = createMaterialLibrary(assets);
+  const props = createPropFactory(assets.models, materials);
+
+  const levelView = buildFinishedLevel({ level, materials, props, anisotropy: quality.anisotropy });
+  report.missingModels = levelView.report.missingModels;
+  report.warnings = levelView.report.warnings;
+  report.props = levelView.report.props;
+  report.coverScales = levelView.report.coverScales;
+
+  let playerView;
+  if (assets.player) {
+    playerView = createRobotPlayerView({ gltf: assets.player, materials });
+    report.playerModel = 'robot.glb';
+    report.player = playerView.info;
+  } else {
+    playerView = createPlayerView();
+    report.playerModel = null;
+    report.warnings.push('robot.glb 加载失败，主角退回步骤 1 的几何体机体');
+  }
+
+  scene.add(levelView.group, playerView.group);
+
+  // ── 环境、灯光、体积感、后期 ──
+  const environment = createEnvironment({ renderer, scene, assets });
+  report.envFailures = environment.failures;
+
+  const lighting = createLighting({ scene, quality });
+
+  const lamps = [
+    ...CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.A })),
+    ...B_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.B })),
+    ...C_CEILING_LAMPS.map((l) => ({ ...l, color: SHAFT_COLORS.C })),
+  ];
+  const volumetrics = createVolumetrics({ scene, quality, assets, lamps });
+
+  const post = createPost({ renderer, scene, camera, quality });
+
+  // ── 绘制调用统计：把阴影通道与主场景分开数 ──
+  const passStats = {
+    shadow: { calls: 0, triangles: 0 },
+    scene: { calls: 0, triangles: 0 },
+  };
+  const shadowMap = renderer.shadowMap;
+  const baseShadowRender = shadowMap.render.bind(shadowMap);
+  shadowMap.render = (...args) => {
+    const c0 = renderer.info.render.calls;
+    const t0 = renderer.info.render.triangles;
+    baseShadowRender(...args);
+    passStats.shadow.calls += renderer.info.render.calls - c0;
+    passStats.shadow.triangles += renderer.info.render.triangles - t0;
+  };
+  const renderPass = post.passes.renderPass;
+  const baseRenderPass = renderPass.render.bind(renderPass);
+  renderPass.render = (...args) => {
+    const c0 = renderer.info.render.calls;
+    const t0 = renderer.info.render.triangles;
+    baseRenderPass(...args);
+    passStats.scene.calls += renderer.info.render.calls - c0;
+    passStats.scene.triangles += renderer.info.render.triangles - t0;
+  };
+
+  function applyCamera(state, alpha) {
+    const c = state.camera;
+    const p = state.cameraPrev;
+    camera.position.set(lerp(p.x, c.x, alpha), lerp(p.y, c.y, alpha), lerp(p.z, c.z, alpha));
+    lookTarget.set(lerp(p.tx, c.tx, alpha), lerp(p.ty, c.ty, alpha), lerp(p.tz, c.tz, alpha));
+    camera.lookAt(lookTarget);
+    const fov = lerp(p.fov, c.fov, alpha);
+    if (Math.abs(fov - camera.fov) > 1e-4) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  let started = false;
+  let viewportHeight = 1;
+  let pixelRatio = 1;
+
   return {
     renderer,
     scene,
     camera,
+    report,
 
     /**
      * @param {object} state 逻辑层状态快照
      * @param {number} alpha 两个逻辑步之间的插值系数（0..1）
+     * @param {number} dt 本帧经过的时间（秒）
      */
-    render(state, alpha) {
-      const c = state.camera;
-      const p = state.cameraPrev;
+    render(state, alpha, dt = 0) {
+      resetRenderStats(renderer);
+      passStats.shadow.calls = 0;
+      passStats.shadow.triangles = 0;
+      passStats.scene.calls = 0;
+      passStats.scene.triangles = 0;
 
-      // 相机：位置 / 视线落点 / FOV 都来自逻辑层，这里只做插值
-      camera.position.set(
-        lerp(p.x, c.x, alpha),
-        lerp(p.y, c.y, alpha),
-        lerp(p.z, c.z, alpha),
-      );
-      lookTarget.set(
-        lerp(p.tx, c.tx, alpha),
-        lerp(p.ty, c.ty, alpha),
-        lerp(p.tz, c.tz, alpha),
-      );
-      camera.lookAt(lookTarget);
+      applyCamera(state, alpha);
+      playerView.update(state, alpha, dt);
 
-      const fov = lerp(p.fov, c.fov, alpha);
-      if (Math.abs(fov - camera.fov) > 1e-4) {
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
+      const focus = playerView.group.position;
+
+      // 第一帧直接落到当前区域，不做淡入
+      if (!started) {
+        environment.setZoneNow(state.zone.id);
+        lighting.setZoneNow(state.zone);
+        started = true;
       }
 
-      playerView.update(state, alpha);
+      environment.update(dt, state.zone, camera.position);
+      lighting.update(dt, state.zone, focus, environment.current);
 
-      // 阴影相机跟着玩家走，阴影精度才够用
-      sun.position.set(
-        playerView.group.position.x + sunOffset.x,
-        sunOffset.y,
-        playerView.group.position.z + sunOffset.z,
-      );
-      sun.target.position.copy(playerView.group.position);
-      sun.target.updateMatrixWorld();
+      const key = environment.current.keyColor;
+      volumetrics.setDustColor(key[0], key[1], key[2]);
+      volumetrics.update(dt, focus, viewportHeight * pixelRatio);
 
-      renderer.render(scene, camera);
+      post.render(dt);
     },
 
     resize(width, height) {
+      pixelRatio = Math.min(window.devicePixelRatio || 1, quality.pixelRatioMax);
+      viewportHeight = height;
+      renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
+      post.resize(width, height, pixelRatio);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
@@ -116,12 +291,76 @@ export function createView(canvas, level) {
     /** 闸门状态变化时同步显示 */
     setGate(id, open) {
       levelView.setGate(id, open);
+      lighting.setGateOpen(open);
+    },
+
+    /** 当前帧的绘制统计：整帧 / 主场景（不含阴影通道）/ 阴影通道 */
+    renderStats() {
+      const frame = readRenderStats(renderer);
+      return {
+        frame: { drawCalls: frame.drawCalls, triangles: frame.triangles },
+        scene: {
+          drawCalls: passStats.scene.calls - passStats.shadow.calls,
+          triangles: passStats.scene.triangles - passStats.shadow.triangles,
+        },
+        shadow: { drawCalls: passStats.shadow.calls, triangles: passStats.shadow.triangles },
+      };
+    },
+
+    rendererName: () => rendererName(renderer),
+    measurePixels: () => measurePixels(renderer),
+
+    lightCounts() {
+      const accents = lighting.activeCounts();
+      const vol = volumetrics.counts();
+      return { ...accents, shafts: vol.shafts, dust: vol.dust };
     },
 
     dispose() {
       levelView.dispose();
       playerView.dispose();
+      environment.dispose();
+      lighting.dispose();
+      volumetrics.dispose();
+      post.dispose();
+      props.dispose();
+      materials.dispose();
       renderer.dispose();
     },
+  };
+}
+
+/**
+ * 读回当前画布的像素并统计亮度。
+ * 必须在 render 之后、同一个任务里调用（画布的绘制缓冲在提交后会被清空）。
+ *
+ * 亮度按显示空间（sRGB 编码后的值）算 Rec.709 加权，与「肉眼看到的亮暗」一致。
+ * @param {THREE.WebGLRenderer} renderer
+ */
+function measurePixels(renderer) {
+  const gl = renderer.getContext();
+  const width = gl.drawingBufferWidth;
+  const height = gl.drawingBufferHeight;
+  const pixels = new Uint8Array(width * height * 4);
+  renderer.setRenderTarget(null);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  const total = width * height;
+  let sum = 0;
+  let dark = 0;
+  let over = 0;
+  for (let i = 0; i < total; i++) {
+    const o = i * 4;
+    const luma = (0.2126 * pixels[o] + 0.7152 * pixels[o + 1] + 0.0722 * pixels[o + 2]) / 255;
+    sum += luma;
+    if (luma < 0.04) dark += 1;
+    if (luma > 0.98) over += 1;
+  }
+  return {
+    width,
+    height,
+    avgLuma: total > 0 ? sum / total : 0,
+    darkRatio: total > 0 ? dark / total : 0,
+    overRatio: total > 0 ? over / total : 0,
   };
 }

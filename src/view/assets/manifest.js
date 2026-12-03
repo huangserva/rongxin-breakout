@@ -1,0 +1,144 @@
+/**
+ * 素材清单（JS 版）：表现层按这份清单加载资源。
+ *
+ * 与 public/assets/manifest.json 对应 —— 那份是给 scripts/check-assets.mjs 校验用的（逐文件、含作者与许可），
+ * 这份是给运行时用的（只写要加载哪些文件、怎么用）。
+ * 网址参数 ?whitebox=1 时不加载任何素材。
+ */
+
+/** PBR 贴图集：每套包含哪些贴图（对应 public/assets/textures/<slug>_<kind>.jpg） */
+export const TEXTURE_SETS = {
+  /** 墙面金属面板 */
+  wallPanels: {
+    slug: 'metalplates006',
+    maps: { map: 'color', normalMap: 'normal', roughnessMap: 'roughness', metalnessMap: 'metalness' },
+    /** 贴图按世界尺寸平铺：每 tile 米重复一次 */
+    tile: 2,
+    metalness: 1,
+    roughness: 1,
+  },
+  /** 拉丝 / 磨损金属：掩体边框、闸门、钢结构 */
+  brushedMetal: {
+    slug: 'metal032',
+    maps: { map: 'color', normalMap: 'normal', roughnessMap: 'roughness', metalnessMap: 'metalness' },
+    tile: 1.5,
+    metalness: 1,
+    roughness: 1,
+  },
+  /** 防滑钢板地面（A 区） */
+  diamondPlate: {
+    slug: 'diamondplate008c',
+    maps: {
+      map: 'color',
+      normalMap: 'normal',
+      roughnessMap: 'roughness',
+      metalnessMap: 'metalness',
+      aoMap: 'ao',
+    },
+    tile: 2,
+    metalness: 1,
+    roughness: 1,
+  },
+  /** 混凝土地面 */
+  concrete: {
+    slug: 'concrete034',
+    maps: { map: 'color', normalMap: 'normal', roughnessMap: 'roughness' },
+    tile: 3,
+    metalness: 0,
+    roughness: 1,
+  },
+  /** 喷漆金属：集装箱、货箱、机柜 */
+  paintedMetal: {
+    slug: 'paintedmetal007',
+    maps: {
+      map: 'color',
+      normalMap: 'normal',
+      roughnessMap: 'roughness',
+      metalnessMap: 'metalness',
+      aoMap: 'ao',
+    },
+    tile: 2,
+    metalness: 1,
+    roughness: 1,
+  },
+  /** 熔岩：B 区熔池（颜色贴图同时当自发光贴图） */
+  lava: {
+    slug: 'lava004',
+    maps: { map: 'color', normalMap: 'normal', roughnessMap: 'roughness' },
+    tile: 4,
+    metalness: 0,
+    roughness: 1,
+    emissiveFromColor: true,
+  },
+};
+
+/** HDRI（Poly Haven，1K .hdr）：区域 → 文件名 */
+export const HDRI = {
+  empty_warehouse_01: 'hdri/empty_warehouse_01_1k.hdr',
+  industrial_workshop_foundry: 'hdri/industrial_workshop_foundry_1k.hdr',
+  machine_shop_02: 'hdri/machine_shop_02_1k.hdr',
+};
+
+/** 特效贴图（Kenney Particle Pack） */
+export const FX_TEXTURES = {
+  /** 柔光斑：浮尘粒子 */
+  glow: 'fx/light_01.png',
+  /** 柔和烟尘：光柱里的噪声 */
+  smoke: 'fx/smoke_01.png',
+};
+
+/** 主角模型 */
+export const PLAYER_MODEL = 'models/robot.glb';
+
+/**
+ * 场景模型：键 → 相对 public/assets/ 的路径。
+ * 键名在 src/view/level/props.js 里引用。
+ */
+export const MODELS = {
+  // ── Quaternius（poly.pizza，CC0）──
+  containerGreen: 'models/quaternius/container-green.glb',
+  containerRed: 'models/quaternius/container-red.glb',
+  containerSmall: 'models/quaternius/container-small.glb',
+  shippingContainer: 'models/quaternius/shipping-container.glb',
+  crateB: 'models/quaternius/crate-b.glb',
+  cubeCrate: 'models/quaternius/cube-crate.glb',
+  crateA: 'models/quaternius/crate-a.glb',
+  scifiContainer: 'models/quaternius/scifi-container.glb',
+  scifiCrate: 'models/quaternius/scifi-crate.glb',
+  scifiComputer: 'models/quaternius/scifi-computer.glb',
+  computer: 'models/quaternius/computer.glb',
+  computerLarge: 'models/quaternius/computer-large.glb',
+  barrelA: 'models/quaternius/barrel-a.glb',
+  barrelB: 'models/quaternius/barrel-b.glb',
+  propaneTank: 'models/quaternius/propane-tank.glb',
+  pipesA: 'models/quaternius/pipes-a.glb',
+  pipe: 'models/quaternius/pipe.glb',
+  pipesPanel: 'models/quaternius/pipes-panel.glb',
+  vent: 'models/quaternius/vent.glb',
+  lightCeiling: 'models/quaternius/light-ceiling-a.glb',
+  lightStand: 'models/quaternius/light-stand.glb',
+  support: 'models/quaternius/support.glb',
+  metalSupport: 'models/quaternius/metal-support.glb',
+  shelfTall: 'models/quaternius/shelf-tall.glb',
+  pallet: 'models/quaternius/pallet.glb',
+  scifiPod: 'models/quaternius/scifi-pod.glb',
+  antenna: 'models/quaternius/antenna.glb',
+  wallModular: 'models/quaternius/wall-modular.glb',
+  // ── Kenney Space Station Kit（CC0）──
+  structurePanel: 'models/kenney-space-station/structure-panel.glb',
+  displayWall: 'models/kenney-space-station/display-wall.glb',
+  tableInset: 'models/kenney-space-station/table-inset.glb',
+  wallDetail: 'models/kenney-space-station/wall-detail.glb',
+  wallPillar: 'models/kenney-space-station/wall-pillar.glb',
+  kenneyPipe: 'models/kenney-space-station/pipe.glb',
+  // ── Kenney Space Kit（CC0）──
+  machineGenerator: 'models/kenney-space-kit/machine_generatorLarge.glb',
+  machineWireless: 'models/kenney-space-kit/machine_wireless.glb',
+  machineBarrel: 'models/kenney-space-kit/machine_barrelLarge.glb',
+  satelliteDish: 'models/kenney-space-kit/satelliteDish_large.glb',
+  deskComputer: 'models/kenney-space-kit/desk_computerScreen.glb',
+  chimney: 'models/kenney-space-kit/chimney_detailed.glb',
+};
+
+/** 贴图里哪些是颜色贴图（要设 sRGB），其余按线性处理 */
+export const COLOR_MAP_KINDS = new Set(['color']);

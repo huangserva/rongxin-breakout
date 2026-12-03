@@ -1,0 +1,157 @@
+Quaternius 模型（经 poly.pizza 分发）
+========================================
+
+作者：Tomás Laulhé（Quaternius）—— https://quaternius.com
+分发页：https://poly.pizza/u/Quaternius
+
+许可：CC0 1.0（公有领域贡献）
+许可全文：https://creativecommons.org/publicdomain/zero/1.0/
+
+本文件由项目脚本在下载时生成：逐个打开下列模型页，核对了两个条件才下载 ——
+  1) 页面 JSON 中的 Creator.Username 为 "Quaternius"；
+  2) 页面正文写明 "Public Domain (CC0)" 并链接到 https://creativecommons.org/publicdomain/zero/1.0/ 。
+
+注意：quaternius.com 官网当前的许可页是「Quaternius Asset License (QAL) v1.0」，不是 CC0，
+      因此本项目没有使用任何从 quaternius.com 直接下载的素材包，只使用了下面这些 poly.pizza 页面标注 CC0 的模型。
+
+本项目实际使用的模型（文件名 → 标题 → 来源页）：
+
+  models/quaternius/container-green.glb
+    标题：Container Green - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/h5RUr3vlcS
+    下载：https://static.poly.pizza/b3927d85-693b-4b24-86bc-7bd3502407e7.glb
+
+  models/quaternius/container-red.glb
+    标题：Container Red - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/vzzCNUB6Zn
+    下载：https://static.poly.pizza/98061c7f-e85a-4b19-98ee-391e0a2263cd.glb
+
+  models/quaternius/container-small.glb
+    标题：Container Small - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/B79i6fHgVU
+    下载：https://static.poly.pizza/2e1f581e-5f9d-42ff-9ef9-600b1cfde0a6.glb
+
+  models/quaternius/shipping-container.glb
+    标题：Shipping Container - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/dQXRtm5GbO
+    下载：https://static.poly.pizza/e56c8efb-940f-4150-9bf8-d468c0165116.glb
+
+  models/quaternius/crate-b.glb
+    标题：Crate - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/CnMGEDwg8s
+    下载：https://static.poly.pizza/fbfe4b47-02fd-403e-bdfe-eca895ed7a7f.glb
+
+  models/quaternius/cube-crate.glb
+    标题：Cube Crate - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/YAghI6GBls
+    下载：https://static.poly.pizza/9b0c7d9b-344c-48d2-9a49-a59df0f4f838.glb
+
+  models/quaternius/crate-a.glb
+    标题：Crate - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/3VGWnZPXmG
+    下载：https://static.poly.pizza/720097e2-63ed-4e5f-9b66-eb416942eea0.glb
+
+  models/quaternius/scifi-container.glb
+    标题：Scifi Container - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/22FBVK7m9c
+    下载：https://static.poly.pizza/ee63ce27-91fb-4d6b-88ed-76cc8002dd7f.glb
+
+  models/quaternius/scifi-crate.glb
+    标题：Scifi Crate - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/bPeXlVjwCH
+    下载：https://static.poly.pizza/027d2469-78ab-4500-a35c-1d6fde212526.glb
+
+  models/quaternius/scifi-computer.glb
+    标题：Scifi Computer - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/U0xmt6tUlL
+    下载：https://static.poly.pizza/1de4dd3a-fc24-470d-bf26-4fb0a9ee4440.glb
+
+  models/quaternius/computer.glb
+    标题：Computer - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/emxvTSMKnt
+    下载：https://static.poly.pizza/44246bf0-aec9-494c-b4b0-47da40dfc40d.glb
+
+  models/quaternius/computer-large.glb
+    标题：Computer Large - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/or4LLmesjq
+    下载：https://static.poly.pizza/ca940c59-bbc0-4bbc-9ba0-4bdb7387f916.glb
+
+  models/quaternius/barrel-a.glb
+    标题：Barrel - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/MraIiFnpAY
+    下载：https://static.poly.pizza/1f4a7592-6157-4726-8159-49842c361f11.glb
+
+  models/quaternius/barrel-b.glb
+    标题：Barrel - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/ONdghDBByN
+    下载：https://static.poly.pizza/6d3e8847-bda4-4d6c-8004-7b03cf848b13.glb
+
+  models/quaternius/propane-tank.glb
+    标题：Propane Tank - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/3revwBHxDC
+    下载：https://static.poly.pizza/d694382c-fd11-4ed0-a300-e5e7891a842b.glb
+
+  models/quaternius/pipes-a.glb
+    标题：Pipes - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/GB6AFkoiZb
+    下载：https://static.poly.pizza/ab52d5ee-95b3-4842-b2b8-27151a67275b.glb
+
+  models/quaternius/pipe.glb
+    标题：Pipe - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/CpCnSuo786
+    下载：https://static.poly.pizza/a666bc66-b9c0-4850-a463-8a8735ceed8f.glb
+
+  models/quaternius/pipes-panel.glb
+    标题：Pipes Panel - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/rzvuy93JU3
+    下载：https://static.poly.pizza/681da577-8a74-49aa-806b-643a5732c368.glb
+
+  models/quaternius/vent.glb
+    标题：Vent - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/UDFcnJ0U73
+    下载：https://static.poly.pizza/85760ddf-dbec-4c22-8198-ee6c27f72483.glb
+
+  models/quaternius/light-ceiling-a.glb
+    标题：Light Ceiling - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/S3HkX8iTl2
+    下载：https://static.poly.pizza/9c07c95e-c245-4db4-80eb-702fef5045ae.glb
+
+  models/quaternius/light-stand.glb
+    标题：Light Stand - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/9L6lLUl9sD
+    下载：https://static.poly.pizza/88fb336e-a7b0-4c76-8ca8-34c4655d7a87.glb
+
+  models/quaternius/support.glb
+    标题：Support - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/Z1TYxDMXMx
+    下载：https://static.poly.pizza/5612c01c-e05b-4eaa-9790-a91f681b73d6.glb
+
+  models/quaternius/metal-support.glb
+    标题：Metal Support - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/ZyUjmgnTyw
+    下载：https://static.poly.pizza/651cbeb0-9b5b-41d0-8be1-43dcd7f053a2.glb
+
+  models/quaternius/shelf-tall.glb
+    标题：Shelf Tall - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/TDgvIuorcX
+    下载：https://static.poly.pizza/511a3bba-fe26-475d-8a1b-0307e929d5a1.glb
+
+  models/quaternius/pallet.glb
+    标题：Pallet - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/MwOFAOgOhg
+    下载：https://static.poly.pizza/64412a34-1bc1-40d4-905e-2064ffacda87.glb
+
+  models/quaternius/scifi-pod.glb
+    标题：Scifi Pod - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/hedSWVZx9E
+    下载：https://static.poly.pizza/a6847307-5068-4c9c-b02c-bb18fd09d347.glb
+
+  models/quaternius/antenna.glb
+    标题：Antenna - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/OuHQCigiUR
+    下载：https://static.poly.pizza/08f832ca-e268-4834-9711-d03986f042e8.glb
+
+  models/quaternius/wall-modular.glb
+    标题：Wall Modular - Free 3D Model By Quaternius - Poly Pizza
+    来源：https://poly.pizza/m/itasw0GWNf
+    下载：https://static.poly.pizza/7da31d48-b414-4eae-a8d6-7a1c7c796078.glb

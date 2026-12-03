@@ -1,0 +1,554 @@
+{
+  "version": 1,
+  "note": "《熔芯突围》素材清单。每个文件一条：path 相对 public/assets/。由 scripts/check-assets.mjs 校验。",
+  "totalBytes": 25456507,
+  "files": [
+    {
+      "path": "fx/light_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "fx/smoke_01.png",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "hdri/empty_warehouse_01_1k.hdr",
+      "pack": "Poly Haven HDRI",
+      "author": "Poly Haven (polyhaven.com)",
+      "license": "CC0 1.0",
+      "source": "https://polyhaven.com/a/empty_warehouse_01"
+    },
+    {
+      "path": "hdri/industrial_workshop_foundry_1k.hdr",
+      "pack": "Poly Haven HDRI",
+      "author": "Poly Haven (polyhaven.com)",
+      "license": "CC0 1.0",
+      "source": "https://polyhaven.com/a/industrial_workshop_foundry"
+    },
+    {
+      "path": "hdri/machine_shop_02_1k.hdr",
+      "pack": "Poly Haven HDRI",
+      "author": "Poly Haven (polyhaven.com)",
+      "license": "CC0 1.0",
+      "source": "https://polyhaven.com/a/machine_shop_02"
+    },
+    {
+      "path": "licenses/ambientcg.txt",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://docs.ambientcg.com/license/"
+    },
+    {
+      "path": "licenses/kenney-particle-pack.txt",
+      "pack": "Kenney Particle Pack",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/particle-pack"
+    },
+    {
+      "path": "licenses/kenney-space-kit.txt",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "licenses/kenney-space-station-kit.txt",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney Vleugels (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "licenses/polyhaven.txt",
+      "pack": "Poly Haven HDRI",
+      "author": "Poly Haven (polyhaven.com)",
+      "license": "CC0 1.0",
+      "source": "https://polyhaven.com/license"
+    },
+    {
+      "path": "licenses/quaternius-polypizza.txt",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/u/Quaternius"
+    },
+    {
+      "path": "licenses/threejs-robotexpressive.txt",
+      "pack": "three.js RobotExpressive",
+      "author": "Tomás Laulhé (Quaternius), Don McCurdy 修改",
+      "license": "CC0 1.0",
+      "source": "https://github.com/mrdoob/three.js/tree/r170/examples/models/gltf/RobotExpressive"
+    },
+    {
+      "path": "models/kenney-space-kit/chimney_detailed.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-kit/desk_computerScreen.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-kit/machine_barrelLarge.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-kit/machine_generatorLarge.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-kit/machine_wireless.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-kit/satelliteDish_large.glb",
+      "pack": "Kenney Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-kit"
+    },
+    {
+      "path": "models/kenney-space-station/Textures/colormap.png",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit",
+      "note": "包内模型引用的调色板贴图，原样保留相对路径 Textures/colormap.png"
+    },
+    {
+      "path": "models/kenney-space-station/display-wall.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/pipe.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/structure-panel.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/table-inset.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/wall-detail.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/kenney-space-station/wall-pillar.glb",
+      "pack": "Kenney Space Station Kit",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0 1.0",
+      "source": "https://kenney.nl/assets/space-station-kit"
+    },
+    {
+      "path": "models/quaternius/antenna.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/OuHQCigiUR"
+    },
+    {
+      "path": "models/quaternius/barrel-a.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/MraIiFnpAY"
+    },
+    {
+      "path": "models/quaternius/barrel-b.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/ONdghDBByN"
+    },
+    {
+      "path": "models/quaternius/computer-large.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/or4LLmesjq"
+    },
+    {
+      "path": "models/quaternius/computer.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/emxvTSMKnt"
+    },
+    {
+      "path": "models/quaternius/container-green.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/h5RUr3vlcS"
+    },
+    {
+      "path": "models/quaternius/container-red.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/vzzCNUB6Zn"
+    },
+    {
+      "path": "models/quaternius/container-small.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/B79i6fHgVU"
+    },
+    {
+      "path": "models/quaternius/crate-a.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/3VGWnZPXmG"
+    },
+    {
+      "path": "models/quaternius/crate-b.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/CnMGEDwg8s"
+    },
+    {
+      "path": "models/quaternius/cube-crate.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/YAghI6GBls"
+    },
+    {
+      "path": "models/quaternius/light-ceiling-a.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/S3HkX8iTl2"
+    },
+    {
+      "path": "models/quaternius/light-stand.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/9L6lLUl9sD"
+    },
+    {
+      "path": "models/quaternius/metal-support.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/ZyUjmgnTyw"
+    },
+    {
+      "path": "models/quaternius/pallet.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/MwOFAOgOhg"
+    },
+    {
+      "path": "models/quaternius/pipe.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/CpCnSuo786"
+    },
+    {
+      "path": "models/quaternius/pipes-a.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/GB6AFkoiZb"
+    },
+    {
+      "path": "models/quaternius/pipes-panel.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/rzvuy93JU3"
+    },
+    {
+      "path": "models/quaternius/propane-tank.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/3revwBHxDC"
+    },
+    {
+      "path": "models/quaternius/scifi-computer.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/U0xmt6tUlL"
+    },
+    {
+      "path": "models/quaternius/scifi-container.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/22FBVK7m9c"
+    },
+    {
+      "path": "models/quaternius/scifi-crate.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/bPeXlVjwCH"
+    },
+    {
+      "path": "models/quaternius/scifi-pod.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/hedSWVZx9E"
+    },
+    {
+      "path": "models/quaternius/shelf-tall.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/TDgvIuorcX"
+    },
+    {
+      "path": "models/quaternius/shipping-container.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/dQXRtm5GbO"
+    },
+    {
+      "path": "models/quaternius/support.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/Z1TYxDMXMx"
+    },
+    {
+      "path": "models/quaternius/vent.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/UDFcnJ0U73"
+    },
+    {
+      "path": "models/quaternius/wall-modular.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/itasw0GWNf"
+    },
+    {
+      "path": "models/robot.glb",
+      "pack": "three.js RobotExpressive",
+      "author": "Tomás Laulhé (Quaternius), Don McCurdy 修改",
+      "license": "CC0 1.0",
+      "source": "https://github.com/mrdoob/three.js/tree/r170/examples/models/gltf/RobotExpressive"
+    },
+    {
+      "path": "textures/concrete034_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Concrete034"
+    },
+    {
+      "path": "textures/concrete034_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Concrete034"
+    },
+    {
+      "path": "textures/concrete034_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Concrete034"
+    },
+    {
+      "path": "textures/diamondplate008c_ao.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=DiamondPlate008C"
+    },
+    {
+      "path": "textures/diamondplate008c_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=DiamondPlate008C"
+    },
+    {
+      "path": "textures/diamondplate008c_metalness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=DiamondPlate008C"
+    },
+    {
+      "path": "textures/diamondplate008c_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=DiamondPlate008C"
+    },
+    {
+      "path": "textures/diamondplate008c_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=DiamondPlate008C"
+    },
+    {
+      "path": "textures/lava004_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Lava004"
+    },
+    {
+      "path": "textures/lava004_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Lava004"
+    },
+    {
+      "path": "textures/lava004_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Lava004"
+    },
+    {
+      "path": "textures/metal032_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Metal032"
+    },
+    {
+      "path": "textures/metal032_metalness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Metal032"
+    },
+    {
+      "path": "textures/metal032_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Metal032"
+    },
+    {
+      "path": "textures/metal032_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=Metal032"
+    },
+    {
+      "path": "textures/metalplates006_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalPlates006"
+    },
+    {
+      "path": "textures/metalplates006_metalness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalPlates006"
+    },
+    {
+      "path": "textures/metalplates006_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalPlates006"
+    },
+    {
+      "path": "textures/metalplates006_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=MetalPlates006"
+    },
+    {
+      "path": "textures/paintedmetal007_ao.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "textures/paintedmetal007_color.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "textures/paintedmetal007_metalness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "textures/paintedmetal007_normal.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    },
+    {
+      "path": "textures/paintedmetal007_roughness.jpg",
+      "pack": "ambientCG PBR 贴图",
+      "author": "ambientCG (ambientcg.com)",
+      "license": "CC0 1.0",
+      "source": "https://ambientcg.com/view?id=PaintedMetal007"
+    }
+  ]
+}

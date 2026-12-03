@@ -1,12 +1,14 @@
 /**
- * 表现层：按关卡数据生成白盒几何体。
+ * 表现层：按关卡数据生成白盒几何体（步骤 1 的外观）。
  *
  * 只读 level 数据，不改任何规则数据。全部用基础几何体 + 纯色材质，
  * 不加载任何外部模型 / 贴图 / 字体 / 音频。
+ *
+ * 步骤 2 起它只在 ?whitebox=1 时使用，留作对比镜头。
  */
 
 import * as THREE from 'three';
-import { CONFIG } from '../sim/config.js';
+import { CONFIG } from '../../sim/config.js';
 
 /** 白盒配色 */
 export const COLORS = {
@@ -94,7 +96,7 @@ function cylMesh(c, material) {
  * @param {object} level 关卡数据
  * @returns {{group: THREE.Group, setGate: (id: string, open: boolean) => void, dispose: () => void}}
  */
-export function createLevelView(level) {
+export function createWhiteboxLevel(level) {
   const group = new THREE.Group();
   group.name = 'level';
 

@@ -1,0 +1,26 @@
+Poly Haven HDRI
+===============
+
+作者：Poly Haven（polyhaven.com）
+许可：CC0
+许可说明页：https://polyhaven.com/license
+许可全文：https://creativecommons.org/publicdomain/zero/1.0/
+
+许可说明页原文摘录（下载时抓取）：
+--------------------------------------------
+Our assets are all licensed as CC0 , which is effectively Public Domain even in jurisdictions that do not support the Public Domain. Here's an excerpt from the CC0 FAQ page to clarify: Once the creator or a subsequent owner of a work applies CC0 to a work, the work is no longer his or hers in any meaningful sense under copyright law. Anyone can then use the work in any way and for any purpose, inc
+--------------------------------------------
+
+本项目实际使用的 HDRI（1K .hdr）：
+
+  hdri/empty_warehouse_01_1k.hdr
+    来源：https://polyhaven.com/a/empty_warehouse_01
+    下载：https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/empty_warehouse_01_1k.hdr
+
+  hdri/industrial_workshop_foundry_1k.hdr
+    来源：https://polyhaven.com/a/industrial_workshop_foundry
+    下载：https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/industrial_workshop_foundry_1k.hdr
+
+  hdri/machine_shop_02_1k.hdr
+    来源：https://polyhaven.com/a/machine_shop_02
+    下载：https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/machine_shop_02_1k.hdr

@@ -1,0 +1,46 @@
+ambientCG PBR 贴图
+==================
+
+作者：ambientCG（ambientcg.com）
+许可：Creative Commons CC0 1.0 Universal
+许可说明页：https://docs.ambientcg.com/license/
+许可全文：https://creativecommons.org/publicdomain/zero/1.0/
+
+许可说明页原文摘录（下载时抓取）：
+--------------------------------------------
+All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License . This applies to the downloadable asset files and the material preview renders shown for each asset on the site. License Details ¶ The Creative Commons CC0 license gives you near limitless freedom to use the materials, models and other assets: Creative Commons CC0 License You can copy, modify, distribute and perform the assets, even for com
+--------------------------------------------
+
+本项目实际使用的资产（资产 ID → 来源页 → 下载直链 → 本项目文件）：
+
+  MetalPlates006
+    来源：https://ambientcg.com/view?id=MetalPlates006
+    下载：https://ambientcg.com/get?file=MetalPlates006_1K-JPG.zip
+    文件：textures/metalplates006_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+  Metal032
+    来源：https://ambientcg.com/view?id=Metal032
+    下载：https://ambientcg.com/get?file=Metal032_1K-JPG.zip
+    文件：textures/metal032_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+  DiamondPlate008C
+    来源：https://ambientcg.com/view?id=DiamondPlate008C
+    下载：https://ambientcg.com/get?file=DiamondPlate008C_1K-JPG.zip
+    文件：textures/diamondplate008c_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+  Concrete034
+    来源：https://ambientcg.com/view?id=Concrete034
+    下载：https://ambientcg.com/get?file=Concrete034_1K-JPG.zip
+    文件：textures/concrete034_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+  PaintedMetal007
+    来源：https://ambientcg.com/view?id=PaintedMetal007
+    下载：https://ambientcg.com/get?file=PaintedMetal007_1K-JPG.zip
+    文件：textures/paintedmetal007_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+  Lava004
+    来源：https://ambientcg.com/view?id=Lava004
+    下载：https://ambientcg.com/get?file=Lava004_1K-JPG.zip
+    文件：textures/lava004_*.jpg（Color / NormalGL / Roughness / Metalness / AmbientOcclusion / Opacity 中实际存在的那些）
+
+说明：MetalWalkway008（钢格栅）下载并校验过，但本项目最终没有用到，已从 public/assets 移除。
