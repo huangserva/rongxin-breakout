@@ -38,7 +38,14 @@ const BASE_URL = `http://127.0.0.1:${PORT}/`;
 const VIEWPORT = { width: 1920, height: 1080 };
 const READY_TIMEOUT_MS = 90_000;
 const SETTLE_MS = 2000;
-const MEASURE_MS = 5000;
+/**
+ * 单个场景的帧时间采样时长（毫秒）。
+ * 5 秒（约 280 帧）对 18 毫秒这个阈值太短：同一场景在同样的机器上两次实测 17.86 / 18.80 毫秒，
+ * 差的只是那 5 秒里别的进程抢了多少 CPU。8 秒（约 480 帧）能把这种瞬时负载摊薄一半。
+ */
+const MEASURE_MS = 8000;
+/** 采样前的预热时长（毫秒）：不采样，只让着色器编译、纹理上传这些一次性的开销过去 */
+const MEASURE_WARMUP_MS = 2500;
 /** 连续射击的帧时间测量时长（毫秒） */
 const SUSTAIN_MS = 60_000;
 /** 全局截图锁：同一时间只允许一个截图进程（一个无头浏览器 + 一个 preview） */
@@ -286,7 +293,10 @@ async function main() {
       await page.screenshot({ path: join(outDir, file), type: 'png' });
 
       // ── 5. 统计 ──
-      const measured = await page.evaluate((ms) => window.__shotMeasure(ms), MEASURE_MS);
+      const measured = await page.evaluate(
+        ([ms, warmup]) => window.__shotMeasure(ms, warmup),
+        [MEASURE_MS, MEASURE_WARMUP_MS],
+      );
       rendererString = measured.renderer || rendererString;
 
       const software = isSoftwareRenderer(measured.renderer);
@@ -459,6 +469,19 @@ async function main() {
         aliveEnemies: s.sim ? s.sim.aliveEnemies : null,
       });
     }
+    // 步骤 6：wave-fight（B 区第 3 波混战，机器人代打）的平均帧时间不超过 18 毫秒、过曝不超过 2%
+    for (const s of scenes.filter((x) => x.name === 'wave-fight')) {
+      acceptance.checks.push({
+        scene: s.name,
+        waveFightAvgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+        avgFrameMs: s.avgFrameMs,
+        waveFightOverRatioOk: s.overRatio <= 0.02,
+        overRatio: s.overRatio,
+        aliveEnemies: s.sim ? s.sim.aliveEnemies : null,
+        director: s.sim ? s.sim.director : null,
+        judge: s.sim ? s.sim.judge : null,
+      });
+    }
     for (const s of scenes.filter((x) => x.name.startsWith('a-'))) {
       acceptance.checks.push({
         scene: s.name,
@@ -483,6 +506,7 @@ async function main() {
         ? '渲染器是软件渲染（SwiftShader 等），帧时间数据无效'
         : '帧时间在无头 Chrome + 本机 GPU 下测得',
       measureSeconds: MEASURE_MS / 1000,
+      measureWarmupSeconds: MEASURE_WARMUP_MS / 1000,
       sustainFire,
       audioSelfCheck,
       brightness: '显示空间（sRGB 编码后）Rec.709 加权亮度；近黑 < 0.04，过曝 > 0.98',

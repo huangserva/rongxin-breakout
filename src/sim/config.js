@@ -254,6 +254,41 @@ export const CONFIG = deepFreeze({
       /** 被别的爆炸波及时延迟这么久再殉爆（连锁爆炸错开） */
       chainDelay: 0.12,
     },
+    /** 盾卫：精英。正面弧形能量盾挡子弹，绕到侧后方才掉血；会蓄力冲撞 */
+    guard: {
+      radius: 0.9,
+      height: 3.0,
+      hp: 260,
+      /** 分离力用的半径：模型宽约 4 米 */
+      sepRadius: 1.2,
+      speed: 3.2,
+      /** 转身速度（度/秒）：有限，所以玩家可以绕背 */
+      turnRateDeg: 90,
+      /** 能量盾覆盖朝向左右各这么多度；这个范围内射来的子弹和轨道炮全部被挡下 */
+      shieldHalfAngleDeg: 70,
+      /** 能量盾的弧面半径（米）：表现层画盾、算涟漪位置用 */
+      shieldRadius: 1.55,
+      /** 能量盾的高度范围（相对脚底） */
+      shieldHeight: 3.3,
+      /** 距离在这个区间内且有视线时才会蓄力冲撞 */
+      chargeMinDistance: 6,
+      chargeMaxDistance: 14,
+      /** 原地蓄力时长：身体发红、地面出现冲撞路径预警 */
+      chargeWindup: 0.9,
+      /** 冲撞距离与速度 */
+      chargeDistance: 12,
+      chargeSpeed: 18,
+      /** 撞到玩家的伤害与击退（击退距离 / 用时） */
+      chargeDamage: 30,
+      knockbackDistance: 4,
+      knockbackTime: 0.25,
+      /** 撞墙后自己眩晕多久 */
+      wallStun: 1.5,
+      /** 冲撞结束后的硬直：原地不移动 */
+      recoverTime: 0.6,
+      /** 两次冲撞之间的冷却（从冲撞结束起算） */
+      chargeCooldown: 5,
+    },
   },
 
   /** 流场寻路 */
@@ -264,16 +299,39 @@ export const CONFIG = deepFreeze({
     updateInterval: 0.25,
   },
 
-  /** 临时刷怪（步骤 6 会换成波次系统） */
-  spawner: {
-    /** 每隔这么久刷一只 */
-    interval: 2.5,
-    /** 出生点离玩家至少这么远 */
-    minDistance: 12,
+  /** 波次导演（每一波刷什么见 waves.js） */
+  director: {
+    /** 进入一个区域后多久开始第 1 波 */
+    firstWaveDelay: 2,
+    /** 一波清空后的间歇：屏幕中央提示「第 X 波已清除」，然后提示「第 X+1 波」 */
+    intermission: 5,
+    /** 每批出生的敌人数范围 */
+    batchMin: 3,
+    batchMax: 5,
+    /** 批次间隔范围（秒） */
+    batchIntervalMin: 2,
+    batchIntervalMax: 3,
     /** 同屏上限 */
-    maxAlive: 14,
-    /** 三种敌人的比例 */
-    weights: { drone: 0.55, gunner: 0.25, roller: 0.2 },
+    maxAlive: 16,
+    /** 出生点离玩家至少这么远 */
+    minSpawnDistance: 10,
+    /** 某一波只剩最后这么多个敌人时，给它们加屏幕边缘的方位箭头 */
+    lastEnemies: 3,
+  },
+
+  /** 熔池危险区：玩家站在里面持续受伤 */
+  lava: {
+    /** 每秒伤害 */
+    damagePerSecond: 20,
+    /** 每隔这么久结算一次（每次 = 每秒伤害 × 结算间隔） */
+    tick: 0.25,
+  },
+
+  /** C 区占位靶（Boss 在下一步加入） */
+  core: {
+    hp: 800,
+    radius: 2.2,
+    height: 4.4,
   },
 
   /** 靶机（测试用目标） */

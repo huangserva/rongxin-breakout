@@ -86,6 +86,8 @@ export function createInput(canvas, options = {}) {
   }
 
   function onMouseDown(event) {
+    // 指针没锁定时只认画布上的点击：升级卡片的点击不该被当成开火
+    if (!locked && event.target !== canvas) return;
     if (event.button === 0) {
       mouseLeft = true;
       firePressedQueued = true;
@@ -149,6 +151,11 @@ export function createInput(canvas, options = {}) {
     const result = canvas.requestPointerLock?.();
     // 新版浏览器返回 Promise，失败（用户刚按过 Esc）时吞掉异常
     if (result && typeof result.catch === 'function') result.catch(() => {});
+  }
+
+  /** 释放指针锁定（升级界面要显示鼠标；解锁时所有按键与一次性动作都会清掉） */
+  function releaseLock() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock?.();
   }
 
   window.addEventListener('keydown', onKeyDown);
@@ -216,6 +223,7 @@ export function createInput(canvas, options = {}) {
 
     isLocked: () => locked,
     requestLock,
+    releaseLock,
 
     dispose() {
       window.removeEventListener('keydown', onKeyDown);

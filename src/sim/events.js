@@ -15,9 +15,9 @@
 export const EVENT = Object.freeze({
   /** 开火一发：{ weaponId, muzzle, dir, spreadDeg, coneDeg, hit, pellets, pierce } */
   FIRE: 'fire',
-  /** 子弹命中：{ surface, point, normal, colliderId, entityId, kind, weaponId, pellet } */
+  /** 子弹命中：{ surface, point, normal, colliderId, entityId, kind, weaponId, pellet, blocked }（blocked = 被能量盾挡下） */
   HIT: 'hit',
-  /** 对实体造成伤害：{ entityId, amount, point, hpLeft, killed, weaponId } */
+  /** 对实体造成伤害：{ entityId, amount, point, hpLeft, killed, weaponId, crit }（crit = 弱点扫描暴击） */
   DAMAGE: 'damage',
   /** 实体被击毁：{ entityId, kind, point, x, z, cause }（cause：shot 玩家击毁 / blast 爆炸波及 / self 自爆） */
   DESTROY: 'destroy',
@@ -87,6 +87,44 @@ export const EVENT = Object.freeze({
   DODGE: 'dodge',
   /** 玩家受伤：{ amount, shieldDamage, hpDamage, fromX, fromZ, source, shieldLeft, hpLeft, shieldBroken } */
   HURT: 'hurt',
+
+  // ── 步骤 6：波次、区域推进、精英敌人、局内升级 ──
+  /** 一波开始：{ zone, zoneName, wave, total, count, counts, points: [{x, z}] }（wave 从 1 起） */
+  WAVE_START: 'waveStart',
+  /** 一波清空：{ zone, zoneName, wave, total, last }（last = 这是本区最后一波） */
+  WAVE_CLEARED: 'waveCleared',
+  /** 升级三选一出现：{ options: [{ id, name, desc, level, maxLevel }] } */
+  UPGRADE_OFFER: 'upgradeOffer',
+  /** 选定一个升级：{ id, name, level, index } */
+  UPGRADE_PICKED: 'upgradePicked',
+  /** 闸门开启：{ gateId, x, z, zone, nextZone, nextZoneName } */
+  GATE_OPEN: 'gateOpen',
+  /** 闸门关闭：{ gateId, x, z } */
+  GATE_CLOSE: 'gateClose',
+  /** 玩家进入一个新区域：{ zone, zoneName } */
+  ZONE_ENTER: 'zoneEnter',
+  /** 熔池灼烧结算一次：{ amount, x, z, shieldLeft, hpLeft } */
+  LAVA_BURN: 'lavaBurn',
+  /** C 区占位靶出现：{ entityId, x, z } */
+  CORE_SPAWN: 'coreSpawn',
+  /** 通关：{ zone } */
+  VICTORY: 'victory',
+  /** 子弹 / 轨道炮被盾卫的能量盾挡下：{ entityId, weaponId, point, normal, dirX, dirY, dirZ } */
+  SHIELD_BLOCK: 'shieldBlock',
+  /** 盾卫开始蓄力冲撞：{ entityId, x, z, dirX, dirZ, length, duration }（length = 预警带长度，撞墙截断） */
+  GUARD_WINDUP: 'guardWindup',
+  /** 盾卫冲出去：{ entityId, x, z, dirX, dirZ } */
+  GUARD_CHARGE: 'guardCharge',
+  /** 盾卫冲撞结束：{ entityId, x, z, reason }（reason：distance 跑满 / wall 撞墙 / player 撞到玩家） */
+  GUARD_CHARGE_END: 'guardChargeEnd',
+  /** 盾卫撞墙：{ entityId, x, z, dirX, dirZ } */
+  GUARD_WALL_HIT: 'guardWallHit',
+  /** 盾卫撞到玩家：{ entityId, x, z, dirX, dirZ, damage, blocked }（blocked = 玩家处于无敌时间） */
+  GUARD_PLAYER_HIT: 'guardPlayerHit',
+  /** 爆裂弹头小爆炸：{ x, y, z, radius, damage } */
+  WARHEAD_BLAST: 'warheadBlast',
+  /** 玩家被击退：{ x, z, dirX, dirZ, distance, duration } */
+  PLAYER_KNOCKBACK: 'playerKnockback',
 });
 
 const EMPTY = Object.freeze([]);

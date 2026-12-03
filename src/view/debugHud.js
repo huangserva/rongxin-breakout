@@ -22,7 +22,7 @@ export function createDebugHud(root, options = {}) {
 
   const title = document.createElement('div');
   title.className = 'title';
-  title.textContent = '熔芯突围 · 步骤 5';
+  title.textContent = '熔芯突围 · 步骤 6';
 
   const rows = {};
   for (const [key, label] of [

@@ -1,12 +1,14 @@
 /**
- * 敌人：三种 AI、能量弹、爆炸。
+ * 敌人：四种 AI、能量弹、爆炸。
  *
- * 三种敌人共用一套「出生 → 追击 → 攻击 → 硬直」的状态机骨架，区别只在决策：
+ * 四种敌人共用一套「出生 → 追击 → 攻击 → 硬直」的状态机骨架，区别只在决策：
  *   工蜂  近战：沿流场追玩家，1.6 米内前摇 0.3 秒后撕咬；
  *   炮手  远程：保持 12–18 米且有视线，预警 0.5 秒（方向锁定）后打出一颗能量弹；
- *   滚雷  自爆：冲到 2.5 米内停下闪烁 0.8 秒后爆炸；被打死也会立刻爆炸。
+ *   滚雷  自爆：冲到 2.5 米内停下闪烁 0.8 秒后爆炸；被打死也会立刻爆炸；
+ *   盾卫  精英：正面 ±70° 的能量盾挡下子弹与轨道炮（爆炸伤害不受影响），转身每秒最多 90 度；
+ *               6–14 米且有视线时原地蓄力 0.9 秒，然后直线冲撞 12 米，撞墙自己眩晕 1.5 秒。
  *
- * 纯数据 + 纯函数：不碰任何浏览器对象，不引入随机源（刷怪的比例随机在 spawner.js 里走逻辑层 rng）。
+ * 纯数据 + 纯函数：不碰任何浏览器对象，不引入随机源。
  * 所有表现（动画、特效、声音）都由这里推出去的事件驱动。
  */
 
@@ -15,12 +17,18 @@ import { EVENT } from './events.js';
 import { createEntity, damageEntity } from './entities.js';
 import { moveCircle, resolveCircle, raycast } from './collision.js';
 import { hasLineOfSight, castRay, rayCylinder } from './ray.js';
-import { damagePlayer } from './survival.js';
+import { damagePlayer, restoreShield } from './survival.js';
 import { angleDelta } from './camera.js';
+import { NO_MODS } from './upgrades.js';
 
 const E = CONFIG.enemy;
 const ENEMY_MOVE = { moveSubstep: E.moveSubstep, collisionIterations: E.collisionIterations };
-const ENEMY_KINDS = ['drone', 'gunner', 'roller'];
+const ENEMY_KINDS = ['drone', 'gunner', 'roller', 'guard'];
+const GUARD = CONFIG.enemies.guard;
+/** 盾面与朝向夹角的余弦阈值：射来的方向与朝向夹角不超过 70° 就被挡下 */
+const GUARD_SHIELD_COS = Math.cos((GUARD.shieldHalfAngleDeg * Math.PI) / 180);
+/** 盾卫「正面朝向玩家」的判定余量（弧度）：蓄力前必须大致对着玩家 */
+const GUARD_FACING_SLACK = (25 * Math.PI) / 180;
 
 const _flow = { x: 0, z: 0, dist: Infinity, reachable: false };
 const _origin = { x: 0, y: 0, z: 0 };
@@ -41,7 +49,7 @@ export function isEnemyKind(kind) {
 
 /**
  * 创建一个敌人实体。
- * @param {'drone'|'gunner'|'roller'} kind
+ * @param {'drone'|'gunner'|'roller'|'guard'} kind
  * @param {string} id
  * @param {number} x
  * @param {number} z
@@ -65,7 +73,7 @@ export function createEnemy(kind, id, x, z) {
   e.sepRadius = spec.sepRadius ?? spec.radius;
   /** 掉落物已经掷过骰子（每个敌人只掷一次） */
   e.dropsRolled = false;
-  e.ai = {    /** spawn 出生 / chase 追击 / windup 前摇 / strike 前扑 / telegraph 预警 / recover 硬直 / arm 闪烁 / chain 殉爆倒计时 / idle 玩家已死 */
+  e.ai = {    /** spawn 出生 / chase 追击 / windup 前摇 / strike 前扑 / telegraph 预警 / recover 硬直 / arm 闪烁 / chain 殉爆倒计时 / charge 盾卫冲撞 / idle 玩家已死 / frozen 测试与截图用：原地不动 */
     state: 'spawn',
     /** 进入当前状态后经过的时间 */
     t: 0,
@@ -89,8 +97,16 @@ export function createEnemy(kind, id, x, z) {
     aimEndX: x,
     aimEndY: 0,
     aimEndZ: z,
+    /** 盾卫：蓄力时地面预警带的长度（撞墙截断） */
+    chargeLength: 0,
+    /** 盾卫：本次冲撞还剩多少米 */
+    chargeLeft: 0,
+    /** 盾卫：这次冲撞已经撞到过玩家（一次冲撞只结算一次） */
+    chargeHit: false,
     /** 死亡原因：shot 玩家击毁 / blast 被爆炸波及 / self 自爆 / chain 殉爆 */
     deathCause: null,
+    /** 打死它的武器 id（爆裂弹头只对霰弹 / 轨道炮的击杀生效） */
+    deathWeapon: null,
     /** 死亡已经结算过（爆炸、计数都做完了） */
     deathHandled: false,
   };
@@ -149,7 +165,8 @@ function chaseDirection(e, ctx, dx, dz, dist, los) {
     return;
   }
   ctx.flow.sample(e.x, e.z, _flow);
-  if (!_flow.reachable) {
+  // 流场给不出方向（走不到 / 数值异常）就退化成直线追：移动方向一旦是 NaN 就再也恢复不了
+  if (!_flow.reachable || !Number.isFinite(_flow.x) || !Number.isFinite(_flow.z)) {
     _flow.x = dx / dist;
     _flow.z = dz / dist;
     _flow.reachable = true;
@@ -385,6 +402,248 @@ function detonate(e, ctx, cause, tick) {
     cause,
   });
   blast(ctx, e.x, e.height * 0.5, e.z, e, tick);
+}
+
+// ───────────────────────── 盾卫（精英） ─────────────────────────
+
+/**
+ * 能量盾当前是否立着：活着且没被眩晕（眩晕期间盾消失，子弹可以从正面打进去）。
+ * @param {object} e 实体
+ * @returns {boolean}
+ */
+export function isShieldUp(e) {
+  return e.kind === 'guard' && e.alive && !(e.stunLeft > 0);
+}
+
+/**
+ * 一发沿 dir 方向飞来的子弹（或轨道炮）会不会被这个敌人的能量盾挡下。
+ *
+ * 判定只看水平方向：「子弹射来的方向」与盾卫朝向的夹角 ≤ 70° 就被挡下。
+ * 所以正面打不掉血，侧后方（夹角 > 70°）才掉血；爆炸伤害不走这个判定。
+ *
+ * @param {object} e 实体
+ * @param {number} dirX 子弹飞行方向（单位向量）
+ * @param {number} dirY
+ * @param {number} dirZ
+ * @returns {boolean}
+ */
+export function shieldBlocks(e, dirX, dirY, dirZ) {
+  if (!isShieldUp(e)) return false;
+  const len = Math.hypot(dirX, dirZ);
+  if (len < 1e-6) return false;
+  const fx = -Math.sin(e.ai.yaw);
+  const fz = -Math.cos(e.ai.yaw);
+  return (-dirX * fx - dirZ * fz) / len >= GUARD_SHIELD_COS;
+}
+
+/**
+ * 被挡下的子弹打在盾面上的位置：把弹道延长到盾的弧面（半径 shieldRadius 的圆柱）上。
+ * 找不到交点时退回到身体表面上的点沿水平方向外推到盾面。
+ *
+ * @param {object} e 盾卫
+ * @param {{x:number,y:number,z:number}} origin 射线起点
+ * @param {{x:number,y:number,z:number}} dir 射线方向（单位向量）
+ * @param {{x:number,y:number,z:number}} fallback 身体上的命中点
+ * @param {{x:number,y:number,z:number}} out
+ * @returns {{x:number,y:number,z:number}} out
+ */
+export function shieldHitPoint(e, origin, dir, fallback, out) {
+  _origin.x = origin.x;
+  _origin.y = origin.y;
+  _origin.z = origin.z;
+  if (
+    rayCylinder(_origin, dir, e.x, e.z, GUARD.shieldRadius, 0, GUARD.shieldHeight, _cyl) &&
+    _cyl.t > 1e-6
+  ) {
+    out.x = origin.x + dir.x * _cyl.t;
+    out.y = origin.y + dir.y * _cyl.t;
+    out.z = origin.z + dir.z * _cyl.t;
+  } else {
+    let nx = fallback.x - e.x;
+    let nz = fallback.z - e.z;
+    const len = Math.hypot(nx, nz) || 1;
+    nx /= len;
+    nz /= len;
+    out.x = e.x + nx * GUARD.shieldRadius;
+    out.y = Math.min(GUARD.shieldHeight, Math.max(0.2, fallback.y));
+    out.z = e.z + nz * GUARD.shieldRadius;
+  }
+  return out;
+}
+
+/** 盾卫朝某个方向转身：每步最多转 turnStep 弧度（转身速度有限） */
+function turnToward(e, dirX, dirZ, turnStep) {
+  const target = Math.atan2(-dirX, -dirZ);
+  const d = angleDelta(e.ai.yaw, target);
+  const step = d > turnStep ? turnStep : d < -turnStep ? -turnStep : d;
+  e.ai.yaw += step;
+}
+
+/** 当前朝向与某个方向的夹角（弧度，0 ~ π） */
+function facingError(e, dirX, dirZ) {
+  return Math.abs(angleDelta(e.ai.yaw, Math.atan2(-dirX, -dirZ)));
+}
+
+/** 沿朝向还能冲多远：撞墙就截断（给地面预警带用） */
+function freeChargeLength(ctx, e, dirX, dirZ) {
+  _origin.x = e.x;
+  _origin.y = 0.5;
+  _origin.z = e.z;
+  _dir.x = dirX;
+  _dir.y = 0;
+  _dir.z = dirZ;
+  const t = raycast(_origin, _dir, ctx.colliders, e.radius);
+  return Math.min(GUARD.chargeDistance, t === Infinity ? GUARD.chargeDistance : t);
+}
+
+/** 结束一次冲撞：进入硬直并开始冷却 */
+function endCharge(e, ctx, reason) {
+  const ai = e.ai;
+  ai.chargeLeft = 0;
+  ai.cooldown = GUARD.chargeCooldown;
+  ai.speed = 0;
+  setState(ai, 'recover');
+  ctx.events.push(EVENT.GUARD_CHARGE_END, {
+    entityId: e.id,
+    x: e.x,
+    z: e.z,
+    reason,
+  });
+}
+
+function stepGuard(e, ctx, h) {
+  const ai = e.ai;
+  const p = ctx.player;
+  const dx = p.x - e.x;
+  const dz = p.z - e.z;
+  const dist = Math.hypot(dx, dz) || 1e-6;
+  const ux = dx / dist;
+  const uz = dz / dist;
+  const turnStep = ((GUARD.turnRateDeg * Math.PI) / 180) * h;
+
+  if (ai.state === 'chase') {
+    // 转身有限速：玩家绕得比它转得快，就能绕到侧后方
+    turnToward(e, ux, uz, turnStep);
+    const facing = facingError(e, ux, uz);
+    const los =
+      dist <= GUARD.chargeMaxDistance + 1 &&
+      hasLineOfSight(e.x, e.height * 0.6, e.z, p.x, E.targetHeight, p.z, ctx.colliders);
+
+    if (
+      ai.cooldown <= 0 &&
+      los &&
+      dist >= GUARD.chargeMinDistance &&
+      dist <= GUARD.chargeMaxDistance &&
+      facing <= GUARD_FACING_SLACK
+    ) {
+      setState(ai, 'windup');
+      ai.speed = 0;
+      const fx = -Math.sin(ai.yaw);
+      const fz = -Math.cos(ai.yaw);
+      ai.aimDirX = fx;
+      ai.aimDirZ = fz;
+      ai.chargeLength = freeChargeLength(ctx, e, fx, fz);
+      ctx.events.push(EVENT.GUARD_WINDUP, {
+        entityId: e.id,
+        x: e.x,
+        z: e.z,
+        dirX: fx,
+        dirZ: fz,
+        length: ai.chargeLength,
+        duration: GUARD.chargeWindup,
+      });
+      return;
+    }
+
+    // 缓步逼近：只能朝它面对的方向走，背对玩家时先原地转身
+    chaseDirection(e, ctx, dx, dz, dist, los && dist < 2.4);
+    const align = Math.max(0, -Math.sin(ai.yaw) * _flow.x - Math.cos(ai.yaw) * _flow.z);
+    moveEnemy(e, _flow.x, _flow.z, GUARD.speed * align, h, ctx.colliders, true);
+    return;
+  }
+
+  if (ai.state === 'windup') {
+    // 原地蓄力：身体发红（表现层），地面预警带跟着朝向走
+    ai.speed = 0;
+    turnToward(e, ux, uz, turnStep);
+    const fx = -Math.sin(ai.yaw);
+    const fz = -Math.cos(ai.yaw);
+    ai.aimDirX = fx;
+    ai.aimDirZ = fz;
+    ai.chargeLength = freeChargeLength(ctx, e, fx, fz);
+    if (ai.t >= GUARD.chargeWindup) {
+      ai.chargeLeft = GUARD.chargeDistance;
+      ai.chargeHit = false;
+      setState(ai, 'charge');
+      ctx.events.push(EVENT.GUARD_CHARGE, {
+        entityId: e.id,
+        x: e.x,
+        z: e.z,
+        dirX: fx,
+        dirZ: fz,
+      });
+    }
+    return;
+  }
+
+  if (ai.state === 'charge') {
+    const fx = ai.aimDirX;
+    const fz = ai.aimDirZ;
+    const want = Math.min(ai.chargeLeft, GUARD.chargeSpeed * h);
+    const startX = e.x;
+    const startZ = e.z;
+    moveCircle(e, e.radius, e.height, ctx.colliders, fx * want, fz * want, ENEMY_MOVE);
+    const along = (e.x - startX) * fx + (e.z - startZ) * fz;
+    ai.speed = Math.hypot(e.x - startX, e.z - startZ) / h;
+    ai.chargeLeft -= along;
+
+    // 撞墙：这一段几乎没往前挪
+    if (along < want * 0.5) {
+      e.stunLeft = GUARD.wallStun;
+      ctx.events.push(EVENT.GUARD_WALL_HIT, {
+        entityId: e.id,
+        x: e.x,
+        z: e.z,
+        dirX: fx,
+        dirZ: fz,
+      });
+      endCharge(e, ctx, 'wall');
+      return;
+    }
+
+    // 撞到玩家：伤害 + 击退，冲撞到此为止（一次冲撞只结算一次）
+    if (!ai.chargeHit && dist <= e.radius + CONFIG.player.radius + 0.15) {
+      ai.chargeHit = true;
+      const dealt = damagePlayer(p, GUARD.chargeDamage, e.x, e.z, 'charge', ctx.events);
+      if (dealt && ctx.knockbackPlayer) {
+        ctx.knockbackPlayer(fx, fz, GUARD.knockbackDistance, GUARD.knockbackTime);
+      }
+      ctx.events.push(EVENT.GUARD_PLAYER_HIT, {
+        entityId: e.id,
+        x: e.x,
+        z: e.z,
+        dirX: fx,
+        dirZ: fz,
+        damage: dealt ? GUARD.chargeDamage : 0,
+        blocked: !dealt,
+      });
+      // 玩家处于闪避无敌：这一下不算撞到，冲撞继续
+      if (dealt) {
+        endCharge(e, ctx, 'player');
+        return;
+      }
+    }
+
+    if (ai.chargeLeft <= 1e-6) endCharge(e, ctx, 'distance');
+    return;
+  }
+
+  if (ai.state === 'recover') {
+    // 硬直：原地不移动，但照样转身
+    ai.speed = 0;
+    turnToward(e, ux, uz, turnStep);
+    if (ai.t >= GUARD.recoverTime) setState(ai, 'chase');
+  }
 }
 
 // ───────────────────────── 爆炸 ─────────────────────────
@@ -629,6 +888,12 @@ export function stepEnemies(ctx, h, tick) {
       continue;
     }
 
+    // 测试与截图用：钉在原地（不移动、不转身、冷却不走），盾照常生效
+    if (ai.state === 'frozen') {
+      ai.speed = 0;
+      continue;
+    }
+
     if (ctx.player.dead) {
       // 玩家机体损毁后敌人原地待命（等按 R 重开）
       ai.speed = 0;
@@ -638,6 +903,7 @@ export function stepEnemies(ctx, h, tick) {
     if (e.kind === 'drone') stepDrone(e, ctx, h);
     else if (e.kind === 'gunner') stepGunner(e, ctx, h);
     else if (e.kind === 'roller') stepRoller(e, ctx, h, tick);
+    else if (e.kind === 'guard') stepGuard(e, ctx, h);
   }
 }
 
@@ -683,32 +949,109 @@ export function separateEnemies(ctx, h) {
     const dz = a.z - p.z;
     const d = Math.hypot(dx, dz);
     const min = (a.sepRadius ?? a.radius) + CONFIG.player.radius;
-    if (d < min) {
+    // 冲撞中的盾卫不被玩家挡住：撞不撞得到由冲撞自己的命中判定说了算
+    //（玩家无敌 / 闪避时它会直接穿过去继续冲，而不是顶在玩家身上原地踏步）
+    const charging = a.kind === 'guard' && a.ai.state === 'charge';
+    if (d < min && !charging) {
       const nx = d > 1e-6 ? dx / d : 1;
       const nz = d > 1e-6 ? dz / d : 0;
-      const push = min - d;
-      a.x += nx * push;
-      a.z += nz * push;
+      // 每步最多推 maxPush，并且带碰撞地推：玩家顶着墙挤过来时，敌人被夹在墙前，
+      // 不会一下被推出墙外（之前直接改坐标 + 事后推出，薄墙会被挤穿）
+      const push = Math.min(min - d, maxPush);
+      moveCircle(a, a.radius, a.height, ctx.colliders, nx * push, nz * push, ENEMY_MOVE);
     }
     resolveCircle(a, a.radius, a.height, ctx.colliders, E.collisionIterations);
   }
 }
 
 /**
- * 玩家这一枪打死的敌人：结算击杀数；滚雷被打死时立刻爆炸。
- * 在武器步之后调用（武器已经把它们标成 dead 并推了 DESTROY 事件）。
+ * 爆裂弹头的小爆炸：对半径内的其他敌人造成伤害，被墙体挡住的不受伤。
+ * 爆炸伤害不受能量盾影响；它打死的敌人不会再触发新的小爆炸（只有霰弹 / 轨道炮的击杀会）。
  */
-export function settleEnemyDeaths(ctx, tick) {
+function warheadBlast(ctx, x, z, tick, damage, radius) {
+  ctx.events.push(EVENT.WARHEAD_BLAST, { x, y: 0.6, z, radius, damage });
   const list = ctx.entities;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (e.faction !== 'enemy' || !e.dead || e.ai.deathHandled) continue;
+    if (!e.alive || e.faction !== 'enemy') continue;
+    const d = Math.hypot(e.x - x, e.z - z) - e.radius;
+    if (d > radius) continue;
+    const targetY = Math.min(E.eyeHeight, e.height * 0.5 + 0.1);
+    if (!hasLineOfSight(x, 0.6, z, e.x, targetY, e.z, ctx.colliders)) continue;
+    const result = damageEntity(e, damage, tick);
+    if (!result) continue;
+    const point = { x: e.x, y: e.height * 0.5, z: e.z };
+    ctx.events.push(EVENT.DAMAGE, {
+      entityId: e.id,
+      amount: result.dealt,
+      point,
+      hpLeft: e.hp,
+      killed: result.killed,
+      weaponId: 'burstWarhead',
+    });
+    if (result.killed) {
+      e.ai.deathCause = 'blast';
+      e.ai.deathWeapon = 'burstWarhead';
+      ctx.events.push(EVENT.DESTROY, {
+        entityId: e.id,
+        kind: e.kind,
+        point,
+        x: e.x,
+        z: e.z,
+        cause: 'blast',
+        weaponId: 'burstWarhead',
+      });
+    }
+  }
+}
+
+/**
+ * 玩家这一枪打死的敌人：结算击杀数；滚雷被打死时立刻爆炸。
+ * 在武器步之后调用（武器已经把它们标成 dead 并推了 DESTROY 事件）。
+ *
+ * 局内升级在这里结算：
+ *   回收协议  每次击杀回复护盾；
+ *   爆裂弹头  霰弹 / 轨道炮击杀的敌人产生一次小爆炸（小爆炸打死的也计入击杀）。
+ */
+export function settleEnemyDeaths(ctx, tick) {
+  const mods = ctx.mods || NO_MODS;
+  const list = ctx.entities;
+  const p = ctx.player;
+  const warheads = [];
+
+  const settle = (e) => {
     e.ai.deathHandled = true;
-    e.ai.deathCause = 'shot';
+    if (e.ai.deathCause === null) e.ai.deathCause = 'shot';
     ctx.kills += 1;
+    if (mods.killShield > 0) restoreShield(p, mods.killShield);
     if (e.kind === 'roller') {
       e.ai.state = 'dead';
       blast(ctx, e.x, e.height * 0.5, e.z, e, tick);
+    }
+  };
+
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (e.faction !== 'enemy' || !e.dead || e.ai.deathHandled) continue;
+    settle(e);
+    if (
+      mods.warheadDamage > 0 &&
+      e.ai.deathCause === 'shot' &&
+      (e.ai.deathWeapon === 'slagShotgun' || e.ai.deathWeapon === 'railCannon')
+    ) {
+      warheads.push(e);
+    }
+  }
+
+  if (warheads.length > 0) {
+    for (const e of warheads) {
+      warheadBlast(ctx, e.x, e.z, tick, mods.warheadDamage, mods.warheadRadius);
+    }
+    // 小爆炸打死的敌人：计入击杀、滚雷殉爆；不会再触发新的小爆炸
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.faction !== 'enemy' || !e.dead || e.ai.deathHandled) continue;
+      settle(e);
     }
   }
 }

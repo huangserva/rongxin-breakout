@@ -165,12 +165,16 @@ export function buildFinishedLevel({ level, materials, props, anisotropy, qualit
     report,
     decals,
 
-    /** 逐帧更新各区域的动态部分 */
+    /** 逐帧更新各区域的动态部分与闸门动画 */
     update(dt) {
       for (const hooks of zoneHooks) {
         if (typeof hooks.update === 'function') hooks.update(dt);
       }
+      gates.update(dt);
     },
+
+    /** 是否有闸门正在开合（截图报告用） */
+    gatesMoving: () => gates.moving(),
 
     /** 红色警戒（?redalert=1 预览） */
     setRedAlert(on) {

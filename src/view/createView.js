@@ -33,6 +33,8 @@ import { createAfterimages } from './fx/afterimages.js';
 import { createCombatFx } from './fx/combatFx.js';
 import { createEnemyFx } from './fx/enemyFx.js';
 import { createArsenalFx } from './fx/arsenalFx.js';
+import { createRunFx } from './fx/runFx.js';
+import { createGuideArrows } from './level/guideArrows.js';
 import { prepareEnemyModels } from './enemies/enemyModels.js';
 import { createEnemyViews } from './enemies/enemyViews.js';
 import { FX } from './fx/fxConfig.js';
@@ -300,8 +302,12 @@ export async function createView(canvas, level, options = {}) {
     report.warnings.push('脉冲雷模型没有加载成功（退回代码几何体，不是下载模型）');
   }
 
-  /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 */
-  const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0 };
+  /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 / 升级闪光 / 熔池热浪 */
+  const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0, flash: 0, heat: 0 };
+
+  // ── 「一局」的演出：熔池灼烧、升级光环、闸门蒸汽、地面引导箭头 ──
+  const runFx = createRunFx({ scene, camera, atlas, lights: combatFx.lights });
+  const guideArrows = createGuideArrows({ scene, level });
 
   // ── 环境、灯光、体积感、后期 ──
   const environment = createEnvironment({ renderer, scene, assets });
@@ -397,16 +403,23 @@ export async function createView(canvas, level, options = {}) {
       combatFx.update(dt, state);
       enemyFx.update(dt, state, alpha);
       arsenalFx.update(dt, state, alpha);
+      runFx.update(dt, state);
+      guideArrows.update(dt, state);
 
       // ── 生存反馈：全部走后期合成链路 ──
       const P = FX.player;
       survivalFx.hurt = Math.max(0, survivalFx.hurt - dt / P.hurt.decay);
       survivalFx.shield = Math.max(0, survivalFx.shield - dt / P.shieldBreak.decay);
+      survivalFx.flash = Math.max(0, survivalFx.flash - dt / 0.35);
       const pl = state.player;
       const lowTarget = !pl.dead && pl.hp < CONFIG.survival.lowHpThreshold ? P.lowHp.strength : 0;
       survivalFx.lowHp += (lowTarget - survivalFx.lowHp) * (1 - Math.exp(-6 * dt));
       const desatTarget = pl.dead ? P.death.desat : 0;
       survivalFx.desat += (desatTarget - survivalFx.desat) * (1 - Math.exp(-(4 / P.death.fade) * dt));
+      // 熔池灼烧：站在里面时画面边缘的橙色热浪
+      const heatTarget = pl.inLava && !pl.dead ? 1 : 0;
+      survivalFx.heat += (heatTarget - survivalFx.heat) * (1 - Math.exp(-8 * dt));
+      if (Math.abs(heatTarget - survivalFx.heat) < 0.003) survivalFx.heat = heatTarget;
       post.setSurvival({
         hurt: survivalFx.hurt * P.hurt.vignette,
         lowHp: survivalFx.lowHp,
@@ -414,6 +427,8 @@ export async function createView(canvas, level, options = {}) {
         shield: survivalFx.shield * P.shieldBreak.flash,
         chroma: survivalFx.hurt * P.hurt.chroma + survivalFx.shield * P.shieldBreak.chroma,
         desat: survivalFx.desat,
+        flash: survivalFx.flash,
+        heat: survivalFx.heat,
       });
 
       const focus = playerView.group.position;
@@ -449,9 +464,14 @@ export async function createView(canvas, level, options = {}) {
       camera.updateProjectionMatrix();
     },
 
-    /** 闸门状态变化时同步显示 */
-    setGate(id, open) {
-      levelView.setGate(id, open);
+    /**
+     * 闸门状态变化时同步显示（带开合动画）。
+     * @param {string} id
+     * @param {boolean} open
+     * @param {boolean} [instant] true = 直接到位，不播动画（初始化 / 重开时用）
+     */
+    setGate(id, open, instant = false) {
+      levelView.setGate(id, open, instant);
       lighting.setGateOpen(open);
     },
 
@@ -491,15 +511,22 @@ export async function createView(canvas, level, options = {}) {
           if (playerView.onHurt) playerView.onHurt(ev.amount);
         } else if (ev.type === EVENT.SHIELD_BREAK) {
           survivalFx.shield = 1;
+        } else if (ev.type === EVENT.UPGRADE_PICKED) {
+          // 选完升级：一次青色的全屏闪光（光环在 runFx 里）
+          survivalFx.flash = 1;
         } else if (ev.type === EVENT.RESTART) {
           // 重开：清掉上一局留下的全部演出
           survivalFx.hurt = 0;
           survivalFx.shield = 0;
           survivalFx.desat = 0;
+          survivalFx.flash = 0;
+          survivalFx.heat = 0;
           enemyViews.clear();
           enemyFx.clear();
           combatFx.clear();
           arsenalFx.clear();
+          runFx.clear();
+          guideArrows.clear();
           cameraKick.reset();
           if (playerView.resetHurt) playerView.resetHurt();
         }
@@ -508,6 +535,7 @@ export async function createView(canvas, level, options = {}) {
       combatFx.handleEvents(events, state);
       enemyFx.handleEvents(events, state);
       arsenalFx.handleEvents(events, state);
+      runFx.handleEvents(events, state);
     },
 
     /** 主角落脚时回调（音频层播脚步声用） */
@@ -522,6 +550,7 @@ export async function createView(canvas, level, options = {}) {
         enemy: enemyFx.counts(),
         arsenal: arsenalFx.counts(),
         enemies: enemyViews.counts(),
+        run: runFx.counts(),
       };
     },
 

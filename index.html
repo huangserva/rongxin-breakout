@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>熔芯突围 · 步骤 5</title>
+    <title>熔芯突围 · 步骤 6</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/view/style.css" />
   </head>
@@ -21,11 +21,21 @@
     <div id="hud-dodge" aria-hidden="true"></div>
     <!-- 受伤方向弧形指示（对象池） -->
     <div id="hud-arcs" aria-hidden="true"></div>
+    <!-- 顶部中央：区域 · 波次 · 剩余 -->
+    <div id="hud-wave" aria-hidden="true"></div>
+    <!-- 屏幕中央：波次提示 / 闸门提示 / 通关提示 -->
+    <div id="hud-banner" aria-hidden="true"></div>
+    <!-- 屏幕边缘：某一波最后几只敌人的方位箭头（对象池） -->
+    <div id="hud-arrows" aria-hidden="true"></div>
+    <!-- 熔池灼烧：画面边缘的橙色热浪 -->
+    <div id="hud-burn" aria-hidden="true"></div>
     <!-- 机体损毁提示 -->
     <div id="hud-dead" aria-hidden="true">
       <div class="title">机体损毁</div>
       <div class="hint">按 R 重新开始</div>
     </div>
+    <!-- 三选一升级界面：整备时盖在最上面，卡片要鼠标点，所以不设 aria-hidden -->
+    <div id="hud-upgrade"></div>
     <!-- 左上角调试信息，由 src/view/debugHud.js 填充（只在 ?debug=1 时显示） -->
     <div id="hud"></div>
     <script type="module" src="/src/main.js"></script>

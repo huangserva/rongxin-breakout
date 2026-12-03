@@ -5,7 +5,10 @@
  *   - 半径 5 米内的敌人受到 40 伤害并眩晕 2 秒（原地不动、不攻击）；
  *   - 受墙体遮挡（起爆点到敌人之间要有视线）；
  *   - 对玩家自己没有伤害。
- * 冷却 8 秒，一次只有 1 个充能。
+ * 冷却 8 秒；默认 1 个充能（双联雷仓升级 +1）：
+ *   - 扔出去消耗 1 个充能；充能用完时开始冷却，冷却走完补回 1 个；
+ *   - 有多个充能时，冷却是逐个补的（补回一个才开始补下一个）；
+ *   - 同时最多只有 1 颗在飞。
  *
  * 落点预览（predictGrenade）与实际飞行走同一套积分与碰撞，所以「预览画到哪、它就落到哪」。
  *
@@ -31,27 +34,44 @@ const _hit = {
 };
 const _cyl = { t: Infinity, nx: 0, ny: 0, nz: 0 };
 
-/** 新建技能状态 */
-export function createGrenadeSkill() {
+/**
+ * 新建技能状态
+ * @param {number} [maxCharges] 充能数（双联雷仓升级后为 2）
+ */
+export function createGrenadeSkill(maxCharges = G.charges) {
   return {
-    /** 冷却剩余时间（秒）；0 = 可用 */
+    /** 冷却剩余时间（秒）；0 = 没在补充能 */
     cooldownLeft: 0,
+    /** 充能上限 */
+    maxCharges,
+    /** 当前可用充能数 */
+    charges: maxCharges,
     /** 正按着 Q（表现层据此画落点预览弧线） */
     aiming: false,
     /** 上一步是否按着 Q（识别「松开」这个动作） */
     wasHeld: false,
     /** 下一颗脉冲雷的编号 */
     nextId: 1,
-    /** 正在飞 / 正在起爆倒计时的脉冲雷；一次只有 1 个充能，所以同时最多 1 颗 */
+    /** 正在飞 / 正在起爆倒计时的脉冲雷；同时最多 1 颗 */
     active: null,
     /** 落点预览（按住 Q 且技能可用时每步刷新；点池复用，表现层只读） */
     preview: { points: [], count: 0, landed: false, land: { x: 0, y: 0, z: 0 } },
   };
 }
 
-/** 技能是否可用（冷却走完且没有另一颗还在飞） */
+/** 技能是否可用（有充能且没有另一颗还在飞） */
 export function grenadeReady(skill) {
-  return skill.cooldownLeft <= 0 && !skill.active;
+  return skill.charges > 0 && !skill.active;
+}
+
+/**
+ * 改充能上限（双联雷仓升级）：新加出来的充能立刻可用。
+ * @param {number} maxCharges
+ */
+export function setGrenadeCharges(skill, maxCharges) {
+  const gained = Math.max(0, maxCharges - skill.maxCharges);
+  skill.maxCharges = maxCharges;
+  skill.charges = Math.min(maxCharges, skill.charges + gained);
 }
 
 /**
@@ -260,7 +280,12 @@ export function stepGrenade(skill, ctx, h, tick, events) {
     skill.cooldownLeft -= h;
     if (skill.cooldownLeft <= 1e-9) {
       skill.cooldownLeft = 0;
-      events.push(EVENT.GRENADE_READY, {});
+      if (skill.charges < skill.maxCharges) {
+        skill.charges += 1;
+        events.push(EVENT.GRENADE_READY, { charges: skill.charges });
+      }
+      // 还有充能没补回来：接着补下一个
+      if (skill.charges < skill.maxCharges) skill.cooldownLeft = G.cooldown;
     }
   }
 
@@ -298,7 +323,8 @@ export function stepGrenade(skill, ctx, h, tick, events) {
         entityId: null,
       };
       skill.active = g;
-      skill.cooldownLeft = G.cooldown;
+      skill.charges -= 1;
+      if (skill.cooldownLeft <= 0) skill.cooldownLeft = G.cooldown;
       events.push(EVENT.GRENADE_THROW, {
         grenadeId: g.id,
         x: g.x,
@@ -309,7 +335,10 @@ export function stepGrenade(skill, ctx, h, tick, events) {
         vz: g.vz,
       });
     } else {
-      events.push(EVENT.GRENADE_DENIED, { cooldownLeft: skill.cooldownLeft });
+      events.push(EVENT.GRENADE_DENIED, {
+        cooldownLeft: skill.cooldownLeft,
+        charges: skill.charges,
+      });
     }
   }
 
@@ -396,9 +425,10 @@ export function predictGrenade(player, camera, colliders, entities, out, step = 
   return out;
 }
 
-/** 技能充能掉落物：冷却立即完成 */
+/** 技能充能掉落物：所有充能立刻补满 */
 export function resetGrenadeCooldown(skill, events) {
-  const wasCooling = skill.cooldownLeft > 0;
+  const wasMissing = skill.cooldownLeft > 0 || skill.charges < skill.maxCharges;
   skill.cooldownLeft = 0;
-  if (wasCooling) events.push(EVENT.GRENADE_READY, {});
+  skill.charges = skill.maxCharges;
+  if (wasMissing) events.push(EVENT.GRENADE_READY, { charges: skill.charges });
 }

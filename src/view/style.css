@@ -116,6 +116,20 @@ body {
   top: -7px;
 }
 
+/* 弱点扫描暴击：黄色 */
+#crosshair .hitmarker.crit i {
+  background: #f2c230;
+  height: 13px;
+  top: -6.5px;
+}
+
+/* 被能量盾挡下：灰色 */
+#crosshair .hitmarker.blocked i {
+  background: #8fa3b3;
+  height: 11px;
+  top: -5.5px;
+}
+
 /* ── 伤害数字（对象池：节点固定，位置与透明度每帧改） ── */
 #hud-damage {
   position: fixed;
@@ -138,6 +152,24 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   will-change: transform, opacity;
+}
+
+/* 弱点扫描暴击：黄色并放大 */
+#hud-damage .dmg.crit {
+  font-size: 30px;
+  color: #f2c230;
+  text-shadow: 0 0 6px rgba(242, 194, 48, 0.55), 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+/* 被能量盾挡下：灰色的「格挡」（比数字略小，但要一眼能看清） */
+#hud-damage .dmg.blocked {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #b6c6d2;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 1),
+    0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
 /* ── 右下角：脉冲雷冷却圆环 + 武器栏（三把枪的名称与弹匣，当前武器高亮）+ 换弹进度 ── */
@@ -560,4 +592,293 @@ body {
   letter-spacing: 0.1em;
   color: #e8f4f8;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* ═════════════ 步骤 6：一局的 HUD（波次条 / 中央提示 / 方位箭头 / 升级卡片 / 灼烧） ═════════════ */
+
+/* ── 顶部波次条：装卸坞 · 第 2/3 波 · 剩余 7 ── */
+#hud-wave {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#hud-wave.show {
+  opacity: 1;
+}
+
+#hud-wave .text {
+  padding: 7px 20px;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  color: #e8f4f8;
+  background: rgba(6, 12, 16, 0.66);
+  border: 1px solid rgba(31, 208, 224, 0.38);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 屏幕中央提示：第 X 波已清除 / 第 X+1 波 / 闸门已开启 / 通关 ── */
+#hud-banner {
+  position: fixed;
+  left: 50%;
+  top: 26%;
+  transform: translate(-50%, 0);
+  z-index: 11;
+  pointer-events: none;
+  opacity: 0;
+  text-align: center;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+#hud-banner .main {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #e8f4f8;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+}
+
+#hud-banner .sub {
+  margin-top: 8px;
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: #9fb6c2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92);
+}
+
+#hud-banner[data-kind='wave'] .main {
+  color: #ff8a3c;
+}
+
+#hud-banner[data-kind='clear'] .main,
+#hud-banner[data-kind='gate'] .main {
+  color: #1fd0e0;
+}
+
+#hud-banner[data-kind='victory'] .main {
+  font-size: 56px;
+  color: #f2c230;
+}
+
+#hud-banner[data-kind='victory'] .sub {
+  font-size: 20px;
+  color: #e8f4f8;
+}
+
+/* ── 屏幕边缘方位箭头：某一波只剩最后 3 个敌人时，标出屏幕外的那些 ── */
+#hud-arrows {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#hud-arrows .arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#hud-arrows .arrow i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin: -15px 0 0 -11px;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-bottom: 20px solid #ff6a1a;
+  filter: drop-shadow(0 0 6px rgba(255, 106, 26, 0.75));
+}
+
+/* ── 熔池灼烧：画面边缘的橙色热浪 ── */
+#hud-burn {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 106, 26, 0) 50%,
+    rgba(255, 106, 26, 0.2) 76%,
+    rgba(255, 78, 10, 0.5) 100%
+  );
+  will-change: opacity;
+}
+
+#hud-burn .label {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 0;
+  padding: 7px 18px 7px 24px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  /* 底板压深、描边用橙色：直接叠在熔岩高亮区上时浅色字几乎看不见 */
+  color: #ffe9d2;
+  background: rgba(255, 132, 54, 0.92);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  text-shadow: 0 0 10px rgba(255, 106, 26, 0.55);
+  white-space: nowrap;
+}
+
+/* 内层深色底板：与外层同形状内缩 1px，合起来就是一圈切角的橙色描边 */
+#hud-burn .label::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  background: rgba(18, 8, 4, 0.84);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+}
+
+/* ── 三选一升级界面：背景变暗并模糊，三张卡片 ── */
+#hud-upgrade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: none;
+}
+
+#hud-upgrade.show {
+  display: block;
+}
+
+#hud-upgrade .backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 11, 0.56);
+  backdrop-filter: blur(7px) saturate(0.85);
+  -webkit-backdrop-filter: blur(7px) saturate(0.85);
+  opacity: 0;
+}
+
+#hud-upgrade .title {
+  margin-bottom: 26px;
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  color: #e8f4f8;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+#hud-upgrade .cards {
+  display: flex;
+  gap: 22px;
+}
+
+/* 外层：青色描边（切角由 clip-path 切出来）；内层：深色底板，与外层差 1 像素 */
+#hud-upgrade .card {
+  position: relative;
+  width: 268px;
+  height: 196px;
+  padding: 0;
+  border: 0;
+  background: #1fd0e0;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#hud-upgrade .card .inner {
+  position: absolute;
+  inset: 1px;
+  padding: 24px 22px 18px;
+  background: rgba(8, 16, 22, 0.88);
+  clip-path: polygon(15.4px 0, 100% 0, 100% calc(100% - 15.4px), calc(100% - 15.4px) 100%, 0 100%, 0 15.4px);
+}
+
+#hud-upgrade .card:hover {
+  background: #7feaf5;
+}
+
+#hud-upgrade .card:hover .inner {
+  background: rgba(14, 30, 38, 0.94);
+}
+
+#hud-upgrade .card .key {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 1px 8px;
+  font-size: 13px;
+  color: #1fd0e0;
+  border: 1px solid rgba(31, 208, 224, 0.6);
+}
+
+#hud-upgrade .card .name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #e8f4f8;
+}
+
+#hud-upgrade .card .desc {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #b9cad4;
+}
+
+#hud-upgrade .card .level {
+  position: absolute;
+  left: 22px;
+  bottom: 30px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #9fb6c2;
+}
+
+#hud-upgrade .card .pips {
+  position: absolute;
+  left: 22px;
+  bottom: 18px;
+  display: flex;
+  gap: 6px;
+}
+
+#hud-upgrade .card .pips i {
+  width: 28px;
+  height: 5px;
+  background: rgba(143, 163, 179, 0.28);
+}
+
+#hud-upgrade .card .pips i.on {
+  background: #1fd0e0;
+}
+
+#hud-upgrade .card .pips i.next {
+  background: rgba(31, 208, 224, 0.45);
+}
+
+#hud-upgrade .hint {
+  margin-top: 26px;
+  font-size: 14px;
+  letter-spacing: 0.22em;
+  color: #7f95a2;
 }

@@ -4,8 +4,10 @@
  *
  * 全部是「固定的节点 + 每帧改样式」，不新建任何 DOM：
  *   - 准星四条短线：把当前扩散角换算成屏幕像素，改一个 CSS 变量 --gap；
- *   - 命中标记：一个节点，0.12 秒内显示；击毁时换成橙色并放大一点；
+ *   - 命中标记：一个节点，0.12 秒内显示；击毁时换成橙色并放大一点，
+ *     弱点扫描暴击时换成黄色，被能量盾挡下时换成灰色；
  *   - 伤害数字：16 个节点的对象池，命中时取一个出来，投影到屏幕上浮淡出；
+ *     暴击的伤害数字黄色放大，被盾挡下时显示灰色的「格挡」；
  *   - 武器栏：右下角三行（序号 / 名称 / 弹匣），当前武器高亮、换弹进度条；
  *   - 脉冲雷冷却圆环：武器栏左侧的一个圆环（conic-gradient 画进度）；
  *   - 轨道炮蓄力进度环：套在准星外圈，蓄力时才显示；
@@ -51,7 +53,6 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
   for (let i = 0; i < 4; i++) el('i', '', marker);
   let gapShown = -1;
   let markerLeft = 0;
-  let markerKill = false;
 
   // ── 准星外圈的轨道炮蓄力进度环 ──
   const chargeRing = el('div', 'charge-ring', crosshair);
@@ -161,7 +162,13 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
     slot.fromZ = fromZ;
   }
 
-  function spawnDamage(point, amount) {
+  /**
+   * 冒一个伤害数字。
+   * @param {{x:number, y:number, z:number}} point 世界坐标
+   * @param {number} amount 伤害值
+   * @param {'normal'|'crit'|'blocked'} [kind] crit = 弱点扫描暴击（黄色放大），blocked = 被能量盾挡下（灰色「格挡」）
+   */
+  function spawnDamage(point, amount, kind = 'normal') {
     let slot = null;
     for (let k = 0; k < pool.length; k++) {
       const candidate = pool[(poolCursor + k) % pool.length];
@@ -180,9 +187,20 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
     slot.x = point.x;
     slot.y = point.y + 0.12;
     slot.z = point.z;
-    slot.text = String(Math.round(amount));
+    slot.text = kind === 'blocked' ? '格挡' : String(Math.round(amount));
     slot.node.textContent = slot.text;
+    slot.node.className = kind === 'normal' ? 'dmg' : `dmg ${kind}`;
+    // 「格挡」出现在命中点上方，避开准星与命中标记
+    slot.node.style.marginTop = kind === 'blocked' ? '-30px' : '0';
     slot.node.style.display = '';
+  }
+
+  /** 命中标记：普通（白）/ 击毁（橙）/ 暴击（黄）/ 格挡（灰） */
+  function showMarker(kind) {
+    markerLeft = FX.hitMarker.life;
+    marker.classList.toggle('kill', kind === 'kill');
+    marker.classList.toggle('crit', kind === 'crit');
+    marker.classList.toggle('blocked', kind === 'blocked');
   }
 
   return {
@@ -194,10 +212,12 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === EVENT.DAMAGE) {
-          markerLeft = FX.hitMarker.life;
-          markerKill = ev.killed === true;
-          marker.classList.toggle('kill', markerKill);
-          spawnDamage(ev.point, ev.amount);
+          showMarker(ev.killed === true ? 'kill' : ev.crit === true ? 'crit' : 'hit');
+          spawnDamage(ev.point, ev.amount, ev.crit === true ? 'crit' : 'normal');
+        } else if (ev.type === EVENT.SHIELD_BLOCK) {
+          // 打在能量盾上：灰色命中标记 + 灰色的「格挡」
+          showMarker('blocked');
+          spawnDamage(ev.point, 0, 'blocked');
         } else if (ev.type === EVENT.HURT) {
           // 方向弧：伤害越大越亮
           spawnArc(ev.fromX, ev.fromZ, Math.min(1, 0.55 + ev.amount / 40));

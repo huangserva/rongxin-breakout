@@ -1,17 +1,20 @@
 /**
  * 敌人模型准备：把下载来的 glb 归一化（朝向、缩放、脚底对齐），并统一重调材质。
  *
- * 三个模型都是 Quaternius 在 poly.pizza 上标注 CC0 的单个模型（来源与许可见
+ * 四个模型都是 Quaternius 在 poly.pizza 上标注 CC0 的单个模型（来源与许可见
  * public/assets/licenses/quaternius-polypizza.txt）：
- *   drone  Robot Enemy  低矮爬行机，15 根骨骼，7 条动画
- *   gunner Mech         双足机甲（双肩炮），13 根骨骼，17 条动画
- *   roller Spiky Ball   带刺球体，无骨骼无动画
+ *   drone  Robot Enemy        低矮爬行机，15 根骨骼，7 条动画
+ *   gunner Mech               双足机甲（双肩炮），13 根骨骼，17 条动画
+ *   roller Spiky Ball         带刺球体，无骨骼无动画
+ *   guard  Robot Enemy Large  精英「盾卫」：高腿双足 + 一对前伸的钳臂，2 套蒙皮 30 根骨骼，8 条动画
  *
  * 统一处理：
- *   1. 朝向：三个模型的正面都朝 +Z，而逻辑层 yaw = 0 表示面向 -Z，所以外面套一层转 π 的容器；
+ *   1. 朝向：四个模型的正面都朝 +Z，而逻辑层 yaw = 0 表示面向 -Z，所以外面套一层转 π 的容器；
  *   2. 缩放：按模型真实高度缩放到 CONFIG.enemies.<kind>.height，脚底对齐 y = 0；
+ *      盾卫额外做了两件事（见下面「盾卫」一节）：水平方向按包围盒中心对齐原点、
+ *      并把水平缩放压到能量盾弧面以内；
  *   3. 材质：全部换成「暗色金属 + 橙红自发光」，与青色的主角明确区分。
- *      工蜂 / 滚雷的原模型按材质分好了组，直接按材质名换；
+ *      工蜂 / 盾卫 / 滚雷的原模型按材质分好了组，直接按材质名换；
  *      炮手只有一张 32×32 调色板贴图（所有面共用一个材质），所以重画调色板 + 加一张自发光贴图，
  *      让「眼睛」那一格自发光、其余保持暗色金属。
  *
@@ -20,6 +23,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../../sim/config.js';
+import { createGuardVent } from './guardFx.js';
 
 /** 敌人统一配色：暗色金属主体 + 橙红自发光（与青色的主角区分） */
 export const ENEMY_COLORS = {
@@ -60,6 +64,27 @@ export const ENEMY_ANIMATION_MAP = {
     spawn: null,
   },
   roller: {},
+  /**
+   * 盾卫（Robot Enemy Large，8 条动画）。模型自带的片段：
+   *   Walk 1.33s 行走 · Run 0.67s 奔跑 · Idle 1.50s 待机 · Death 0.63s 仰面翻倒
+   *   Attack / Attack.001 1.33s（两条数值相同）：前 0.2 秒身体后缩蓄力，0.33 秒前扑，之后回正
+   *   Jump 0.50s 原地起跳（前 0.13 秒是下蹲）· Shoot 0.25s 开火后坐
+   */
+  guard: {
+    /** 缓步逼近 */
+    move: 'CharacterArmature|Walk',
+    /** 冲撞 */
+    run: 'CharacterArmature|Run',
+    idle: 'CharacterArmature|Idle',
+    /** 蓄力：把 Attack 的前 0.2 秒（后缩）按蓄力时长慢慢播完（见 enemyViews.js） */
+    windup: 'CharacterArmature|Attack',
+    /** 眩晕：Jump 的前 0.13 秒（下蹲）定格 */
+    stun: 'CharacterArmature|Jump',
+    death: 'CharacterArmature|Death',
+    /** 受击：模型没有专门的受击动作，由代码补（抖动 + 闪白） */
+    hit: null,
+    spawn: null,
+  },
 };
 
 /** 受击闪白用的共享材质（0.06 秒整只换白） */
@@ -185,22 +210,60 @@ function retunePalette(source, recolor, emissive) {
  * 把模型套进「转 π + 缩放 + 脚底对齐」的容器里。
  * @param {THREE.Object3D} model
  * @param {number} targetHeight
+ * @param {object} [options]
+ * @param {number} [options.maxRadius] 水平方向最远角点离中心的距离上限（米）。给了就把水平缩放
+ *        单独压到这个半径以内（竖直方向不变），用于盾卫：它的宽高比约 1.6:1，按高度缩到 3 米会宽到
+ *        4.8 米、前钳伸出盾面，所以水平方向要另外收一圈。
+ * @param {boolean} [options.center] 是否把包围盒的水平中心对到原点（盾卫的能量盾以实体位置为圆心）
  */
-function normalize(model, targetHeight) {
+function normalize(model, targetHeight, options = {}) {
+  const { maxRadius = Infinity, center = false } = options;
   model.updateMatrixWorld(true);
   const bbox = new THREE.Box3().setFromObject(model, true);
   const modelHeight = bbox.max.y - bbox.min.y;
   const scale = targetHeight / modelHeight;
+  const cx = (bbox.min.x + bbox.max.x) / 2;
+  const cz = (bbox.min.z + bbox.max.z) / 2;
+  let scaleXZ = scale;
+  if (Number.isFinite(maxRadius)) {
+    const reach = Math.hypot(Math.max(bbox.max.x - cx, cx - bbox.min.x), Math.max(bbox.max.z - cz, cz - bbox.min.z));
+    if (reach > 1e-6) scaleXZ = Math.min(scale, maxRadius / reach);
+  }
   const rig = new THREE.Group();
   rig.name = 'enemyRig';
   rig.rotation.y = Math.PI;
-  rig.scale.setScalar(scale);
-  rig.position.y = -bbox.min.y * scale;
+  rig.scale.set(scaleXZ, scale, scaleXZ);
+  // 转 π 之后模型坐标 (x, z) 变成 (-x, -z)：水平对齐时把包围盒中心挪到原点
+  rig.position.set(center ? cx * scaleXZ : 0, -bbox.min.y * scale, center ? cz * scaleXZ : 0);
   rig.add(model);
   const template = new THREE.Group();
   template.name = 'enemyTemplate';
   template.add(rig);
-  return { template, scale, modelHeight, bbox };
+  return { template, scale, scaleXZ, modelHeight, bbox };
+}
+
+/**
+ * 把一个按「米」建模的部件摆到模板里某根骨骼上，使它在模板空间里的位置正好是 worldPos
+ * （朝向保持模板空间的轴向）。骨骼处在缩放 100 倍的骨架里，直接加子节点会被放大 100 倍，
+ * 所以这里把缩放一起解出来。
+ * @param {THREE.Object3D} template
+ * @param {string} boneName
+ * @param {THREE.Object3D} object
+ * @param {THREE.Vector3} worldPos 模板空间里的目标位置
+ * @returns {boolean} 找不到骨骼时返回 false（部件不会被挂上去）
+ */
+function attachAtTemplatePosition(template, boneName, object, worldPos) {
+  template.updateMatrixWorld(true);
+  let bone = null;
+  template.traverse((o) => {
+    if (!bone && o.isBone && o.name === boneName) bone = o;
+  });
+  if (!bone) return false;
+  const desired = new THREE.Matrix4().makeTranslation(worldPos.x, worldPos.y, worldPos.z);
+  const local = new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(desired);
+  local.decompose(object.position, object.quaternion, object.scale);
+  bone.add(object);
+  return true;
 }
 
 /**
@@ -449,6 +512,106 @@ export function prepareEnemyModels({ assets, materials }) {
     };
   } else {
     warnings.push('滚雷模型 roller-spiky-ball.glb 加载失败');
+  }
+
+  // ── 盾卫 ──
+  if (assets.enemies && assets.enemies.guard) {
+    const gltf = assets.enemies.guard;
+    const spec = CONFIG.enemies.guard;
+    /**
+     * 水平方向收到能量盾弧面以内（留 0.1 米余量），竖直方向按高度 3 米缩放。
+     * 原始模型宽 1.43 / 高 0.89（宽高比 1.6:1）：等比缩到 3 米高会宽 4.8 米、前钳伸出盾面 0.9 米，
+     * 所以水平缩放单独压到 1.78 左右 —— 腿会被拉得更陡，体型读成一台高腿的重型机甲。
+     */
+    const { template, scale, scaleXZ, modelHeight, bbox } = normalize(gltf.scene, spec.height, {
+      maxRadius: spec.shieldRadius - 0.1,
+      center: true,
+    });
+    const mats = {
+      Main: materials.flat('enemy.guard.main', { color: ENEMY_COLORS.main, metalness: 0.74, roughness: 0.4 }),
+      Main2: materials.flat('enemy.guard.dark', { color: ENEMY_COLORS.dark, metalness: 0.7, roughness: 0.44 }),
+      Edge: materials.flat('enemy.guard.trim', { color: ENEMY_COLORS.trim, metalness: 0.78, roughness: 0.34 }),
+      Dark: materials.flat('enemy.guard.black', { color: ENEMY_COLORS.black, metalness: 0.62, roughness: 0.5 }),
+      Eye: materials.emissive(ENEMY_COLORS.glow, 3.4, {
+        color: 0x120500,
+        roughness: 0.4,
+        metalness: 0,
+        envMapIntensity: 0.1,
+      }),
+    };
+    /** 蓄力时眼睛更亮的一档 */
+    const eyeHot = materials.emissive(ENEMY_COLORS.glowHot, 8.5, {
+      color: 0x1a0800,
+      roughness: 0.4,
+      metalness: 0,
+      envMapIntensity: 0,
+    });
+    let eyeTris = 0;
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.frustumCulled = false;
+      const name = o.material && o.material.name;
+      if (name === 'Eye') {
+        o.userData.enemyEye = true;
+        eyeTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      }
+      if (mats[name]) o.material = mats[name];
+    });
+
+    // 背部散热口（弱点提示）：挂在 Body 骨骼上，跟着躯干一起动
+    const vent = createGuardVent(materials);
+    // 模型空间里的位置（正面 +Z）。.tmp/guard-vent-probe.mjs 量过：机体的椭球躯干中心在
+    // (y ≈ 0.54, z ≈ -0.16)、半轴 (y 0.31, z 0.22)，所以后背板在 z ≈ -0.38；
+    // 散热口的外壳厚 0.12 米，中心放在 z = -0.395：外半截凸出背板约 0.1 米，内半截埋进去
+    const VENT_MODEL = { x: 0, y: 0.52, z: -0.395 };
+    const cx = (bbox.min.x + bbox.max.x) / 2;
+    const cz = (bbox.min.z + bbox.max.z) / 2;
+    const ventPos = new THREE.Vector3(
+      scaleXZ * (cx - VENT_MODEL.x),
+      (VENT_MODEL.y - bbox.min.y) * scale,
+      scaleXZ * (cz - VENT_MODEL.z),
+    );
+    const ventAttached = attachAtTemplatePosition(template, 'Body', vent.group, ventPos);
+    if (!ventAttached) warnings.push('盾卫模型里找不到 Body 骨骼，背部散热口没有挂上');
+
+    const clips = new Map(gltf.animations.map((c) => [c.name, c]));
+    const natural = {
+      move: measureNaturalSpeed(gltf.scene, clips.get(ENEMY_ANIMATION_MAP.guard.move), ['Foot.L', 'Foot.R'], scaleXZ),
+      run: measureNaturalSpeed(gltf.scene, clips.get(ENEMY_ANIMATION_MAP.guard.run), ['Foot.L', 'Foot.R'], scaleXZ),
+    };
+    protos.guard = {
+      kind: 'guard',
+      template,
+      clips,
+      anim: ENEMY_ANIMATION_MAP.guard,
+      natural,
+      scale,
+      scaleXZ,
+      modelHeight,
+      eyeMaterialName: 'Eye',
+      eyeHot,
+      flash,
+      /** 蓄力时身体发红：实例会克隆一份自己的机身材质来改自发光 */
+      tintable: true,
+      info: {
+        file: 'robot-enemy-large.glb',
+        bones: countBones(gltf.scene),
+        clips: gltf.animations.map((c) => `${c.name}(${c.duration.toFixed(2)}s)`),
+        mapped: mappedReport(ENEMY_ANIMATION_MAP.guard, clips),
+        naturalSpeed: natural,
+        scale: Number(scale.toFixed(4)),
+        scaleXZ: Number(scaleXZ.toFixed(4)),
+        modelHeight: Number(modelHeight.toFixed(3)),
+        eyeTriangles: eyeTris,
+        width: Number(((bbox.max.x - bbox.min.x) * scaleXZ).toFixed(3)),
+        depth: Number(((bbox.max.z - bbox.min.z) * scaleXZ).toFixed(3)),
+        ventAttached,
+      },
+    };
+  } else {
+    warnings.push('盾卫模型 robot-enemy-large.glb 加载失败');
   }
 
   return { protos, warnings };

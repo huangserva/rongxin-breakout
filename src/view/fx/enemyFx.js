@@ -288,8 +288,9 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
     );
   }
 
-  /** 一串火花 */
+  /** 一串火花（cfg.color 可选：默认橙色） */
   function sparks(x, y, z, cfg, around, bias, speedBias = 0) {
+    const color = cfg.color || [1.7, 0.7, 0.18];
     for (let i = 0; i < cfg.count; i++) {
       randomDir(rand, _a, around, bias);
       const speed = cfg.speedMin + rand() * (cfg.speedMax - cfg.speedMin) + speedBias;
@@ -307,13 +308,21 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
         stretch: cfg.stretch,
         size: cfg.size * (0.8 + rand() * 0.7),
         life: cfg.lifeMin + rand() * (cfg.lifeMax - cfg.lifeMin),
-        r: 1.7,
-        g: 0.7,
-        b: 0.18,
+        r: color[0],
+        g: color[1],
+        b: color[2],
         alpha: 1,
         floorY: 0.01,
       });
     }
+  }
+
+  /** 按离相机的距离衰减的震屏 */
+  function shakeAt(x, z, distance, max) {
+    if (!cameraKick) return;
+    _cam.setFromMatrixPosition(camera.matrixWorld);
+    const dist = Math.hypot(_cam.x - x, _cam.z - z);
+    if (dist < distance) cameraKick.shake(max * (0.15 + 0.85 * (1 - dist / distance)));
   }
 
   /** 一团往上飘的烟 */
@@ -495,6 +504,10 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
    * 所以表现层要自己记着槽位，收到 ENEMY_STUN / DESTROY 时立刻收掉 ——
    * 否则被眩晕的炮手身上还挂着一条红激光，玩家会以为还要挨一枪。
    */
+  /** 波次开始时排队等待亮起的出生点光圈（按延迟依次出现） */
+  const pendingRings = [];
+  /** 盾卫冲撞时尘土的生成累加器（按时间而不是按帧补，帧率低时数量不变） */
+  let dustAcc = 0;
   const telegraphSlots = new Map();
 
   /** 立刻收掉某个敌人还在亮的预警线（被眩晕 / 被击杀时调用） */
@@ -813,11 +826,195 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
     lights.flash(x, y + 0.6, z, ex.light.color, ex.light.intensity, ex.light.duration, ex.light.distance);
 
     // 按距离衰减的震屏
-    if (cameraKick) {
-      const dist = Math.hypot(_cam.x - x, _cam.z - z);
-      if (dist < ex.shakeDistance) {
-        const k = 1 - dist / ex.shakeDistance;
-        cameraKick.shake(ex.shakeMax * (0.15 + 0.85 * k));
+    shakeAt(x, z, ex.shakeDistance, ex.shakeMax);
+  }
+
+  // ═════════════ 步骤 6：盾卫、波次出生点、爆裂弹头 ═════════════
+
+  /** 子弹 / 轨道炮被能量盾挡下：蓝白火花 + 一个小闪光（盾面涟漪由 enemyViews 负责） */
+  function onShieldBlock(ev) {
+    const cfg = FX.enemy.guard.block;
+    const p = ev.point;
+    _dir.set(ev.normal.x, ev.normal.y, ev.normal.z).normalize();
+    sparks(p.x, p.y, p.z, cfg.sparks, _dir, 1.2);
+    add.spawn({
+      cell: 'star',
+      x: p.x + _dir.x * 0.05,
+      y: p.y + _dir.y * 0.05,
+      z: p.z + _dir.z * 0.05,
+      size: cfg.flash.size,
+      sizeEnd: cfg.flash.size * 1.5,
+      life: cfg.flash.life,
+      r: cfg.flash.color[0],
+      g: cfg.flash.color[1],
+      b: cfg.flash.color[2],
+      alpha: 1,
+    });
+  }
+
+  /** 盾卫开始蓄力：脚下一圈红环（预警带与身体发红由 enemyViews 负责） */
+  function onGuardWindup(ev) {
+    rings.spawn(ev.x, ev.z, FX.enemy.guard.windup.ring);
+  }
+
+  /** 盾卫冲出去：脚下喷一串火花和尘土 */
+  function onGuardCharge(ev) {
+    const c = FX.enemy.guard.charge.start;
+    sparks(ev.x, 0.15, ev.z, c.sparks, UP, 0.4);
+    smoke(ev.x, 0.2, ev.z, c.dust, 0.5);
+  }
+
+  /** 盾卫撞墙：烟尘 + 碎屑 + 焦痕 + 强震屏 */
+  function onGuardWallHit(ev) {
+    const w = FX.enemy.guard.wallHit;
+    // 撞击点在盾卫身前一个身位
+    const x = ev.x + ev.dirX * 1.0;
+    const z = ev.z + ev.dirZ * 1.0;
+    const y = 1.0;
+    // 火花朝来的方向反弹
+    _dir.set(-ev.dirX, 0, -ev.dirZ);
+    sparks(x, y, z, w.sparks, _dir, 0.9);
+    debris(x, y, z, w.debris, w.debris.count);
+    smoke(x, 0.5, z, w.smoke, 0.8);
+    scorch(x, z, w.scorch);
+    lights.flash(x, y + 0.5, z, w.light.color, w.light.intensity, w.light.duration, w.light.distance);
+    shakeAt(x, z, w.shakeDistance, w.shakeMax);
+  }
+
+  /** 盾卫撞到玩家：一串火花，撞实了再震一下屏 */
+  function onGuardPlayerHit(ev, state) {
+    const c = FX.enemy.guard.playerHit;
+    const p = state && state.player;
+    const x = p ? p.x : ev.x;
+    const z = p ? p.z : ev.z;
+    _dir.set(-ev.dirX, 0, -ev.dirZ);
+    sparks(x, 1.0, z, c.sparks, _dir, 0.6);
+    if (!ev.blocked) shakeAt(x, z, c.shakeDistance, c.shakeMax);
+  }
+
+  /** 爆裂弹头（升级）击杀后的小爆炸 */
+  function onWarheadBlast(ev) {
+    const w = FX.enemy.warhead;
+    const { x, y, z } = ev;
+    add.spawn({
+      cell: 'star',
+      x,
+      y,
+      z,
+      size: w.core.size,
+      sizeEnd: w.core.sizeEnd,
+      life: w.core.life,
+      r: w.core.color[0],
+      g: w.core.color[1],
+      b: w.core.color[2],
+      alpha: 1,
+    });
+    const fb = w.fireball;
+    for (let layer = 0; layer < fb.layers; layer++) {
+      const k = fb.layers > 1 ? layer / (fb.layers - 1) : 0;
+      for (let i = 0; i < fb.perLayer; i++) {
+        randomDir(rand, _a, UP, 0.35);
+        const off = 0.15 + layer * 0.3;
+        const size = fb.sizeMin + (fb.sizeMax - fb.sizeMin) * k * (0.75 + rand() * 0.5);
+        add.spawn({
+          cell: 'fire',
+          x: x + _a.x * off,
+          y: Math.max(0.2, y + _a.y * off * 0.7),
+          z: z + _a.z * off,
+          vx: _a.x * (1.2 + layer),
+          vy: Math.abs(_a.y) * (1.0 + layer) + 0.5,
+          vz: _a.z * (1.2 + layer),
+          drag: 2.4,
+          size,
+          sizeEnd: size * fb.sizeEndFactor,
+          life: fb.lifeMin + rand() * (fb.lifeMax - fb.lifeMin) + layer * 0.06,
+          r: fb.colorHot[0] + (fb.color[0] - fb.colorHot[0]) * k,
+          g: fb.colorHot[1] + (fb.color[1] - fb.colorHot[1]) * k,
+          b: fb.colorHot[2] + (fb.color[2] - fb.colorHot[2]) * k,
+          alpha: 0.85,
+          rot: rand() * 6.28,
+          rotSpeed: (rand() * 2 - 1) * 2,
+          fadeOutPow: 1.5,
+        });
+      }
+    }
+    rings.spawn(x, z, w.ring);
+    sparks(x, y, z, w.sparks, UP, 0.45);
+    smoke(x, y + 0.2, z, w.smoke, 0.4);
+    scorch(x, z, w.scorch);
+    lights.flash(x, y + 0.4, z, w.light.color, w.light.intensity, w.light.duration, w.light.distance);
+    shakeAt(x, z, w.shakeDistance, w.shakeMax);
+  }
+
+  /** 波次开始：这一波的出生点排进队列，依次亮起橙色光圈 */
+  function onWaveStart(ev) {
+    const cfg = FX.enemy.wavePoint;
+    const points = ev.points || [];
+    for (let i = 0; i < points.length; i++) {
+      pendingRings.push({ x: points[i].x, z: points[i].z, delay: i * cfg.stagger });
+    }
+  }
+
+  /** 盾卫冲撞中：脚下每帧补火花与尘土，叠起来就是一条拖尾 */
+  function chargeTrail(state, lerp, dt) {
+    const c = FX.enemy.guard.charge;
+    const entities = state.entities || [];
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.kind !== 'guard' || e.dead || !e.ai || e.ai.state !== 'charge') continue;
+      const gx = e.prevX + (e.x - e.prevX) * lerp;
+      const gz = e.prevZ + (e.z - e.prevZ) * lerp;
+      const fx = e.ai.aimDirX || 0;
+      const fz = e.ai.aimDirZ || 0;
+      // 右向量 = (-fz, fx)：两只脚一左一右
+      for (let k = 0; k < c.sparks.count; k++) {
+        const side = (k % 2 === 0 ? 1 : -1) * (0.35 + rand() * 0.6);
+        const back = 0.5 + rand() * 0.7;
+        add.spawn({
+          mode: 'velocity',
+          cell: ['spark05', 'spark07'][(rand() * 2) | 0],
+          x: gx - fx * back - fz * side,
+          y: 0.05 + rand() * 0.12,
+          z: gz - fz * back + fx * side,
+          vx: -fx * (2 + rand() * 4) + (rand() - 0.5) * 2.4,
+          vy: 1.2 + rand() * 3.2,
+          vz: -fz * (2 + rand() * 4) + (rand() - 0.5) * 2.4,
+          gravity: 9,
+          drag: 1.3,
+          stretch: c.sparks.stretch,
+          size: c.sparks.size * (0.8 + rand() * 0.6),
+          life: c.sparks.lifeMin + rand() * (c.sparks.lifeMax - c.sparks.lifeMin),
+          r: 1.7,
+          g: 0.72,
+          b: 0.18,
+          alpha: 1,
+          floorY: 0.01,
+        });
+      }
+      dustAcc += dt * c.dustRate;
+      while (dustAcc >= 1) {
+        dustAcc -= 1;
+        const side = (rand() - 0.5) * 1.6;
+        alpha.spawn({
+          cell: rand() < 0.5 ? 'smoke03' : 'smoke06',
+          x: gx - fx * 0.9 - fz * side,
+          y: 0.25,
+          z: gz - fz * 0.9 + fx * side,
+          vx: -fx * 1.6,
+          vy: 0.7,
+          vz: -fz * 1.6,
+          drag: 1.5,
+          size: c.dust.size * (0.8 + rand() * 0.5),
+          sizeEnd: c.dust.sizeEnd * (0.8 + rand() * 0.5),
+          life: c.dust.lifeMin + rand() * (c.dust.lifeMax - c.dust.lifeMin),
+          r: 0.4,
+          g: 0.38,
+          b: 0.38,
+          alpha: c.dust.alpha,
+          fadeIn: 0.1,
+          rot: rand() * 6.28,
+          rotSpeed: (rand() * 2 - 1) * 0.9,
+        });
       }
     }
   }
@@ -901,6 +1098,27 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
             // 死掉的炮手不该还挂着预警线
             cancelTelegraph(ev.entityId);
             break;
+          case EVENT.SHIELD_BLOCK:
+            onShieldBlock(ev);
+            break;
+          case EVENT.GUARD_WINDUP:
+            onGuardWindup(ev);
+            break;
+          case EVENT.GUARD_CHARGE:
+            onGuardCharge(ev);
+            break;
+          case EVENT.GUARD_WALL_HIT:
+            onGuardWallHit(ev);
+            break;
+          case EVENT.GUARD_PLAYER_HIT:
+            onGuardPlayerHit(ev, state);
+            break;
+          case EVENT.WARHEAD_BLAST:
+            onWarheadBlast(ev);
+            break;
+          case EVENT.WAVE_START:
+            onWaveStart(ev);
+            break;
           default:
             break;
         }
@@ -913,6 +1131,17 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
      * @param {number} lerp 两个逻辑步之间的插值系数
      */
     update(dt, state, lerp = 1) {
+      // 波次开始时排队的出生点光圈：到点就亮
+      for (let i = pendingRings.length - 1; i >= 0; i--) {
+        const p = pendingRings[i];
+        p.delay -= dt;
+        if (p.delay <= 0) {
+          rings.spawn(p.x, p.z, FX.enemy.wavePoint.ring);
+          pendingRings.splice(i, 1);
+        }
+      }
+      // 盾卫冲撞：脚下火花与尘土拖尾
+      if (state) chargeTrail(state, lerp, dt);
       rings.update(dt);
       add.update(dt, camera);
       alpha.update(dt, camera);
@@ -1028,6 +1257,8 @@ export function createEnemyFx({ scene, camera, atlas, materials, level, cameraKi
       lights.clear();
       boltSlots.clear();
       telegraphSlots.clear();
+      pendingRings.length = 0;
+      dustAcc = 0;
       cores.count = 0;
       cores.visible = false;
       for (const light of boltLights) light.intensity = 0;
