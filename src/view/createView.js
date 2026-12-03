@@ -125,6 +125,7 @@ export async function createView(canvas, level, options = {}) {
       render(state, alpha, dt = 0) {
         resetRenderStats(renderer);
         applyCamera(state, alpha);
+        options.cameraDirector?.apply(camera, state, alpha, dt);
         playerView.update(state, alpha, dt);
         sun.position.set(
           playerView.group.position.x + sunOffset.x,
@@ -136,8 +137,9 @@ export async function createView(canvas, level, options = {}) {
         renderer.render(scene, camera);
       },
 
-      resize(width, height) {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      // [mobile-prep] 白盒调试也沿用移动端的像素比预算。
+      resize(width, height, pixelRatioMax = Infinity, resolutionScale = 1) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, pixelRatioMax) * resolutionScale);
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
@@ -272,7 +274,10 @@ export async function createView(canvas, level, options = {}) {
   report.enemies = Object.fromEntries(
     Object.entries(enemyModels.protos).map(([kind, proto]) => [kind, proto.info]),
   );
-  const enemyViews = createEnemyViews({ scene, protos: enemyModels.protos });
+  // [mobile-prep] 录制时可隐藏敌人头顶血条。
+  const enemyViews = createEnemyViews({
+    scene, protos: enemyModels.protos, showHealthBars: !options.hideHealthBars,
+  });
   const enemyFx = createEnemyFx({
     scene,
     camera,
@@ -375,6 +380,8 @@ export async function createView(canvas, level, options = {}) {
   const shadowFocus = new THREE.Vector3(Infinity, 0, Infinity);
   let redAlert = false;
   let pixelRatio = 1;
+  let pixelRatioLimit = Infinity;
+  let renderScale = 1;
   /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
   let currentZone = { id: 'A', kind: 'zone' };
 
@@ -397,10 +404,12 @@ export async function createView(canvas, level, options = {}) {
       passStats.scene.triangles = 0;
 
       applyCamera(state, alpha);
+      // [mobile-prep] 演示机位只覆盖表现相机，保留逻辑层的准星和弹道。
+      options.cameraDirector?.apply(camera, state, alpha, dt);
       // 镜头后坐叠在逻辑相机之上（必须在 lookAt 之后），之后立刻更新矩阵：
       // 粒子系统要读相机的右 / 上向量来面向镜头
       cameraKick.update(dt);
-      if (shakeScale > 0) cameraKick.apply(camera, shakeScale); // [ui-audio]
+      if (!options.cameraDirector && shakeScale > 0) cameraKick.apply(camera, shakeScale);
       camera.updateMatrixWorld();
 
       playerView.update(state, alpha, dt);
@@ -463,8 +472,11 @@ export async function createView(canvas, level, options = {}) {
       post.render(dt);
     },
 
-    resize(width, height) {
-      pixelRatio = Math.min(window.devicePixelRatio || 1, quality.pixelRatioMax);
+    // [mobile-prep] 分辨率独立于画质档位，可连续缩放。
+    resize(width, height, pixelRatioMax = pixelRatioLimit, resolutionScale = renderScale) {
+      pixelRatioLimit = pixelRatioMax;
+      renderScale = resolutionScale;
+      pixelRatio = Math.min(window.devicePixelRatio || 1, quality.pixelRatioMax, pixelRatioMax) * resolutionScale;
       viewportHeight = height;
       viewportWidth = width; // [ui-audio]
       renderer.setPixelRatio(pixelRatio);
@@ -506,6 +518,12 @@ export async function createView(canvas, level, options = {}) {
 
     setShakeScale(value) { shakeScale = value; }, // [ui-audio]
     celebrate() { cameraKick.shake(0.82); },
+
+    // [mobile-prep] WebGL 恢复后重新生成只存在于 GPU 的环境贴图。
+    restoreContext() {
+      environment.restoreContext();
+      shadowDirty = true;
+    },
 
     /** 闸门状态变化时同步显示 */
     setGate(id, open) {

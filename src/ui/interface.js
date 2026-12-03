@@ -12,6 +12,11 @@ const controlList = [
   ['空格 / 左 Shift', '闪避'], ['R', '更换弹匣'], ['1 / 2 / 3 / 滚轮', '切换武器'],
   ['按住 Q，松开投出', '脉冲雷'], ['Esc', '暂停'],
 ];
+const touchControlList = [
+  ['左侧摇杆', '移动'], ['右侧拖动', '转动视角'], ['开火 / 瞄准', '射击 / 精确瞄准'],
+  ['闪避', '冲刺'], ['换弹', '更换弹匣'], ['换枪', '切换武器'],
+  ['按住投雷，松开投出', '脉冲雷'], ['暂停', '打开暂停界面'],
+];
 const descriptions = {
   patrol: '敌人生命 85%，伤害 70%',
   standard: '敌人生命与伤害均为 100%',
@@ -25,7 +30,7 @@ const fieldGroups = [
   ['画面与操控', [
     ['quality', '画质', [['high', '高'], ['mid', '中'], ['low', '低']]],
     ['fov', '视野', 60, 90, 1], ['shake', '镜头震动', 0, 1, 0.01],
-    ['sensitivity', '鼠标灵敏度', 0.25, 2.5, 0.05],
+    ['sensitivity', '视角灵敏度', 0.25, 2.5, 0.05],
     ['invertY', '反转垂直视角'], ['damageNumbers', '显示伤害数字'],
   ]],
 ];
@@ -59,7 +64,7 @@ function settingField([key, label, min, max, step], settings) {
   return `<label class="rx-field"><span>${label}</span>${control}</label>`;
 }
 
-export function createInterface({ settings, records, action, onSetting, sound }) {
+export function createInterface({ settings, records, action, onSetting, sound, touch }) {
   const layer = document.createElement('div');
   layer.id = 'rx-ui';
   layer.className = 'rx-screen';
@@ -150,10 +155,10 @@ export function createInterface({ settings, records, action, onSetting, sound })
     if (subpage === 'settings') return shell('设置', `<div class="rx-settings">
       ${fieldGroups.map(([name, fields]) => `<fieldset><legend>${name}</legend>
         ${fields.map((field) => settingField(field, settings)).join('')}</fieldset>`).join('')}
-      </div><div class="rx-actions">${button('back', '返回')}${button('controls', '查看按键说明')}
+      </div><div class="rx-actions">${button('back', '返回')}${button('controls', '查看操作说明')}
       ${button('reset-tutorial', '重置操作引导')}</div><p class="rx-status" role="status" hidden></p>`, true);
     if (subpage === 'controls') return shell('操作说明',
-      `<dl class="rx-controls">${controlList.map(([key, label]) =>
+      `<dl class="rx-controls">${(touch ? touchControlList : controlList).map(([key, label]) =>
         `<div><dt>${label}</dt><dd>${key}</dd></div>`).join('')}</dl><div class="rx-actions">${button('back', '返回')}</div>`);
     if (subpage === 'credits') {
       const sources = [...credits.matchAll(/^## \d+\. (.+)$/gm)].map((match) => match[1]);
@@ -246,7 +251,7 @@ export function createInterface({ settings, records, action, onSetting, sound })
     setClean(value) { clean = value; render(); },
     announce(message) {
       status = message;
-      const line = layer.querySelector('.rx-status');
+      const line = layer.querySelector('[role=status]');
       if (line) { line.hidden = !message; text(line, message); }
     },
     progress(done, total) {

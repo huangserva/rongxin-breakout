@@ -8,7 +8,12 @@ const lessons = [
   { label: '按住 Q 预瞄，松开投出脉冲雷', test: (event) => event.type === EVENT.GRENADE_THROW },
 ];
 
-export function createTutorial() {
+const touchLabels = [
+  '拖动左半屏的摇杆移动机体', '点按「开火」攻击，右半屏可拖动瞄准', '点按「闪避」',
+  '点按「换枪」切换武器', '按住「投雷」预瞄，松开投出脉冲雷',
+];
+
+export function createTutorial(touch = false) {
   let startedAt = 0;
   let lessonAt = 0;
   let distance = 0;
@@ -34,6 +39,6 @@ export function createTutorial() {
       return index === lessons.length;
     },
     get active() { return index < lessons.length; },
-    get label() { return lessons[index]?.label ?? ''; },
+    get label() { return (touch ? touchLabels[index] : lessons[index]?.label) ?? ''; },
   };
 }

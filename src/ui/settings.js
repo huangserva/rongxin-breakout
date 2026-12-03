@@ -18,9 +18,9 @@ function write(key, value) {
   catch { /* 存储不可用时，当前会话内仍可调整。 */ }
 }
 
-export function loadSettings() {
+export function loadSettings(defaultQuality = DEFAULTS.quality) {
   const data = read(SETTINGS_KEY);
-  const result = { ...DEFAULTS };
+  const result = { ...DEFAULTS, quality: defaultQuality };
   for (const key of ['invertY', 'damageNumbers', 'tutorialSeen']) {
     if (typeof data[key] === 'boolean') result[key] = data[key];
   }
@@ -30,7 +30,7 @@ export function loadSettings() {
     if (Number.isFinite(data[key])) result[key] = Math.min(max, Math.max(min, data[key]));
   }
   if (['low', 'mid', 'high'].includes(data.quality)) result.quality = data.quality;
-  if (Object.hasOwn(DIFFICULTIES, data.difficulty)) result.difficulty = data.difficulty;
+  if (Object.prototype.hasOwnProperty.call(DIFFICULTIES, data.difficulty)) result.difficulty = data.difficulty;
   return result;
 }
 

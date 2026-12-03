@@ -1,0 +1,6 @@
+{
+  "appId": "com.m78.rongxin",
+  "appName": "熔芯突围",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#05070a" }
+}

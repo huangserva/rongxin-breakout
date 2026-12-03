@@ -3,7 +3,7 @@ import { ShaderChunk } from 'three';
 // 点缀灯和闪光灯必须保留固定池大小。提前跳过零强度或范围外的光源，
 // 让无效光源避开距离衰减、BRDF 与骨骼网格同样使用的 PBR 计算。
 const localVector = /vec3 lVector = (pointLight|spotLight)\.position - geometryPosition;/g;
-const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+const direct = /RE_Direct\( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight \);/g;
 
 const localParameters = ShaderChunk.lights_pars_begin.replace(localVector, (line, name) => `${line}
   float localDistanceSq = dot(lVector, lVector);
@@ -17,7 +17,7 @@ const localParameters = ShaderChunk.lights_pars_begin.replace(localVector, (line
 `);
 
 let loopIndex = 0;
-const lightLoops = ShaderChunk.lights_fragment_begin.replaceAll(direct, (line) =>
+const lightLoops = ShaderChunk.lights_fragment_begin.replace(direct, (line) =>
   loopIndex++ < 2 ? `if (directLight.visible) { ${line} }` : line,
 );
 

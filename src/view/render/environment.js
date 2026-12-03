@@ -45,23 +45,33 @@ function tintEquirect(source, tint) {
  * @param {object} options.assets loadAssets 的结果
  */
 export function createEnvironment({ renderer, scene, assets }) {
-  // ── 各区域的 PMREM 环境贴图 ──
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  /** @type {Record<string, THREE.Texture>} 以 HDRI 名为键 */
-  const envs = {};
+  // [mobile-prep] 保留源 HDR，WebGL 恢复时重新生成 PMREM 渲染目标。
+  let envs = {};
   const failures = [];
-  for (const [id, tuning] of Object.entries(ZONE_TUNING)) {
-    const source = assets.hdri && assets.hdri[tuning.env];
-    if (!source) {
-      failures.push(`区域 ${id} 的 HDRI「${tuning.env}」没有加载成功`);
-      continue;
+
+  function rebuildMaps() {
+    for (const target of Object.values(envs)) target.dispose();
+    envs = {};
+    failures.length = 0;
+    if (!renderer.extensions.has('EXT_color_buffer_float') &&
+        !renderer.extensions.has('EXT_color_buffer_half_float')) {
+      failures.push('无法写入半浮点颜色缓冲，环境光使用半球光');
+      return;
     }
-    const tinted = tintEquirect(source, tuning.envTint);
-    const rt = pmrem.fromEquirectangular(tinted);
-    envs[tuning.env] = rt.texture;
-    tinted.dispose();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    for (const [id, tuning] of Object.entries(ZONE_TUNING)) {
+      const source = assets.hdri && assets.hdri[tuning.env];
+      if (!source) {
+        failures.push(`区域 ${id} 的 HDRI「${tuning.env}」没有加载成功`);
+        continue;
+      }
+      const tinted = tintEquirect(source, tuning.envTint);
+      envs[tuning.env] = pmrem.fromEquirectangular(tinted);
+      tinted.dispose();
+    }
+    pmrem.dispose();
   }
-  pmrem.dispose();
+  rebuildMaps();
 
   // 环境贴图缺失时的兜底：半球光
   const fallback = new THREE.HemisphereLight(0x9fb4c8, 0x20242b, 0.6);
@@ -119,7 +129,7 @@ export function createEnvironment({ renderer, scene, assets }) {
 
   function apply(state, dip) {
     const env = envs[t < 0.5 ? from.env : to.env] || envs[to.env] || envs[from.env];
-    if (env) scene.environment = env;
+    scene.environment = env?.texture ?? null;
     scene.environmentIntensity = state.envIntensity * dip;
     fallback.visible = !env;
     fog.color.setRGB(state.fogColor[0], state.fogColor[1], state.fogColor[2]);
@@ -173,11 +183,14 @@ export function createEnvironment({ renderer, scene, assets }) {
       sky.position.copy(cameraPosition);
     },
 
+    // [mobile-prep]
+    restoreContext: rebuildMaps,
+
     dispose() {
       scene.remove(sky, fallback);
       sky.geometry.dispose();
       sky.material.dispose();
-      for (const tex of Object.values(envs)) tex.dispose();
+      for (const target of Object.values(envs)) target.dispose();
       scene.environment = null;
       scene.fog = null;
     },

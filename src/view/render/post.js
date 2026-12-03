@@ -167,12 +167,15 @@ const GradeShader = {
 export function createPost({ renderer, scene, camera, quality }) {
   const size = renderer.getSize(new THREE.Vector2());
   const pixelRatio = renderer.getPixelRatio();
+  // [mobile-prep] 部分移动 GPU 只能写入 8 位颜色缓冲。
+  const floatColor = renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float');
 
   const target = new THREE.WebGLRenderTarget(
     Math.max(1, Math.floor(size.x * pixelRatio)),
     Math.max(1, Math.floor(size.y * pixelRatio)),
     {
-      type: THREE.HalfFloatType,
+      type: floatColor ? THREE.HalfFloatType : THREE.UnsignedByteType,
       samples: quality.msaaSamples || 0,
       depthBuffer: true,
     },
@@ -186,7 +189,7 @@ export function createPost({ renderer, scene, camera, quality }) {
   composer.addPass(renderPass);
 
   let bloom = null;
-  if (quality.bloom) {
+  if (quality.bloom && floatColor) {
     bloom = new UnrealBloomPass(
       new THREE.Vector2(size.x, size.y),
       quality.bloom.strength,

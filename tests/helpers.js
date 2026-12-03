@@ -6,7 +6,9 @@
 import { FIXED_DT, CONFIG } from '../src/sim/config.js';
 import { createRng } from '../src/sim/rng.js';
 import { circleHitsAny } from '../src/sim/collision.js';
-import { aimDirection } from '../src/sim/camera.js';
+// [mobile-prep] 演示机器人与测试共用输入方向和越肩瞄准算法。
+import { aimAtPoint, moveToward } from '../src/input/aimMath.js';
+export { moveToward };
 
 /** 一份「什么都不按」的输入 */
 export function idle(extra = {}) {
@@ -33,19 +35,6 @@ export function run(game, seconds, input, onStep) {
     if (onStep) onStep(i, game.getState());
   }
   return game.getState();
-}
-
-/**
- * 把「朝世界方向 (dx, dz) 走」换算成 moveX / moveZ。
- * 输入层的 WASD 是相对相机朝向的，所以要给定 aimYaw 才能换算。
- */
-export function moveToward(dx, dz, aimYaw = 0) {
-  const len = Math.hypot(dx, dz) || 1;
-  const wx = dx / len;
-  const wz = dz / len;
-  const s = Math.sin(aimYaw);
-  const c = Math.cos(aimYaw);
-  return { moveX: c * wx - s * wz, moveZ: -s * wx - c * wz };
 }
 
 /** 朝世界方向 (dx, dz) 走的完整输入 */
@@ -173,49 +162,8 @@ export function assertClean(assert, game, label) {
  * @returns {{aimYaw: number, aimPitch: number}} 可以直接塞进输入
  */
 export function aimAt(game, tx, ty, tz, iterations = 12) {
-  const cam = CONFIG.camera;
-  const ads = CONFIG.weapon.ads;
-  const p = game.getState().player;
-  const k = p.aimBlend;
-  const back = cam.back + (ads.back - cam.back) * k;
-  const right = cam.right + (ads.right - cam.right) * k;
-  const up = cam.up + (ads.up - cam.up) * k;
-  const L = cam.lookAhead + back;
-  const A = Math.hypot(L, right);
-
-  // 先用「从角色身体指向目标」的方向做初值
-  let yaw = Math.atan2(-(tx - p.x), -(tz - p.z));
-  let pitch = Math.atan2(ty - up, Math.hypot(tx - p.x, tz - p.z));
-
-  for (let i = 0; i < iterations; i++) {
-    const dir = aimDirection(yaw, pitch);
-    const rx = Math.cos(yaw);
-    const rz = -Math.sin(yaw);
-    const cx = p.x - dir.x * back + rx * right;
-    const cy = up - dir.y * back;
-    const cz = p.z - dir.z * back + rz * right;
-
-    let ux = tx - cx;
-    let uy = ty - cy;
-    let uz = tz - cz;
-    const ulen = Math.hypot(ux, uy, uz);
-    if (ulen < 1e-9) break;
-    ux /= ulen;
-    uy /= ulen;
-    uz /= ulen;
-
-    // 解析解：见上面注释里的方程组
-    const sinPitch = Math.max(-1, Math.min(1, (uy * A) / L));
-    const cp = Math.sqrt(Math.max(0, 1 - sinPitch * sinPitch));
-    const det = cp * cp * L * L + right * right;
-    if (det < 1e-9) break;
-    const s = (A * (-ux * cp * L + right * uz)) / det;
-    const c = (A * (-cp * L * uz - right * ux)) / det;
-    yaw = Math.atan2(s, c);
-    pitch = Math.asin(sinPitch);
-  }
-
-  return { aimYaw: yaw, aimPitch: pitch };
+  // [mobile-prep] 使用演示机器人采用的同一套瞄准算法。
+  return aimAtPoint(game.getState().player, tx, ty, tz, 16 / 9, iterations);
 }
 
 /** 把某个实体摆到指定位置并冻结（测试用） */

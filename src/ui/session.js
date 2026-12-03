@@ -8,11 +8,11 @@ import { loadRecords, saveRecords, saveSettings } from './settings.js';
 
 const supplies = { repair: '已拾取维修组件', shield: '已拾取护盾组件', charge: '已拾取充能组件' };
 
-export function createSession({ canvas, input, settings, getGame, newRun, onSettings, resetFrame, sound, direct, scripted }) {
+export function createSession({ canvas, input, settings, getGame, newRun, onSettings, resetFrame, sound, direct, scripted, touch, autoplay }) {
   const stats = createRunStats();
-  const tutorial = createTutorial();
+  const tutorial = createTutorial(touch);
   const cinematic = createCinematic();
-  const records = loadRecords();
+  const records = autoplay ? {} : loadRecords();
   let pending = null;
   let result;
   let lastZone;
@@ -68,7 +68,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
 
   function requestPlay(action) {
     if (pending) return;
-    if (scripted || document.pointerLockElement === canvas) {
+    if (scripted || touch || autoplay || document.pointerLockElement === canvas) {
       begin(action);
       return;
     }
@@ -83,7 +83,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
   }
 
   const ui = createInterface({
-    settings, records, sound,
+    settings, records, sound, touch,
     onSetting,
     action(action) {
       if (action === 'menu') {
@@ -98,7 +98,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
 
   function pause() {
     pending = null;
-    if (!scripted && flow.state === 'playing') flow.move('paused');
+    return !scripted && !autoplay && flow.move('paused');
   }
 
   document.addEventListener('pointerlockchange', () => {
@@ -121,7 +121,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     if (event.code === 'KeyR' && !event.repeat && flow.state === 'death') requestPlay('retry');
   });
   canvas.addEventListener('click', () => {
-    if (flow.state === 'playing' && !scripted && !input.isLocked()) requestPlay('resume');
+    if (flow.state === 'playing' && !scripted && !touch && !autoplay && !input.isLocked()) requestPlay('resume');
   });
 
   function onRunEnd(outcome, overrides = {}) {
@@ -145,6 +145,8 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     flow,
     ui,
     ready() { flow.move(direct || scripted ? 'playing' : 'menu'); },
+    pause,
+    retry() { requestPlay('retry'); },
     step(dt, packet) { return flow.step(getGame(), dt, packet); },
     presentation(state, dt, aspect, menuState) {
       const mode = flow.state;

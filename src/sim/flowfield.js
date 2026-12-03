@@ -23,7 +23,7 @@ const DZ = [0, 0, 1, -1, 1, -1, 1, -1];
 /** 敌人低于这个高度时，低于它的碰撞体挡不住它 */
 const MIN_ENEMY_HEIGHT = 0.8;
 
-export function createFlowField(level) {
+export function createFlowField(level, { boundaryMargin = -CONFIG.enemy.navInflate } = {}) {
   const cell = CONFIG.flow.cell;
   const inflate = CONFIG.enemy.navInflate;
   const bounds = level.bounds;
@@ -108,7 +108,7 @@ export function createFlowField(level) {
       const cz = bounds.minZ + (iz + 0.5) * cell;
       for (let ix = 0; ix < cols; ix++) {
         const cx = bounds.minX + (ix + 0.5) * cell;
-        if (!isInsideMap(level, cx, cz, -inflate)) blocked[iz * cols + ix] = 1;
+        if (!isInsideMap(level, cx, cz, boundaryMargin)) blocked[iz * cols + ix] = 1;
       }
     }
 

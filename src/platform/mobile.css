@@ -1,0 +1,198 @@
+.mobile-game,
+.mobile-game #game {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+.mobile-game {
+  --mobile-left: max(12px, env(safe-area-inset-left, 0px));
+  --mobile-right: max(12px, env(safe-area-inset-right, 0px));
+  --mobile-top: max(10px, env(safe-area-inset-top, 0px));
+  --mobile-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+}
+
+.mobile-controls button,
+.mobile-overlay button,
+.mobile-pause,
+.mobile-exit button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  appearance: none;
+  border: 1px solid rgba(99, 223, 239, 0.55);
+  border-radius: 8px 3px 8px 3px;
+  background: rgba(8, 20, 28, 0.52);
+  color: #e8fbff;
+  font: 600 14px system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-controls button.pressed,
+.mobile-overlay button:active,
+.mobile-pause:active,
+.mobile-exit button:active {
+  background: rgba(29, 128, 147, 0.72);
+  box-shadow: 0 0 14px rgba(94, 233, 249, 0.48);
+}
+
+.mobile-actions {
+  position: absolute;
+  right: var(--mobile-right);
+  bottom: var(--mobile-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(49px, auto));
+  align-items: end;
+  gap: 8px;
+}
+
+.mobile-controls [data-action="fire"] {
+  grid-column: 3;
+  grid-row: 2;
+  min-height: 64px;
+  font-size: 17px;
+}
+
+.mobile-stick {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(99, 223, 239, 0.45);
+  border-radius: 50%;
+  background: rgba(8, 20, 28, 0.3);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.mobile-stick i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(99, 223, 239, 0.8);
+  background: rgba(29, 128, 147, 0.52);
+}
+
+.mobile-game #hud-vitals,
+.mobile-game #hud-dodge {
+  left: var(--mobile-left);
+  bottom: auto;
+}
+
+.mobile-game #hud-vitals {
+  top: var(--mobile-top);
+  width: min(178px, 33vw);
+}
+
+.mobile-game #hud-dodge {
+  top: calc(var(--mobile-top) + 68px);
+}
+
+.mobile-game #hud-weapon {
+  top: calc(var(--mobile-top) + 50px);
+  right: var(--mobile-right);
+  bottom: auto;
+  min-width: 84px;
+  padding: 4px 9px;
+}
+
+.mobile-game #hud {
+  top: auto;
+  bottom: var(--mobile-bottom);
+  left: var(--mobile-left);
+}
+
+.mobile-pause {
+  position: fixed;
+  z-index: 14;
+  top: var(--mobile-top);
+  right: var(--mobile-right);
+}
+
+.mobile-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 7, 10, 0.76);
+  touch-action: none;
+}
+
+.mobile-panel {
+  padding: 18px 28px 22px;
+  border: 1px solid rgba(99, 223, 239, 0.5);
+  border-radius: 12px 4px 12px 4px;
+  background: #0b1720;
+  text-align: center;
+}
+
+.mobile-panel h1 { margin: 0 0 14px; font-size: 23px; }
+
+.mobile-overlay[hidden],
+.mobile-stick[hidden],
+.mobile-controls[hidden],
+.mobile-pause[hidden],
+.mobile-overlay button[hidden] { display: none; }
+
+.record-clean #hud,
+.record-clean #crosshair,
+.record-clean #hud-damage,
+.record-clean #hud-weapon,
+.record-clean #hud-vitals,
+.record-clean #hud-dodge,
+.record-clean #hud-arcs,
+.record-clean #hud-dead,
+.record-clean .mobile-controls,
+.record-clean .mobile-pause,
+.record-clean.record-demo #rx-ui[data-mode="death"],
+.record-minimal .rx-overlay,
+.record-minimal #hud-weapon .skill,
+.record-minimal #hud,
+.record-minimal #crosshair,
+.record-minimal #hud-damage,
+.record-minimal #hud-dodge,
+.record-minimal #hud-arcs,
+.record-minimal #hud-dead {
+  display: none !important;
+}
+
+.record-letterbox::before,
+.record-letterbox::after {
+  content: "";
+  position: fixed;
+  z-index: 15;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #000;
+  pointer-events: none;
+}
+
+.record-letterbox::before { top: 0; }
+.record-letterbox::after { bottom: 0; }
+
+.mobile-exit {
+  color: #e8fbff;
+  background: #0b1720;
+  border: 1px solid #438491;
+  padding: 18px 28px 22px;
+  text-align: center;
+}
+
+.mobile-exit::backdrop { background: #05070bc2; }
+
+.mobile-game .rx-screen {
+  padding-left: max(4vw, var(--mobile-left));
+  padding-right: max(4vw, var(--mobile-right));
+  padding-top: var(--mobile-top);
+  padding-bottom: var(--mobile-bottom);
+}

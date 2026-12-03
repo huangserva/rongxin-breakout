@@ -42,8 +42,9 @@ function el(tag, className, parent) {
  * @param {HTMLElement} [options.vitals] 护盾 / 生命条根节点
  * @param {HTMLElement} [options.arcs] 受伤方向弧根节点
  * @param {HTMLElement} [options.dead] 机体损毁提示根节点
+ * @param {boolean} [options.touch] 使用触控提示
  */
-export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead }) {
+export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead, touch }) {
   // ── 准星 ──
   crosshair.textContent = '';
   const lines = ['t', 'r', 'b', 'l'].map((dir) => el('i', `ch ch-${dir}`, crosshair));
@@ -63,7 +64,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
   const skill = el('div', 'skill', weapon);
   const skillRing = el('div', 'ring', skill);
   const skillKey = el('span', 'key', skill);
-  skillKey.textContent = 'Q';
+  skillKey.textContent = touch ? '雷' : 'Q';
   const skillLabel = el('span', 'label', skill);
   skillLabel.textContent = '脉冲雷';
   let skillShown = -1;

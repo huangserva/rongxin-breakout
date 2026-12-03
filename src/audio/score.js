@@ -101,7 +101,7 @@ export function createScore(ctx, { music, effects }) {
       while (next < now + LOOKAHEAD) {
         if (step === 0) {
           mode = scoreMode(state);
-          if (Object.hasOwn(ROOTS, state.zone)) zone = state.zone;
+          if (Object.prototype.hasOwnProperty.call(ROOTS, state.zone)) zone = state.zone;
           for (const [index, layer] of layers.entries()) {
             layer.gain.setTargetAtTime(MODES[mode][index], next, 0.13);
           }

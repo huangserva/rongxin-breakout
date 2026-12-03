@@ -399,6 +399,7 @@ export function createGame(options = {}) {
         entities,
         grenade: alive && intent.grenade,
         grenadeReleased: alive && intent.grenadeReleased,
+        grenadeCancelled: input.grenadeCancelled === true,
         dead: !alive,
       },
       h,

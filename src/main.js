@@ -26,12 +26,16 @@ import { QUALITY } from './view/quality.js';
 import { parseParams } from './params.js';
 // [ui-audio] 菜单和会话负责流程，主循环保留输入、事件与渲染接线。
 import { createSession } from './ui/session.js';
-import { loadSettings, saveSettings } from './ui/settings.js';
+import { DEFAULTS, loadSettings, saveSettings } from './ui/settings.js';
 import { EVENT } from './sim/events.js';
 import { createLiveMix } from './audio/liveMix.js'; // [ui-audio]
 import { applyHitstop, createHitstop } from './view/fx/impact.js';
 import { UI_AUDIO_SHOTS } from './view/uiAudioShots.js';
 import { createQualityGuard } from './view/qualityGuard.js';
+import { bindMobileLifecycle, createResolutionScaler, readPlatform } from './platform/mobile.js';
+import { createTouchControls, touchAimAssist } from './input/touchControls.js';
+import { createAutopilot } from './demo/autopilot.js';
+import { createCameraDirector } from './demo/cameraDirector.js';
 import {
   resolveShot,
   applyShotScene,
@@ -41,7 +45,7 @@ import {
 } from './view/shots.js';
 
 const params = parseParams(window.location.search);
-const shot = resolveShot(params.shot) ?? (Object.hasOwn(UI_AUDIO_SHOTS, params.shot) ? UI_AUDIO_SHOTS[params.shot] : null); // [ui-audio]
+const shot = resolveShot(params.shot) ?? (Object.prototype.hasOwnProperty.call(UI_AUDIO_SHOTS, params.shot) ? UI_AUDIO_SHOTS[params.shot] : null); // [ui-audio]
 if (params.shot && !shot) {
   console.warn(`[shots] 未知的截图场景：「${params.shot}」`);
 }
@@ -50,10 +54,14 @@ const canvas = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
 // [ui-audio]
 const query = new URLSearchParams(window.location.search);
-const direct = ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert', 'clean']
-  .some((key) => query.has(key));
-const clean = query.has('clean');
-const settings = loadSettings();
+const platform = readPlatform(window.location.search);
+const demo = platform.demo && !shot;
+const touch = platform.touch && !shot && !demo;
+const soundEnabled = !demo || platform.sound;
+const clean = platform.clean || query.get('clean') === '';
+const direct = demo || ['zone', 'boss', 'debug', 'spawn', 'god', 'targets', 'whitebox', 'pillarsdown', 'redalert']
+  .some((key) => query.has(key)) || clean;
+const settings = demo ? { ...DEFAULTS, quality: platform.quality } : loadSettings(platform.quality);
 const menuGame = createGame({ startZone: 'A' });
 menuGame.teleport(1.6, 9, Math.PI - 0.35);
 const menuState = menuGame.getState();
@@ -74,12 +82,21 @@ let game = createGame({ ...gameOptions, difficulty: settings.difficulty });
 let gateSnapshot = { ...game.getState().gates };
 /** C 区立柱形态快照（逻辑层状态 → 表现层外观） */
 let pillarsDownSnapshot = game.getState().pillarsDown === true;
-const input = createInput(canvas, {
-  yaw: game.getState().player.yaw,
-  pitch: 0,
-  managedLock: true, // [ui-audio]
-});
-input.setPreferences(settings);
+const initialAim = { yaw: game.getState().player.yaw, pitch: 0 };
+const input = demo ? createAutopilot(game, platform.bot)
+  : touch ? createTouchControls({
+    ...initialAim,
+    sensitivity: platform.touchSensitivity,
+    assist: platform.touchAssist
+      ? (aspect) => touchAimAssist(game.getState(), game.getColliders(), aspect)
+      : undefined,
+    onPause: () => session.pause(),
+  }) : createInput(canvas, { ...initialAim, managedLock: true });
+const resolution = createResolutionScaler(platform.touch && !shot);
+const cameraDirector = demo && platform.camera
+  ? createCameraDirector(platform.camera, () => game.getColliders())
+  : null;
+input.setPreferences?.(settings);
 
 let qualityId = shot?.fx ?? (params.quality.forced ? params.quality.id : settings.quality); // [ui-audio]
 const whitebox = shot ? shot.whitebox === true : params.whitebox;
@@ -93,7 +110,9 @@ const liveMix = createLiveMix(audio); // [ui-audio]
 const hitstop = createHitstop();
 const qualityGuard = createQualityGuard();
 audio.setVolumes(settings);
-const unlockAudio = () => audio.unlock();
+const unlockAudio = () => {
+  if (soundEnabled && !lifecycle.blocked) audio.unlock();
+};
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
 
@@ -105,7 +124,7 @@ function setQuality(id) {
 }
 
 const session = createSession({
-  canvas, input, settings, direct, scripted: !!shot,
+  canvas, input, settings, direct, scripted: !!shot, touch, autoplay: demo,
   getGame: () => game,
   newRun(difficulty, training) {
     game = createGame({ ...gameOptions, difficulty, training });
@@ -117,36 +136,42 @@ const session = createSession({
       qualityGuard.cancel(); // [ui-audio] 明确选择优先于自动降档。
       setQuality(settings.quality);
     }
-    input.setPreferences(settings);
+    input.setPreferences?.(settings);
     view?.setShakeScale?.(settings.shake);
     audio.setVolumes(settings); // [ui-audio]
   },
   resetFrame: (next) => {
     accumulator = 0;
-    hitstop.reset(); // [ui-audio]
+    hitstop.reset();
+    resolution.reset();
+    input.setEnabled?.(next === 'playing' && !lifecycle.blocked);
+    if (next === 'playing' && audio.context && soundEnabled && !lifecycle.blocked) audio.unlock();
     if (next === 'menu') resetView = true;
   },
   sound(name) {
-    liveMix.sound(name);
+    if (soundEnabled) liveMix.sound(name);
     if (name === 'victory') view?.celebrate?.(); // [ui-audio]
   },
 });
 
-try {
-  view = await createView(canvas, game.level, {
-    qualityId, whitebox, onProgress: session.ui.progress,
-  });
-} catch (error) {
-  document.querySelector('#rx-ui p').textContent = '无法加载熔炼站，请检查浏览器的 WebGL 支持后重试。';
-  throw error;
-}
-setQuality(qualityId);
-view.setShakeScale?.(settings.shake);
-/** 红色警戒是表现层开关：?redalert=1 或截图场景指定 */
-if (shot ? shot.redAlert === true : params.redAlert) view.setRedAlert(true);
-if (pillarsDownSnapshot) view.setPillarsDown(true);
-debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
-debugHud.setVisible(params.debug && !shot && !clean);
+const lifecycle = bindMobileLifecycle({ ...platform, touch, demo, clean }, {
+  canvas,
+  onPause() {
+    session.pause();
+    input.setEnabled?.(false);
+    accumulator = 0;
+    resolution.reset();
+    audio.context?.suspend().catch(() => {});
+  },
+  onForeground() {
+    if ((demo || shot) && soundEnabled && audio.context && !lifecycle.blocked) audio.unlock();
+  },
+  onBack: () => session.pause(),
+  onRestore: () => view?.restoreContext?.(),
+});
+if (demo) document.body.classList.add('record-demo');
+let demoDeathTime = 0;
+
 const hud = createHud({
   crosshair: document.getElementById('crosshair'),
   weapon: document.getElementById('hud-weapon'),
@@ -154,36 +179,28 @@ const hud = createHud({
   damage: document.getElementById('hud-damage'),
   vitals: document.getElementById('hud-vitals'),
   arcs: document.getElementById('hud-arcs'),
+  touch,
 });
-view.setFootstepHandler((side) => sfx.footstep(side, game.getPlayerSpeed()));
-
-if (shot) {
-  // 截图场景：隐藏调试文字，把逻辑层摆到固定位置（准星、命中标记、伤害数字照常显示）
-  applyShotScene(game, shot);
-}
-
 let viewWidth = 0;
 let viewHeight = 0;
 let aspect = 16 / 9;
 
+function resizeView() {
+  view.resize(viewWidth, viewHeight, shot ? Infinity : platform.pixelRatioMax, resolution.factor);
+}
+
 function syncViewport() {
   const width = window.innerWidth;
   const height = window.innerHeight;
-  if (width === viewWidth && height === viewHeight) return;
+  if (lifecycle.contextLost || (width === viewWidth && height === viewHeight)) return;
   viewWidth = width;
   viewHeight = height;
   aspect = width / height;
-  view.resize(width, height);
-  // 宽高比交给逻辑层：竖窗口时相机会自动拉远并加大 FOV
+  lifecycle.setViewport(width, height);
+  if (session.flow.state === 'playing') input.setEnabled?.(!lifecycle.blocked);
+  resizeView();
   input.setAspect(aspect);
 }
-window.addEventListener('resize', syncViewport);
-syncViewport();
-
-// 调试句柄：控制台里可以直接看逻辑层状态
-window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session, liveMix }; // [ui-audio]
-session.ready();
-if (clean) session.ui.setClean(true);
 
 let lastTime = performance.now();
 let fps = 0;
@@ -260,7 +277,12 @@ function frame(now) {
   const cpuStart = measureRequest ? performance.now() : 0; // [ui-audio]
   requestAnimationFrame(frame);
 
-  // 每帧核对一次视口：只靠 resize 事件在某些环境（嵌入、模拟器）下会漏
+  if (lifecycle.contextLost || !lifecycle.foreground) {
+    lastTime = now;
+    accumulator = 0;
+    return;
+  }
+  // 每帧核对一次视口，兼容遗漏 resize 事件的嵌入环境。
   syncViewport();
 
   let frameDt = (now - lastTime) / 1000;
@@ -270,7 +292,17 @@ function frame(now) {
   if (frameDt > 0.25) frameDt = 0.25;
 
   // [ui-audio] 暂停与结算时保持固定步进完全停止，结算镜头仍可独立播放。
-  const timeScale = game.isPlayerDead() ? FX.player.death.timeScale : 1;
+  if (!lifecycle.blocked && resolution.sample(frameDt)) resizeView();
+  if (demo && !lifecycle.blocked && session.flow.state === 'death') {
+    demoDeathTime += frameDt;
+    if (demoDeathTime >= 2) {
+      session.retry();
+      input.resetRoute();
+      demoDeathTime = 0;
+    }
+  }
+  const deathScale = game.isPlayerDead() ? FX.player.death.timeScale : 1;
+  const timeScale = deathScale * (demo ? platform.timeScale : 1);
 
   // ── 固定步长推进逻辑 ──
   // 冻结判定必须在推进之后重新算一次：截图场景里第一帧就可能直接走到冻结步，
@@ -281,12 +313,12 @@ function frame(now) {
   const measureLive = measureRequest !== null && shot && shot.measureLive === true;
   let frozen = freezeTick !== null && game.getTick() >= freezeTick && !measureLive;
   let steps = 0;
-  if (!frozen && session.flow.state === 'playing') { // [ui-audio]
+  if (!frozen && !lifecycle.blocked && session.flow.state === 'playing') { // [ui-audio]
     // [ui-audio] 只缩放累加时间，模拟持续使用固定步长。旧截图保持相同定帧语义。
     accumulator += (shot ? frameDt : hitstop.advance(frameDt)) * timeScale;
     while (accumulator >= FIXED_DT && steps < CONFIG.sim.maxCatchUpSteps) {
       // 截图场景喂脚本化输入，普通游玩喂真实输入
-      if (!session.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample())) break; // [ui-audio]
+      if (!session.step(FIXED_DT, shot ? shotInput(shot, aspect, game.getTick()) : input.sample(FIXED_DT))) break; // [ui-audio]
       accumulator -= FIXED_DT;
       steps += 1;
       if (!shot && game.isPlayerDead()) break; // [ui-audio]
@@ -317,10 +349,12 @@ function frame(now) {
     sfx.setListener(l.x, l.z, l.rx, l.rz);
   }
   view.handleEvents(events, state);
-  sfx.handleEvents(events);
-  // [ui-audio] 混音包络与命中停顿独立消费同一批事件。
-  liveMix.events(events);
-  liveMix.update(state, session);
+  cameraDirector?.handleEvents(events);
+  if (soundEnabled) {
+    sfx.handleEvents(events);
+    liveMix.events(events);
+    liveMix.update(state, session);
+  }
   if (!shot && session.flow.state === 'playing') applyHitstop(events, hitstop);
   if (events.some((event) => event.type === EVENT.RESTART)) hud.clear(); // [ui-audio]
   hud.handleEvents(events);
@@ -333,7 +367,7 @@ function frame(now) {
   const alpha = frozen || mode !== 'playing' ? 1 : accumulator / FIXED_DT;
   const renderDt = frozen || mode === 'paused' || mode === 'upgrade'
     ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
-  if (mode === 'playing' && !shot && !direct && !params.quality.forced) {
+  if (mode === 'playing' && !lifecycle.blocked && !shot && !direct && !touch && !params.quality.forced) {
     const next = qualityGuard.sample(frameDt, qualityId);
     if (next) {
       settings.quality = next;
@@ -367,12 +401,14 @@ function frame(now) {
   }
   frameCount += 1;
 
-  const stats = params.debug && !shot && !clean ? view.renderStats() : null; // [ui-audio]
-  if (params.debug && !shot && !clean) debugHud.update(state, fps, input.isLocked(), { // [ui-audio]
-    frameMs,
-    drawCalls: stats.frame.drawCalls,
-    triangles: stats.frame.triangles,
-  });
+  if (params.debug && !shot && !clean && !platform.minimalHud) {
+    const stats = view.renderStats();
+    debugHud.update(state, fps, input.isLocked(), {
+      frameMs,
+      drawCalls: stats.frame.drawCalls,
+      triangles: stats.frame.triangles,
+    });
+  }
 
   // ── 截图脚本的度量请求 ──
   if (measureRequest) {
@@ -399,4 +435,30 @@ function frame(now) {
   }
 }
 
-requestAnimationFrame(frame);
+async function start() {
+  view = await createView(canvas, game.level, {
+    qualityId, whitebox, onProgress: session.ui.progress,
+    hideHealthBars: clean || platform.minimalHud,
+    cameraDirector,
+  });
+  setQuality(qualityId);
+  view.setShakeScale?.(settings.shake);
+  if (shot ? shot.redAlert === true : params.redAlert) view.setRedAlert(true);
+  if (pillarsDownSnapshot) view.setPillarsDown(true);
+  debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
+  debugHud.setVisible(params.debug && !shot && !clean && !platform.minimalHud);
+  if (soundEnabled) view.setFootstepHandler((side) => sfx.footstep(side, game.getPlayerSpeed()));
+  if (shot) applyShotScene(game, shot);
+  window.addEventListener('resize', syncViewport);
+  syncViewport();
+  window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, ui: session, liveMix, platform };
+  if (clean) session.ui.setClean(true);
+  session.ready();
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+}
+
+start().catch((error) => {
+  session.ui.announce('无法加载熔炼站，请检查浏览器的 WebGL 支持后重试。');
+  console.error(error);
+});

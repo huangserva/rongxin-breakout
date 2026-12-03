@@ -5,5 +5,5 @@ export const DIFFICULTIES = Object.freeze({
 });
 
 export function difficultyFor(id) {
-  return Object.hasOwn(DIFFICULTIES, id) ? DIFFICULTIES[id] : DIFFICULTIES.standard;
+  return Object.prototype.hasOwnProperty.call(DIFFICULTIES, id) ? DIFFICULTIES[id] : DIFFICULTIES.standard;
 }

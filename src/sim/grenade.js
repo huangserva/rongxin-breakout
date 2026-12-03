@@ -265,7 +265,8 @@ export function stepGrenade(skill, ctx, h, tick, events) {
   }
 
   const held = ctx.grenade === true && !ctx.dead;
-  const released = !ctx.dead && (ctx.grenadeReleased === true || (!held && skill.wasHeld));
+  const released = !ctx.dead && !ctx.grenadeCancelled &&
+    (ctx.grenadeReleased === true || (!held && skill.wasHeld));
   skill.aiming = held;
   skill.wasHeld = held;
 
