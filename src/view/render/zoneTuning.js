@@ -56,7 +56,7 @@ export const ZONE_TUNING = {
     id: 'C',
     env: 'machine_shop_02',
     envTint: [0.42, 0.88, 1.0],
-    envIntensity: 0.34,
+    envIntensity: 0.42,
     fogColor: hex(0x07191d),
     fogDensity: 0.019,
     bgTop: hex(0x0c2a31),

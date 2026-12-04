@@ -172,6 +172,38 @@ body {
     0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
+/* Boss 弱点（核心）：与暴击同一套黄色放大样式（className 里带 crit），眩晕加成时再大一点 */
+#hud-damage .dmg.core.stun {
+  font-size: 36px;
+}
+
+/* Boss 钻头：倍率只有一半，数字偏小偏灰，并带「×0.5」后缀 */
+#hud-damage .dmg.drill {
+  font-size: 18px;
+  color: #b9cad4;
+}
+
+/* Boss 命中点上方的小字：「弱点」/「钻头」（只在 bossHud 拿到 damageRoot 时才有） */
+#hud-damage .boss-part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  will-change: transform, opacity;
+}
+
+#hud-damage .boss-part.core {
+  color: #f2c230;
+}
+
+#hud-damage .boss-part.drill {
+  color: #b9cad4;
+}
+
 /* ── 右下角：脉冲雷冷却圆环 + 武器栏（三把枪的名称与弹匣，当前武器高亮）+ 换弹进度 ── */
 #hud-weapon {
   position: fixed;
@@ -881,4 +913,181 @@ body {
   font-size: 14px;
   letter-spacing: 0.22em;
   color: #7f95a2;
+}
+
+/* ═════════════ 步骤 7：Boss 战 HUD（名字 / 大血条 / 阶段提示 / 通关用时） ═════════════ */
+
+#hud-boss {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  /* 与中央提示（#hud-banner）同一层；节点顺序在它后面，所以阶段提示 / 通关文字会盖在它上面 */
+  z-index: 11;
+  pointer-events: none;
+}
+
+/* ── 名字 + 大血条：屏幕顶部居中，约 58% 屏宽（在顶部波次条下方，给登场时的大字名字留出位置） ── */
+#hud-boss .boss-head {
+  position: fixed;
+  left: 50%;
+  top: 112px;
+  width: 58vw;
+  transform: translateX(-50%);
+}
+
+/* 名字：常驻在血条左上方；登场时由 JS 改 left / scale 做「大字 → 收到血条旁」的动画 */
+#hud-boss .boss-name {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #e8f4f8;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+  white-space: nowrap;
+  will-change: transform, opacity, left;
+}
+
+#hud-boss .boss-track {
+  position: relative;
+  height: 18px;
+  background: rgba(10, 14, 22, 0.72);
+  border: 1px solid rgba(255, 217, 168, 0.85);
+  box-shadow:
+    0 0 10px rgba(255, 106, 26, 0.35),
+    inset 0 0 6px rgba(0, 0, 0, 0.8);
+}
+
+/* 浅色残影（掉血后滞后追赶）与红色填充：宽度由 JS 每帧改 */
+#hud-boss .boss-ghost,
+#hud-boss .boss-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+
+#hud-boss .boss-ghost {
+  background: rgba(242, 246, 248, 0.78);
+}
+
+#hud-boss .boss-fill {
+  background: linear-gradient(180deg, #ff6a4a 0%, #ff4e0a 100%);
+  box-shadow: 0 0 8px rgba(255, 106, 26, 0.6);
+}
+
+/* 阶段刻度线：66%（进第二阶段）与 33%（进第三阶段）；跨过之后点亮成黄色 */
+#hud-boss .boss-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: #e8f4f8;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.95);
+}
+
+#hud-boss .boss-tick.t2 {
+  left: 66%;
+}
+
+#hud-boss .boss-tick.t3 {
+  left: 33%;
+}
+
+#hud-boss .boss-tick.on {
+  width: 3px;
+  margin-left: -1.5px;
+  background: #f2c230;
+}
+
+/* 转阶段时在被跨过的刻度下方出现的「第 N 阶段」小字 */
+#hud-boss .boss-tick-hint {
+  position: absolute;
+  top: 100%;
+  margin-top: 5px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: #f2c230;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+/* 「无敌」小字：血条右上角 */
+#hud-boss .boss-state {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: #b6c6d2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+}
+
+/* 无敌（登场 / 转阶段 / 击败演出）：整条变灰 */
+#hud-boss .boss-head.invuln .boss-track {
+  border-color: rgba(143, 163, 179, 0.7);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
+}
+
+#hud-boss .boss-head.invuln .boss-fill {
+  background: #6c7c8a;
+  box-shadow: none;
+}
+
+#hud-boss .boss-head.invuln .boss-ghost {
+  background: rgba(143, 163, 179, 0.55);
+}
+
+/* ── 阶段提示：屏幕中央偏上，样式沿用中央提示（#hud-banner） ── */
+#hud-boss .boss-phase {
+  position: fixed;
+  left: 50%;
+  top: 24%;
+  transform: translate(-50%, 0);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#hud-boss .boss-phase .main {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #ff8a3c;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+}
+
+#hud-boss .boss-phase[data-phase='3'] .main {
+  color: #ff6a4a;
+}
+
+/* ── 通关文字：屏幕中央（在中央提示的下方，不与它重叠） ── */
+#hud-boss .boss-victory {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, 0);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#hud-boss .boss-victory .main {
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f2c230;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
 }

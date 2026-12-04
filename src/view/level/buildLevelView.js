@@ -190,6 +190,20 @@ export function buildFinishedLevel({ level, materials, props, anisotropy, qualit
       }
     },
 
+    /** C 区某一根立柱的残骸形态（Boss 撞毁哪根换哪根；重开时逐根复原） */
+    setPillarWrecked(id, on) {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.setPillarWrecked === 'function') hooks.setPillarWrecked(id, on);
+      }
+    },
+
+    /** C 区井口盖板的打开程度 0..1（Boss 登场 / 击败下沉） */
+    setHatchOpen(k) {
+      for (const hooks of zoneHooks) {
+        if (typeof hooks.setHatchOpen === 'function') hooks.setHatchOpen(k);
+      }
+    },
+
     dispose() {
       for (const hooks of zoneHooks) {
         if (typeof hooks.dispose === 'function') hooks.dispose();

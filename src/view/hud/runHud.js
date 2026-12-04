@@ -133,8 +133,9 @@ export function createRunHud({ wave, banner, arrows, upgrade, burn, onPick }) {
     /**
      * 消费一批事件：中央提示。
      * @param {Array<object>} events
+     * @param {object} [state] 逻辑层状态快照（用来判断当前是不是 Boss 战）
      */
-    handleEvents(events) {
+    handleEvents(events, state) {
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         switch (ev.type) {
@@ -148,10 +149,15 @@ export function createRunHud({ wave, banner, arrows, upgrade, burn, onPick }) {
             showBanner('闸门已开启', `前往${ev.nextZoneName || '下一区'}`, 3.6, 'gate');
             break;
           case EVENT.ZONE_ENTER:
+            // Boss 战：进入 C 区时中央提示让给 Boss 的名字（bossHud 负责），不再叠一条区域名
+            if (state && state.boss) break;
             showBanner(ev.zoneName, '', 1.6, 'zone');
             break;
           case EVENT.VICTORY:
-            showBanner('通关', 'Boss 将在下一步加入', Infinity, 'victory');
+            // 通关文字由 Boss HUD 负责（「通关！用时 X 分 X 秒」），这里不再重复弹一条
+            bannerLeft = 0;
+            bannerShown = false;
+            banner.style.opacity = '0';
             break;
           case EVENT.RESTART:
             bannerLeft = 0;
@@ -181,7 +187,7 @@ export function createRunHud({ wave, banner, arrows, upgrade, burn, onPick }) {
         else if (d.phase === 'upgrade') text = `${d.zoneName} · 整备`;
         else if (d.phase === 'travel') text = `${d.zoneName} · 闸门已开启`;
         else if (d.phase === 'countdown') text = `${d.zoneName} · 第 ${Math.max(1, d.wave)}/${d.waves} 波 · 即将开始`;
-        else if (d.phase === 'core') text = `${d.zoneName} · 击毁核心`;
+        else if (d.phase === 'boss') text = `${d.zoneName} · 掘心者`;
         else text = d.zoneName;
       }
       if (text !== waveKey) {

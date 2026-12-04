@@ -11,7 +11,10 @@
  *   ?god=1               玩家无敌（调试用）
  *   ?targets=1           把 A 区的靶机放回来（默认移除）
  *   ?pillarsdown=1       C 区四根立柱的「被撞毁」残骸形态（逻辑层状态 + 表现层外观）
- *   ?redalert=1          C 区全场转红（表现层开关，以后 Boss 第二阶段使用）
+ *   ?redalert=1          C 区全场转红（表现层开关；Boss 第二阶段起会由逻辑状态自动打开）
+ *   ?boss=1              跳过 A、B 区，直接在 C 区打 Boss「掘心者」，并自动给玩家 6 个随机升级（用种子随机）
+ *   ?bossphase=2|3       Boss 直接从对应阶段的血量开始
+ *   ?bossintro=0         跳过 Boss 的登场演出（给测试和截图用）
  *
  * 这里只做解析与兜底，不碰游戏逻辑。
  */
@@ -33,7 +36,8 @@ function flag(value) {
  *   quality: {id: 'low'|'mid'|'high', forced: boolean, invalid: boolean},
  *   whitebox: boolean, debug: boolean, shot: string,
  *   waves: boolean, god: boolean, targets: boolean,
- *   pillarsDown: boolean, redAlert: boolean
+ *   pillarsDown: boolean, redAlert: boolean,
+ *   boss: boolean, bossPhase: 1|2|3|undefined, bossIntro: boolean
  * }}
  */
 export function parseParams(search = '') {
@@ -55,6 +59,8 @@ export function parseParams(search = '') {
     }
   }
 
+  const rawBossPhase = (query.get('bossphase') || '').trim();
+
   return {
     zone,
     seed,
@@ -69,6 +75,12 @@ export function parseParams(search = '') {
     targets: flag(query.get('targets')),
     pillarsDown: flag(query.get('pillarsdown')),
     redAlert: flag(query.get('redalert')),
+    /** ?boss=1：跳过 A、B 区直接打 Boss（等价于 startZone=C + 一局 + 自动 6 个升级） */
+    boss: flag(query.get('boss')),
+    /** ?bossphase=2|3：Boss 直接从对应阶段的血量开始；其它值忽略 */
+    bossPhase: rawBossPhase === '2' ? 2 : rawBossPhase === '3' ? 3 : undefined,
+    /** ?bossintro=0：跳过登场演出 */
+    bossIntro: (query.get('bossintro') || '').trim() !== '0',
     shot: (query.get('shot') || '').trim(),
   };
 }

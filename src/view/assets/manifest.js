@@ -168,6 +168,22 @@ export const ENEMY_MODELS = {
 };
 
 /**
+ * Boss「掘心者」的拼装部件（Quaternius，poly.pizza 上标注 CC0 的单个模型；
+ * 许可登记见 public/assets/licenses/quaternius-polypizza.txt 与 CREDITS.md）。
+ *
+ * Boss 是「模型拼装」的原创设计：底盘 / 躯干 / 炮管来自下面这些模型，
+ * 钻头、背部散热核心、胸口装甲板、警示灯是代码生成（见 src/view/boss/bossModel.js）。
+ */
+export const BOSS_MODELS = {
+  /** 躯干 + 肩甲：Mech（隐藏头与腿，放大后作为上半身） */
+  mech: 'models/boss/mech.glb',
+  /** 底盘 + 履带：Tank（带履带骨骼动画 Forward/Backwards/TurningLeft/Right） */
+  chassis: 'models/enemies/reserve/tank.glb',
+  /** 两侧炮管：Turret Cannon（左右各一门） */
+  cannon: 'models/enemies/reserve/turret-cannon.glb',
+};
+
+/**
  * 场景模型：键 → 相对 public/assets/ 的路径。
  * 键名在 src/view/level/props.js 里引用。
  */

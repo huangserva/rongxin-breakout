@@ -16,6 +16,12 @@
  *   - waves: true 时进入「一局」：开局所有闸门关闭，由波次导演（director.js）驱动区域推进；
  *   - 升级界面期间游戏暂停（step 直接返回），等 chooseUpgrade()；
  *   - 玩家死亡后按 R：从当前区域的第 1 波重来，已获得的升级保留。
+ *
+ * C 区 Boss 战（步骤 7）：
+ *   - 玩家一进 C 区，导演就调用 host.startBoss()：Boss 从井口升起（boss.js 的状态机）；
+ *   - Boss 的伤害结算走 hitEntity 钩子（部位倍率 / 无敌 / 阶段线）；
+ *   - 演出期间（登场 / 转阶段 / 击败）玩家不会受伤；击败演出演完才算通关；
+ *   - 玩家死在 Boss 战：按 R 从 Boss 登场重来，升级保留，柱子复原。
  */
 
 import { CONFIG, FIXED_DT, AIM_PITCH_MIN, AIM_PITCH_MAX } from './config.js';
@@ -66,9 +72,24 @@ import {
   levelOf,
   rollOffer,
   applyUpgrade,
+  canUpgrade,
+  UPGRADES,
 } from './upgrades.js';
+import {
+  createBoss,
+  startBossIntro,
+  stepBoss,
+  damageBoss,
+  bossOnGrenade,
+  bossCinematicCamera,
+  snapshotBoss,
+  refreshBossHitSpheres,
+  isBoss,
+} from './boss.js';
 
 const DEFAULT_ASPECT = 16 / 9;
+/** 低于这个高度的碰撞体挡不住 Boss（矮墙 1.0、残骸 0.7–1.4）；墙 4、掩体 2.6、立柱 4、闸门 3.2 */
+const BOSS_MIN_BLOCK_HEIGHT = 2;
 
 function num(value, fallback) {
   return Number.isFinite(value) ? value : fallback;
@@ -99,6 +120,9 @@ function inHazard(level, x, z) {
  * @param {boolean} [options.god] 玩家无敌（调试用）
  * @param {boolean} [options.targets] 是否放置 A 区的靶机（默认关；?targets=1 打开）
  * @param {boolean} [options.pillarsDown] C 区立柱是否已是残骸形态（默认否；?pillarsdown=1 预览）
+ * @param {1|2|3} [options.bossPhase] Boss 直接从某个阶段开始（?bossphase=2|3）
+ * @param {boolean} [options.bossIntro] Boss 登场演出（默认 true；?bossintro=0 跳过）
+ * @param {string} [options.bossFirstMove] Boss 的第一招强制用哪个招式 id（截图 / 测试用）
  */
 export function createGame(options = {}) {
   const level = options.level || LEVEL;
@@ -121,9 +145,28 @@ export function createGame(options = {}) {
   // 「一局」开局时所有闸门关闭；沙盒沿用关卡数据里的默认值。
   const gateOpen = {};
   for (const gate of level.gates) gateOpen[gate.id] = runMode ? false : gate.open;
-  /** C 区立柱是否已被撞毁（?pillarsdown=1 预览；以后由 Boss 战触发） */
+  /** C 区立柱是否全部已是残骸形态（?pillarsdown=1 预览） */
   let pillarsDown = options.pillarsDown === true;
-  let colliders = buildActiveColliders(level, gateOpen, pillarsDown);
+  /** Boss 战里已经被撞毁的立柱 id（按根；按 R 重来时清空 = 柱子复原） */
+  const destroyedPillars = new Set();
+  let colliders = buildActiveColliders(level, gateOpen, pillarsDown, destroyedPillars);
+  /** 只挡 Boss 的碰撞体：墙、掩体、完好的立柱、关着的闸门（残骸和矮墙挡不住 6 米高的钻机） */
+  let bossColliders = buildBossColliders(colliders);
+  /** 还完好的 C 区立柱 [{ id, x, z, r }]（Boss 冲撞与光束用） */
+  let intactPillars = buildIntactPillars();
+
+  function buildBossColliders(list) {
+    return list.filter((c) => c.y1 >= BOSS_MIN_BLOCK_HEIGHT);
+  }
+
+  function buildIntactPillars() {
+    const out = [];
+    for (const c of level.colliders) {
+      if (!c.wreckId || destroyedPillars.has(c.wreckId)) continue;
+      out.push({ id: c.id, x: c.x, z: c.z, r: c.r });
+    }
+    return out;
+  }
 
   const spawn = level.spawns[startZone].player;
 
@@ -198,6 +241,13 @@ export function createGame(options = {}) {
   /** 波次导演 */
   const director = createDirector({ enabled: runMode, zone: startZone });
 
+  /** C 区 Boss（登场后才有；击败后仍留在数组里，mode = 'dead'） */
+  let boss = null;
+  /** 时间倍率：演出里的慢动作；主循环把它乘在帧时间上（表现层读 getState().timeScale） */
+  let timeScale = 1;
+  /** Boss 战相机拉远倍数：从 1 平滑过渡到 CONFIG.boss.cameraDistanceScale */
+  let bossZoom = 1;
+
   /** 敌人系统用的上下文：都是逻辑层自己的对象，不产生额外拷贝 */
   const enemyCtx = {
     player,
@@ -260,6 +310,117 @@ export function createGame(options = {}) {
     },
   };
 
+  /** 碰撞体变了（闸门开关、立柱被撞毁）：重建 Boss 用的两份缓存与流场 */
+  function rebuildColliders() {
+    colliders = buildActiveColliders(level, gateOpen, pillarsDown, destroyedPillars);
+    bossColliders = buildBossColliders(colliders);
+    intactPillars = buildIntactPillars();
+    flow.rebuild(colliders);
+  }
+
+  /** Boss 上下文：boss.js 只通过它读写外面的世界 */
+  const bossCtx = {
+    player,
+    level,
+    events,
+    rng,
+    bolts,
+    entities,
+    get colliders() {
+      return colliders;
+    },
+    /** 只挡 Boss 的碰撞体（墙、掩体、完好的立柱、关着的闸门） */
+    get bossColliders() {
+      return bossColliders;
+    },
+    get tick() {
+      return tick;
+    },
+    /** 时间倍率（主循环乘在帧时间上） */
+    get timeScale() {
+      return timeScale;
+    },
+    setTimeScale(value) {
+      timeScale = value;
+    },
+    /** 还完好的 C 区立柱 [{ id, x, z, r }] */
+    intactPillars: () => intactPillars,
+    /** 冲撞撞毁一根柱子：从碰撞体与流场里移除，换成残骸 */
+    destroyPillar(id, dirX, dirZ) {
+      if (destroyedPillars.has(id)) return false;
+      const c = level.colliders.find((item) => item.id === id);
+      if (!c || !c.wreckId) return false;
+      destroyedPillars.add(id);
+      rebuildColliders();
+      events.push(EVENT.PILLAR_DESTROYED, {
+        pillarId: id,
+        x: c.x,
+        z: c.z,
+        dirX,
+        dirZ,
+      });
+      return true;
+    },
+    nextBoltId() {
+      const id = enemyCtx.nextBoltId;
+      enemyCtx.nextBoltId = id + 1;
+      return id;
+    },
+    knockbackPlayer: enemyCtx.knockbackPlayer,
+    spawnEnemy: (kind, x, z) => spawnEnemy(kind, x, z),
+    /** 场上还活着的小怪数（不含 Boss） */
+    countMinions: () => countAliveEnemies(entities),
+    /** Boss 被击败：场上的小怪全部自毁（不计击杀、不触发滚雷殉爆） */
+    killMinions() {
+      for (let i = 0; i < entities.length; i++) {
+        const e = entities[i];
+        if (e.faction !== 'enemy' || e.kind === 'boss' || !e.alive) continue;
+        e.alive = false;
+        e.dead = true;
+        e.deadTime = 0;
+        e.stunLeft = 0;
+        e.kbLeft = 0;
+        if (e.ai) {
+          e.ai.state = 'dead';
+          e.ai.speed = 0;
+          e.ai.deathCause = 'self';
+          e.ai.deathHandled = true;
+        }
+        events.push(EVENT.DESTROY, {
+          entityId: e.id,
+          kind: e.kind,
+          point: { x: e.x, y: e.height * 0.5, z: e.z },
+          x: e.x,
+          z: e.z,
+          cause: 'self',
+        });
+      }
+    },
+  };
+
+  /**
+   * 武器 / 脉冲雷命中实体时的结算钩子（ctx.hitEntity）：
+   * Boss 由 boss.js 全权结算（部位倍率、无敌、阶段线），其它实体返回 null 走常规结算。
+   */
+  function hitEntity(entity, amount, point) {
+    if (!isBoss(entity)) return null;
+    return damageBoss(entity, amount, point, bossCtx);
+  }
+
+  /** 脉冲雷命中实体之后的回调（ctx.onEntityHit）：Boss 的当前前摇延长 0.5 秒 */
+  function onEntityHit(entity) {
+    if (isBoss(entity)) bossOnGrenade(entity, bossCtx);
+  }
+
+  /** 玩家进入 C 区：闸门已经在身后关上，Boss 从井口升起 */
+  function startBossFight() {
+    if (boss && boss.boss.mode !== 'dead') return boss;
+    boss = createBoss(bossCtx, { phase: options.bossPhase, firstMove: options.bossFirstMove });
+    entities.push(boss);
+    startBossIntro(boss, bossCtx, { skipIntro: options.bossIntro === false });
+    return boss;
+  }
+
   /**
    * 把某个升级升一层并立刻生效；返回升完之后的层数（已满级 / 未知升级返回 0）。
    * 三选一界面（chooseUpgrade）与调试 / 测试（grantUpgrade）都走这一个入口。
@@ -291,12 +452,15 @@ export function createGame(options = {}) {
     return level;
   }
 
-  /** 导演能对宿主做的操作（开关闸门、放敌人、放占位靶、发升级） */
+  /** 导演能对宿主做的操作（开关闸门、放敌人、开始 Boss 战、发升级） */
   const host = {
     setGate,
     gateOpen: (id) => gateOpen[id] === true,
     spawnEnemy: (kind, x, z) => spawnEnemy(kind, x, z),
-    spawnCore,
+    /** 玩家进入 C 区：Boss 登场 */
+    startBoss: startBossFight,
+    /** Boss 已击败且击败演出演完（导演据此判定通关） */
+    isBossDefeated: () => !!boss && boss.boss.mode === 'dead',
     rollOffer: () =>
       rollOffer(upgradeLevels, rng).map((id) => {
         const def = getUpgrade(id);
@@ -542,6 +706,11 @@ export function createGame(options = {}) {
     effectiveAim(activeWeapon(arsenal), player.yaw, player.pitch, _aim);
     player.recoilYaw = _aim.yaw - player.yaw;
     player.recoilPitch = _aim.pitch - player.pitch;
+    // Boss 战：相机距离平滑拉远约 25%，保证能看到 Boss 全身和地面预警
+    const fighting = !!boss && boss.boss.mode !== 'dormant' && boss.boss.mode !== 'dead';
+    const zoomTarget = fighting ? CONFIG.boss.cameraDistanceScale : 1;
+    const zoomRate = ((CONFIG.boss.cameraDistanceScale - 1) / CONFIG.boss.cameraZoomTime) * h;
+    bossZoom += clamp(zoomTarget - bossZoom, -zoomRate, zoomRate);
     computeCamera(
       player.x,
       player.z,
@@ -551,7 +720,22 @@ export function createGame(options = {}) {
       colliders,
       camera,
       player.aimBlend,
+      bossZoom,
     );
+    // 演出镜头：登场低机位仰拍推近 / 击败环绕（权重 > 0 时按权重混合）
+    if (boss) {
+      const cine = bossCinematicCamera(boss, player);
+      if (cine.weight > 0) {
+        const w = cine.weight;
+        camera.x += (cine.x - camera.x) * w;
+        camera.y += (cine.y - camera.y) * w;
+        camera.z += (cine.z - camera.z) * w;
+        camera.tx += (cine.tx - camera.tx) * w;
+        camera.ty += (cine.ty - camera.ty) * w;
+        camera.tz += (cine.tz - camera.tz) * w;
+        camera.fov += (cine.fov - camera.fov) * w;
+      }
+    }
 
     // ── 武器（机体损毁后不再开火，但后坐等计时照常推进） ──
     const alive = !player.dead;
@@ -571,6 +755,7 @@ export function createGame(options = {}) {
         entities,
         rng,
         mods,
+        hitEntity,
       },
       h,
       tick,
@@ -588,6 +773,8 @@ export function createGame(options = {}) {
         grenade: alive && intent.grenade,
         grenadeReleased: alive && intent.grenadeReleased,
         dead: !alive,
+        hitEntity,
+        onEntityHit,
       },
       h,
       tick,
@@ -610,6 +797,9 @@ export function createGame(options = {}) {
     separateEnemies(enemyCtx, h);
     stepBolts(enemyCtx, h);
 
+    // ── Boss：状态机、招式、演出（弹丸在下一步由 stepBolts 推进） ──
+    if (boss) stepBoss(boss, bossCtx, h);
+
     // ── 波次导演：批次出生、清空判定、升级、闸门、区域推进 ──
     if (!player.dead) stepDirector(director, directorCtx, host, h);
 
@@ -619,7 +809,7 @@ export function createGame(options = {}) {
     // ── 掉落物：每个死亡的敌人掷一次骰子（只掷一次），然后吸附拾取 / 到时间消失 ──
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
-      if (e.faction !== 'enemy' || !e.dead || e.dropsRolled) continue;
+      if (e.faction !== 'enemy' || !e.dead || e.dropsRolled) continue; // Boss 的 dropsRolled 恒为 true
       e.dropsRolled = true;
       rollDrops(pickups, e, player, rng, events);
     }
@@ -645,6 +835,8 @@ export function createGame(options = {}) {
   /** 状态快照。表现层只读它，不要改它。 */
   function getState() {
     const weapon = activeWeapon(arsenal);
+    /** Boss 的快照在 entities 里和 boss 字段里是同一个对象 */
+    const bossSnap = boss ? { ...snapshotEntity(boss), boss: snapshotBoss(boss) } : null;
     return {
       tick,
       time: tick * FIXED_DT,
@@ -656,8 +848,10 @@ export function createGame(options = {}) {
       cameraPrev: { ...cameraPrev },
       zone: { ...zone },
       gates: { ...gateOpen },
-      /** C 区立柱是否已被撞毁 */
+      /** C 区立柱是否全部已是残骸形态 */
       pillarsDown,
+      /** Boss 战里已经被撞毁的 C 区立柱 id（按根；表现层按它把柱子切成残骸） */
+      destroyedPillars: [...destroyedPillars],
       intent: { ...intent },
       /** 当前手里的枪 */
       weapon: { ...weapon },
@@ -700,7 +894,7 @@ export function createGame(options = {}) {
       /** 场上的掉落物 */
       pickups: pickups.list.map((p) => ({ ...p })),
       dodge: snapshotDodge(dodge),
-      entities: entities.map(snapshotEntity),
+      entities: entities.map((e) => (e === boss ? bossSnap : snapshotEntity(e))),
       /** 能量弹（表现层按 id 复用对象池里的光球） */
       bolts: bolts.map((b) => ({ ...b })),
       /** 累计击杀数（只算玩家打死的） */
@@ -714,6 +908,12 @@ export function createGame(options = {}) {
         levels: { ...upgradeLevels },
         mods: { ...mods },
       },
+      /** C 区 Boss（还没登场为 null）：实体快照 + boss.js 的状态机快照（与 entities 里的是同一个对象） */
+      boss: bossSnap,
+      /** 时间倍率：演出里的慢动作；主循环把它乘在帧时间上 */
+      timeScale,
+      /** Boss 战相机拉远倍数（1 → 1.25） */
+      bossZoom,
       /** 开关：一局 / 无敌 / 靶机 */
       options: { waves: runMode, god: player.god, targets: withTargets },
     };
@@ -730,20 +930,20 @@ export function createGame(options = {}) {
     const next = open === true;
     if (gateOpen[id] === next) return;
     gateOpen[id] = next;
-    colliders = buildActiveColliders(level, gateOpen, pillarsDown);
-    flow.rebuild(colliders);
+    rebuildColliders();
   }
 
   /**
-   * 把 C 区的立柱切成「被撞毁」的残骸形态（或恢复成完好的立柱）。
-   * 碰撞体与流场一起重建；表现层读 getState().pillarsDown 切换模型。
+   * 把 C 区的立柱全部切成「被撞毁」的残骸形态（或恢复成完好的立柱）。调试 / 截图用；
+   * Boss 战里柱子是被冲撞按根撞毁的（bossCtx.destroyPillar）。
+   * 碰撞体与流场一起重建；表现层读 getState().pillarsDown / destroyedPillars 切换模型。
    */
   function setPillarsDown(down) {
     const next = down === true;
     if (pillarsDown === next) return;
     pillarsDown = next;
-    colliders = buildActiveColliders(level, gateOpen, pillarsDown);
-    flow.rebuild(colliders);
+    destroyedPillars.clear();
+    rebuildColliders();
   }
 
   /** 直接把玩家放到某处（调试与测试用） */
@@ -775,19 +975,43 @@ export function createGame(options = {}) {
 
   /**
    * 把某个实体直接放到某处（测试用：摆靶机、冻结运动）。
+   *
+   * Boss 的朝向与升起进度不在外层实体上，而在 e.boss 里：patch 里的 yaw / rise 会写进 e.boss
+   * （yaw 用逻辑层自己的 wrapAngle 归一化），写完刷新钻头的命中体。
+   *
    * @param {string} id 实体 id
    * @param {number} x
    * @param {number} z
-   * @param {object} [patch] 其它要改的字段
+   * @param {object} [patch] 其它要改的字段（hp / yaw / rise …）
    */
   function placeEntity(id, x, z, patch) {
     const e = entities.find((item) => item.id === id);
     if (!e) return false;
-    e.x = x;
-    e.z = z;
-    e.prevX = x;
-    e.prevZ = z;
-    if (patch) Object.assign(e, patch);
+    // x / z 可以不传（只想改别的字段时）：没传就保持原位
+    if (Number.isFinite(x) && Number.isFinite(z)) {
+      e.x = x;
+      e.z = z;
+      e.prevX = x;
+      e.prevZ = z;
+    }
+    if (patch) {
+      if (e.boss) {
+        if (Number.isFinite(patch.yaw)) {
+          e.boss.yaw = wrapAngle(patch.yaw);
+          e.boss.prevYaw = e.boss.yaw;
+        }
+        if (Number.isFinite(patch.rise)) {
+          e.boss.rise = patch.rise;
+          e.boss.prevRise = patch.rise;
+        }
+        // yaw / rise 只属于 e.boss，不要写进外层实体
+        const { yaw: _yaw, rise: _rise, ...rest } = patch;
+        Object.assign(e, rest);
+        refreshBossHitSpheres(e);
+      } else {
+        Object.assign(e, patch);
+      }
+    }
     return true;
   }
 
@@ -825,32 +1049,6 @@ export function createGame(options = {}) {
     entities.push(e);
     events.push(EVENT.ENEMY_SPAWN, { entityId: id, kind, x, z });
     return e;
-  }
-
-  /**
-   * 在 C 区中央放一个固定不动的「核心占位靶」（Boss 在下一步加入）。
-   * 阵营是 neutral：不会移动、不会被敌人系统推挤，但和靶机一样能被任何武器打中。
-   * @returns {object} 占位靶实体
-   */
-  function spawnCore() {
-    const zoneC = level.zones.C;
-    const spec = CONFIG.core;
-    const core = createEntity(
-      {
-        id: 'core',
-        kind: 'core',
-        faction: 'neutral',
-        x: zoneC ? zoneC.cx : 0,
-        z: zoneC ? zoneC.cz : -97,
-        radius: spec.radius,
-        height: spec.height,
-        hp: spec.hp,
-        respawn: false,
-      },
-      0,
-    );
-    entities.push(core);
-    return core;
   }
 
   /**
@@ -906,9 +1104,15 @@ export function createGame(options = {}) {
     Object.assign(dodge, createDodge());
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i];
-      if (e.faction === 'enemy' || e.kind === 'core') entities.splice(i, 1);
+      if (e.faction === 'enemy') entities.splice(i, 1);
     }
     bolts.length = 0;
+    // Boss 战：柱子复原、时间倍率与相机拉远复位；导演回到 C 区后 Boss 重新登场
+    boss = null;
+    destroyedPillars.clear();
+    timeScale = 1;
+    bossZoom = 1;
+    rebuildColliders();
     restartZone(director, directorCtx, host);
     events.clear();
     events.push(EVENT.RESTART, {});
@@ -938,6 +1142,14 @@ export function createGame(options = {}) {
    */
   function hurtPlayer(amount, fromX, fromZ, source = 'debug') {
     return damagePlayer(player, amount, fromX, fromZ, source, events);
+  }
+
+  // ?boss=1：自动给玩家若干个随机升级（用逻辑层自己的种子随机，方便直接测 Boss 战）
+  const autoCount = Number.isInteger(options.autoUpgrades) ? Math.max(0, options.autoUpgrades) : 0;
+  for (let i = 0; i < autoCount; i++) {
+    const ids = UPGRADES.map((u) => u.id).filter((id) => canUpgrade(upgradeLevels, id));
+    if (ids.length === 0) break;
+    grantUpgrade(rng.pick(ids));
   }
 
   return {
@@ -1002,5 +1214,11 @@ export function createGame(options = {}) {
     getUpgrades: () => upgradeLevels,
     /** 当前的升级修正系数（测试用） */
     getMods: () => mods,
+    /** C 区 Boss 实体（还没登场为 null；测试用） */
+    getBoss: () => boss,
+    /** Boss 上下文（测试用） */
+    getBossCtx: () => bossCtx,
+    /** 当前的时间倍率（演出慢动作；测试用） */
+    getTimeScale: () => timeScale,
   };
 }

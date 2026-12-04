@@ -57,8 +57,10 @@ export function portraitProfile(aspect) {
  * @param {Array} colliders 当前生效的碰撞体
  * @param {object} out 结果写入这里：{x,y,z,tx,ty,tz,fov,distance}
  * @param {number} [aimBlend] 精确瞄准的过渡量 0..1（0 = 普通越肩，1 = 完全拉近）
+ * @param {number} [distanceScale] 额外的距离倍数（Boss 战拉远约 25% 用）：把整个越肩偏移向量等比放大，
+ *        相机沿原来的连线退远，角色在画面里的横向位置不变
  */
-export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0) {
+export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0, distanceScale = 1) {
   const cam = CONFIG.camera;
   const ads = CONFIG.weapon.ads;
   const profile = portraitProfile(aspect);
@@ -67,9 +69,10 @@ export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBle
   const rightZ = -Math.sin(yaw);
 
   const k = aimBlend < 0 ? 0 : aimBlend > 1 ? 1 : aimBlend;
-  const back = (cam.back + (ads.back - cam.back) * k) * profile.distanceScale;
-  const right = cam.right + (ads.right - cam.right) * k;
-  const up = cam.up + (ads.up - cam.up) * k;
+  const scale = profile.distanceScale * distanceScale;
+  const back = (cam.back + (ads.back - cam.back) * k) * scale;
+  const right = (cam.right + (ads.right - cam.right) * k) * distanceScale;
+  const up = (cam.up + (ads.up - cam.up) * k) * distanceScale;
 
   // 期望相机位置（没有遮挡时）
   const wantX = px - dir.x * back + rightX * right;

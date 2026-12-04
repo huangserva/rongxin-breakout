@@ -34,6 +34,8 @@ import { createCombatFx } from './fx/combatFx.js';
 import { createEnemyFx } from './fx/enemyFx.js';
 import { createArsenalFx } from './fx/arsenalFx.js';
 import { createRunFx } from './fx/runFx.js';
+import { createBossFx } from './fx/bossFx.js';
+import { createBossView } from './boss/bossView.js';
 import { createGuideArrows } from './level/guideArrows.js';
 import { prepareEnemyModels } from './enemies/enemyModels.js';
 import { createEnemyViews } from './enemies/enemyViews.js';
@@ -305,6 +307,28 @@ export async function createView(canvas, level, options = {}) {
   /** 生存反馈（后期 uniform）：受伤泛红 / 护盾闪光 / 低血量脉动 / 死亡变灰 / 升级闪光 / 熔池热浪 */
   const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0, flash: 0, heat: 0 };
 
+  // ── Boss「掘心者」：拼装模型 + 动画、预警 / 光束 / 熔柱 / 冲击波等特效 ──
+  const bossView = createBossView({ scene, assets, materials, atlas, cameraKick });
+  const bossFx = createBossFx({
+    scene,
+    camera,
+    atlas,
+    lights: combatFx.lights,
+    cameraKick,
+    materials,
+    level,
+  });
+  report.boss = {
+    modelParts: {
+      chassis: !!(assets.boss && assets.boss.chassis),
+      mech: !!(assets.boss && assets.boss.mech),
+      cannon: !!(assets.boss && assets.boss.cannon),
+    },
+  };
+  if (!assets.boss || !assets.boss.chassis || !assets.boss.mech || !assets.boss.cannon) {
+    report.warnings.push('Boss 的模型部件没有全部加载成功（缺的那部分退回代码几何体，不是下载模型）');
+  }
+
   // ── 「一局」的演出：熔池灼烧、升级光环、闸门蒸汽、地面引导箭头 ──
   const runFx = createRunFx({ scene, camera, atlas, lights: combatFx.lights });
   const guideArrows = createGuideArrows({ scene, level });
@@ -370,6 +394,58 @@ export async function createView(canvas, level, options = {}) {
   /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
   let currentZone = { id: 'A', kind: 'zone' };
 
+  function setRedAlert(on) {
+    const flag = on === true;
+    lighting.setRedAlert(flag);
+    environment.setRedAlert(flag);
+    volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
+    levelView.setRedAlert(flag);
+    if (flag) environment.setZoneNow(currentZone);
+  }
+
+  // ── Boss 战在关卡层的三处联动：被撞毁的立柱、井口盖板、红色警戒 ──
+  /** 当前已经显示成残骸的立柱 id */
+  const wreckedShown = new Set();
+  let hatchShown = 0;
+  let redAlertByBoss = false;
+
+  function syncBossLevel(state, dt) {
+    // 立柱：撞毁哪根换哪根；重开时逻辑层清空 destroyedPillars，这里逐根复原
+    const destroyed = state.destroyedPillars || [];
+    for (let i = 0; i < destroyed.length; i++) {
+      const id = destroyed[i];
+      if (!wreckedShown.has(id)) {
+        wreckedShown.add(id);
+        levelView.setPillarWrecked(id, true);
+      }
+    }
+    for (const id of [...wreckedShown]) {
+      if (!destroyed.includes(id)) {
+        wreckedShown.delete(id);
+        levelView.setPillarWrecked(id, false);
+      }
+    }
+
+    // 井口盖板：登场上升时打开、升完合上；击败下沉时再打开
+    const hatchTarget = bossView.hatchOpenFor(state);
+    hatchShown += (hatchTarget - hatchShown) * Math.min(1, dt * 9);
+    if (Math.abs(hatchTarget - hatchShown) < 0.002) hatchShown = hatchTarget;
+    levelView.setHatchOpen(hatchShown);
+
+    // 红色警戒：第二阶段起到击败演出结束为止
+    const b = state.boss && state.boss.boss;
+    if (b) {
+      const alert = b.phase >= 2 && b.mode !== 'dying' && b.mode !== 'dead';
+      if (alert !== redAlertByBoss) {
+        redAlertByBoss = alert;
+        setRedAlert(alert);
+      }
+    } else if (redAlertByBoss) {
+      redAlertByBoss = false;
+      setRedAlert(false);
+    }
+  }
+
   return {
     renderer,
     scene,
@@ -379,9 +455,10 @@ export async function createView(canvas, level, options = {}) {
     /**
      * @param {object} state 逻辑层状态快照
      * @param {number} alpha 两个逻辑步之间的插值系数（0..1）
-     * @param {number} dt 本帧经过的时间（秒）
+     * @param {number} dt 本帧经过的时间（秒，已乘慢动作倍率）
+     * @param {number} [realDt] 本帧的墙钟时间（不乘慢动作倍率）；全屏白闪按它衰减
      */
-    render(state, alpha, dt = 0) {
+    render(state, alpha, dt = 0, realDt = dt) {
       resetRenderStats(renderer);
       passStats.shadow.calls = 0;
       passStats.shadow.triangles = 0;
@@ -405,6 +482,9 @@ export async function createView(canvas, level, options = {}) {
       arsenalFx.update(dt, state, alpha);
       runFx.update(dt, state);
       guideArrows.update(dt, state);
+      bossView.update(dt, state, alpha, camera);
+      bossFx.update(dt, state, alpha, realDt);
+      syncBossLevel(state, dt);
 
       // ── 生存反馈：全部走后期合成链路 ──
       const P = FX.player;
@@ -476,21 +556,18 @@ export async function createView(canvas, level, options = {}) {
     },
 
     /**
-     * 红色警戒：全场转红（?redalert=1 预览；以后 Boss 第二阶段使用）。
+     * 红色警戒：全场转红（?redalert=1 预览；Boss 第二阶段起由逻辑状态自动切换）。
      * 灯光、环境氛围、光柱和 C 区自己的灯带 / 地面标识一起切。
      */
     setRedAlert(on) {
-      const flag = on === true;
-      lighting.setRedAlert(flag);
-      environment.setRedAlert(flag);
-      volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
-      levelView.setRedAlert(flag);
-      if (flag) environment.setZoneNow(currentZone);
+      redAlertByBoss = false;
+      setRedAlert(on);
     },
 
     /** C 区立柱的残骸形态（逻辑层状态切换时通知） */
     setPillarsDown(on) {
       levelView.setPillarsDown(on === true);
+      for (const id of [...wreckedShown]) wreckedShown.delete(id);
     },
 
     /**
@@ -527,6 +604,8 @@ export async function createView(canvas, level, options = {}) {
           arsenalFx.clear();
           runFx.clear();
           guideArrows.clear();
+          bossView.reset();
+          bossFx.clear();
           cameraKick.reset();
           if (playerView.resetHurt) playerView.resetHurt();
         }
@@ -536,6 +615,8 @@ export async function createView(canvas, level, options = {}) {
       enemyFx.handleEvents(events, state);
       arsenalFx.handleEvents(events, state);
       runFx.handleEvents(events, state);
+      bossView.handleEvents(events, state);
+      bossFx.handleEvents(events, state);
     },
 
     /** 主角落脚时回调（音频层播脚步声用） */
@@ -551,6 +632,8 @@ export async function createView(canvas, level, options = {}) {
         arsenal: arsenalFx.counts(),
         enemies: enemyViews.counts(),
         run: runFx.counts(),
+        boss: bossFx.counts(),
+        bossView: bossView.counts(),
       };
     },
 
@@ -613,6 +696,8 @@ export async function createView(canvas, level, options = {}) {
     },
 
     dispose() {
+      bossFx.dispose();
+      bossView.dispose();
       enemyFx.dispose();
       enemyViews.dispose();
       combatFx.dispose();

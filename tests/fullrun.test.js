@@ -1,8 +1,9 @@
 /**
  * 步骤 6：把游戏变成「一局」——完整流程、区域推进、熔池、确定性。
+ * （步骤 7 起：通关条件从「击毁 C 区占位靶」改成「击败 C 区 Boss 掘心者」。）
  *
- * 完整一局由测试机器人（src/sim/bot.js）代打：无敌、会瞄准开火、会绕盾卫、会选升级、会走进下一区。
- * 这里断言的是「规则」：波次顺序与数量、闸门状态、时序、升级保留、通关时间、全程无 NaN、
+ * 完整一局由测试机器人（src/sim/bot.js）代打：无敌、会瞄准开火、会绕盾卫、会选升级、会走进下一区、
+ * 会打 Boss。这里断言的是「规则」：波次顺序与数量、闸门状态、时序、升级保留、通关时间、全程无 NaN、
  * 敌人不在墙内 / 地图外；以及同一个种子跑两遍结果完全一致。
  */
 
@@ -14,6 +15,7 @@ import { CONFIG, FIXED_DT } from '../src/sim/config.js';
 import { circleHitsAny } from '../src/sim/collision.js';
 import { isInsideMap } from '../src/sim/level.js';
 import { damageEntity } from '../src/sim/entities.js';
+import { damageBoss } from '../src/sim/boss.js';
 import { WAVES, ZONE_ORDER, waveTotal } from '../src/sim/waves.js';
 import { createBot, botInput } from '../src/sim/bot.js';
 import { idle, walk, run, collectEvents } from './helpers.js';
@@ -27,7 +29,7 @@ const S = CONFIG.survival;
  * @param {number} seed
  * @param {number} [maxSeconds] 模拟时间上限
  */
-function playFullRun(seed, maxSeconds = 15 * 60) {
+function playFullRun(seed, maxSeconds = 25 * 60) {
   const game = createGame({ seed, waves: true, god: true });
   const bot = createBot({ seed });
   const level = game.level;
@@ -37,13 +39,19 @@ function playFullRun(seed, maxSeconds = 15 * 60) {
     kills: 0,
     /** 每一波实际出生的数量：[{ zone, wave, counts, total }] */
     waves: [],
-    /** 击杀序列：按发生顺序 "种类:原因:武器" */
+    /** 击杀序列：按发生顺序 "种类:原因:武器"（A / B 区波次 + Boss 战里召唤的小怪） */
     killSeq: [],
+    /** 其中属于 A / B 区波次的击杀 */
+    waveKills: [],
+    /** 其中属于 Boss 战（召唤出来的工蜂 / 滚雷）的击杀 */
+    bossKills: [],
     /** 关键事件时间线：[[时间, 类型, 细节…]] */
     timeline: [],
-    /** 出生批次：[时间, 这一批几只, 出生前同屏几只, 区域, 第几波] */
+    /** 波次出生批次：[时间, 这一批几只, 出生前同屏几只, 区域, 第几波] */
     batches: [],
-    /** 出生时离玩家的距离（最小值） */
+    /** Boss 战里召唤出来的小怪只数（不按波次批次规则出生，单独记） */
+    summoned: 0,
+    /** 波次出生点离玩家的距离（最小值） */
     minSpawnDistance: Infinity,
     maxAlive: 0,
     upgrades: [],
@@ -84,22 +92,33 @@ function playFullRun(seed, maxSeconds = 15 * 60) {
         case 'zoneEnter':
           out.timeline.push([t, 'zoneEnter', ev.zone]);
           break;
-        case 'coreSpawn':
-          out.timeline.push([t, 'coreSpawn']);
+        case 'bossIntroStart':
+          out.timeline.push([t, 'bossIntroStart']);
+          break;
+        case 'bossDefeat':
+          out.timeline.push([t, 'bossDefeat']);
           break;
         case 'victory':
           out.timeline.push([t, 'victory']);
           break;
         case 'enemySpawn': {
+          // Boss 战里召唤出来的小怪不走「每批 3–5 只、间隔 2–3 秒」的波次规则，单独计数
+          if (state.director.phase !== 'wave') {
+            out.summoned += 1;
+            break;
+          }
           const last = out.batches[out.batches.length - 1];
           if (last && last[0] === t) last[1] += 1;
           else out.batches.push([t, 1, state.aliveEnemies - 1, state.director.zone, state.director.wave]);
           out.minSpawnDistance = Math.min(out.minSpawnDistance, Math.hypot(ev.x - state.player.x, ev.z - state.player.z));
           break;
         }
-        case 'destroy':
-          out.killSeq.push(ev.kind === 'core' ? 'core' : `${ev.kind}:${ev.cause}:${ev.weaponId || ''}`);
+        case 'destroy': {
+          const tag = `${ev.kind}:${ev.cause}:${ev.weaponId || ''}`;
+          out.killSeq.push(tag);
+          (state.director.zone === 'C' ? out.bossKills : out.waveKills).push(tag);
           break;
+        }
         default:
           break;
       }
@@ -120,6 +139,17 @@ function playFullRun(seed, maxSeconds = 15 * 60) {
       out.maxAlive = Math.max(out.maxAlive, state.aliveEnemies);
       for (const e of game.getEntities()) {
         if (e.faction !== 'enemy' || !e.alive) continue;
+        if (e.kind === 'boss') {
+          // Boss 没有 ai 字段；它的碰撞用的是「只挡 Boss 的碰撞体」子集（不含断柱与碎块），
+          // 撞柱之后机身会压在断柱上，所以这里只查数值与「是否在地图内」
+          if (!Number.isFinite(e.x + e.z + e.hp + e.boss.yaw)) {
+            problem(`第 ${step} 步 Boss 出现非数值`);
+          }
+          if (!isInsideMap(level, e.x, e.z)) {
+            problem(`第 ${step} 步 Boss 在地图外 (${e.x.toFixed(2)}, ${e.z.toFixed(2)})`);
+          }
+          continue;
+        }
         if (!Number.isFinite(e.x + e.z + e.hp + e.ai.yaw + e.ai.speed)) {
           problem(`第 ${step} 步 ${e.id} 出现非数值`);
         }
@@ -176,14 +206,14 @@ function timelineIndex(run, type, ...details) {
 
 // ───────────────────────── 完整一局 ─────────────────────────
 
-test('完整一局：机器人 15 分钟内通关；波次顺序与数量、闸门状态、时序都符合规则；全程无 NaN、敌人不在墙内或地图外', () => {
+test('完整一局：机器人 25 分钟内通关（击败 Boss）；波次顺序与数量、闸门状态、时序都符合规则；全程无 NaN、敌人不在墙内或地图外', () => {
   const t0 = Date.now();
   const run = playFullRun(2026);
   const realMs = Date.now() - t0;
 
   assert.deepEqual(run.problems, [], '过程中不应出现异常');
   assert.ok(run.victory, '应该通关');
-  assert.ok(run.time <= 15 * 60, `通关用时 ${run.time.toFixed(1)} 秒，超过 15 分钟`);
+  assert.ok(run.time <= 25 * 60, `通关用时 ${run.time.toFixed(1)} 秒，超过 25 分钟`);
   assert.ok(realMs < 60 * 1000, `完整一局的测试跑了 ${realMs} 毫秒，超过 60 秒`);
 
   // ── 波次顺序与数量：和波次表逐波一致 ──
@@ -196,7 +226,8 @@ test('完整一局：机器人 15 分钟内通关；波次顺序与数量、闸�
   );
   assert.equal(run.timeline.filter((r) => r[1] === 'waveCleared').length, 6, '6 波全部清空');
 
-  // ── 分批：每批 3–5 只，间隔 2–3 秒；同屏不超过 16；出生点离玩家 ≥ 10 米 ──
+  // ── 分批（只算 A / B 区的波次；Boss 战里召唤出来的小怪不走这套规则）：每批 3–5 只，间隔 2–3 秒；
+  //    同屏不超过 16；出生点离玩家 ≥ 10 米 ──
   assert.ok(run.batches.length >= 20, `整局应该有几十批出生，实际 ${run.batches.length} 批`);
   for (let i = 0; i < run.batches.length; i++) {
     assert.ok(
@@ -217,15 +248,16 @@ test('完整一局：机器人 15 分钟内通关；波次顺序与数量、闸�
   assert.ok(run.maxAlive <= D.maxAlive, `同屏最多 ${run.maxAlive} 只，超过上限 ${D.maxAlive}`);
   assert.ok(run.minSpawnDistance >= D.minSpawnDistance - 1e-6, `出生点离玩家最近 ${run.minSpawnDistance.toFixed(2)} 米，应 ≥ ${D.minSpawnDistance} 米`);
 
-  // ── 事件顺序：清波 → 整备 → 选升级 → 开闸门 → 进下一区（闸门关上）→ 2 秒后第 1 波 ──
-  const order = run.timeline.filter((r) => r[1] !== 'waveStart' && r[1] !== 'waveCleared' && r[1] !== 'coreSpawn');
+  // ── 事件顺序：清波 → 整备 → 选升级 → 开闸门 → 进下一区（闸门关上）→ …… → 进 C 区 → Boss 登场 → 击败 → 通关 ──
+  const order = run.timeline.filter((r) => r[1] !== 'waveStart' && r[1] !== 'waveCleared');
   assert.deepEqual(
     order.map((r) => (r[1].startsWith('gate') ? `${r[1]}:${r[2]}` : r[1])),
     [
       'zoneEnter', 'upgradeOffer', 'upgradePicked', 'gateOpen:gateAB', 'gateClose:gateAB', 'zoneEnter',
-      'upgradeOffer', 'upgradePicked', 'gateOpen:gateBC', 'gateClose:gateBC', 'zoneEnter', 'victory',
+      'upgradeOffer', 'upgradePicked', 'gateOpen:gateBC', 'gateClose:gateBC', 'zoneEnter',
+      'bossIntroStart', 'bossDefeat', 'victory',
     ],
-    '关键事件的顺序：进区 → 清完 3 波 → 整备 → 选升级 → 开闸门 → 进下一区（闸门关上）→ …… → 通关',
+    '关键事件的顺序：进区 → 清完 3 波 → 整备 → 选升级 → 开闸门 → 进下一区（闸门关上）→ …… → 进 C 区 → Boss 登场 → 击败 → 通关',
   );
   // 选的那张一定是当次给出的三张之一
   const offers = run.timeline.filter((r) => r[1] === 'upgradeOffer');
@@ -254,12 +286,26 @@ test('完整一局：机器人 15 分钟内通关；波次顺序与数量、闸�
     const gap = run.timeline[next][0] - run.timeline[cleared][0];
     assert.ok(Math.abs(gap - D.intermission) <= 2 * FIXED_DT, `${zone} 区第 ${wave} 波清空到第 ${wave + 1} 波间隔 ${gap.toFixed(3)} 秒，应为 5 秒`);
   }
-  for (const zone of ['B', 'C']) {
-    const enter = timelineIndex(run, 'zoneEnter', zone);
-    const first = zone === 'B' ? timelineIndex(run, 'waveStart', 'B', 1) : timelineIndex(run, 'coreSpawn');
+  // B 区：进区 2 秒后第 1 波
+  {
+    const enter = timelineIndex(run, 'zoneEnter', 'B');
+    const first = timelineIndex(run, 'waveStart', 'B', 1);
     const gap = run.timeline[first][0] - run.timeline[enter][0];
-    assert.ok(gap <= D.firstWaveDelay + 2 * FIXED_DT, `进入 ${zone} 区后 ${gap.toFixed(3)} 秒就开始，内容应在 2 秒后`);
+    assert.ok(gap <= D.firstWaveDelay + 2 * FIXED_DT, `进入 B 区后 ${gap.toFixed(3)} 秒就开始，内容应在 2 秒后`);
     assert.ok(gap >= -1e-9);
+  }
+  // C 区没有波次：进区的同一步 Boss 就开始登场；击败演出演完才通关
+  {
+    const enter = timelineIndex(run, 'zoneEnter', 'C');
+    const intro = timelineIndex(run, 'bossIntroStart');
+    const defeat = timelineIndex(run, 'bossDefeat');
+    const victory = timelineIndex(run, 'victory');
+    assert.ok(enter >= 0 && intro > enter && defeat > intro && victory > defeat, '进 C 区 → 登场 → 击败 → 通关');
+    assert.ok(
+      run.timeline[intro][0] - run.timeline[enter][0] <= FIXED_DT + 1e-9,
+      '进入 C 区的同一步 Boss 就开始登场',
+    );
+    assert.ok(run.timeline[victory][0] - run.timeline[defeat][0] > 0, '击败演出演完之后才通关');
   }
   // 走进下一区的同一刻，身后的闸门关上
   for (const [gate, zone] of [['gateAB', 'B'], ['gateBC', 'C']]) {
@@ -275,17 +321,25 @@ test('完整一局：机器人 15 分钟内通关；波次顺序与数量、闸�
     assert.ok(cleared < picked && picked < open, `${gate} 在 ${zone} 区清空并选完升级之后才打开`);
   }
 
-  // ── 击杀：101 只敌人全部被消灭；机器人确实对盾卫开过火 ──
+  // ── 击杀：101 只波次敌人全部被消灭；Boss 战里召唤出来的小怪另外算；机器人确实对盾卫开过火 ──
   const total = expectedWaves().reduce((n, w) => n + w.total, 0);
   assert.equal(total, 101);
-  assert.equal(run.killSeq.length, total + 1, '101 只敌人 + 占位靶');
-  assert.equal(run.killSeq[run.killSeq.length - 1], 'core');
-  assert.equal(run.killSeq.filter((k) => k.startsWith('guard:')).length, 3, '3 只盾卫');
+  assert.equal(run.waveKills.length, total, '101 只波次敌人全部被消灭（含自爆的滚雷）');
+  assert.equal(run.waveKills.filter((k) => k.startsWith('guard:')).length, 3, '3 只盾卫');
+  for (const k of run.bossKills) {
+    assert.ok(
+      k.startsWith('drone:') || k.startsWith('roller:'),
+      `Boss 战里只会有召唤出来的工蜂 / 滚雷被消灭，实际出现 ${k}`,
+    );
+  }
+  assert.equal(run.killSeq.length, run.waveKills.length + run.bossKills.length, '击杀序列 = 波次击杀 + Boss 战击杀');
   assert.ok(run.botStats.shotsAtGuard >= 3, '机器人对盾卫开过火');
   assert.ok(run.botStats.grenades >= 1, '机器人用过脉冲雷');
 
   console.log(
-    `    完整一局：模拟 ${run.time.toFixed(1)} 秒通关，击杀 ${run.kills}（其中滚雷自爆 ${run.killSeq.filter((k) => k === 'roller:self:').length} 只不计入），` +
+    `    完整一局：模拟 ${run.time.toFixed(1)} 秒通关（击败 Boss），波次击杀 ${run.waveKills.length} 只` +
+      `（其中滚雷自爆 ${run.waveKills.filter((k) => k === 'roller:self:').length} 只）、` +
+      `Boss 战召唤 ${run.summoned} 只 / 击杀 ${run.bossKills.length} 只，` +
       `同屏最多 ${run.maxAlive} 只，升级 ${run.upgrades.join(' + ')}，真实耗时 ${realMs} 毫秒`,
   );
 });
@@ -451,27 +505,71 @@ test('死亡后按 R：从当前区域的第 1 波重来，已获得的升级保
   assert.equal(game.getState().director.wave, 1, '重来的这一波就是第 1 波');
 });
 
-test('C 区占位靶：生命 800，击毁即通关；?zone=C 直接从 C 区开始', () => {
+test('C 区 Boss 战：没有波次与占位靶，进区即 Boss 登场；击败 Boss 才通关；?zone=C 直接从 C 区开始', () => {
   const game = createGame({ seed: 3, waves: true, god: true, startZone: 'C' });
-  game.step(FIXED_DT, idle());
   let state = game.getState();
-  const core = state.entities.find((e) => e.kind === 'core');
-  assert.ok(core, 'C 区中央有占位靶');
-  assert.equal(core.hp, CONFIG.core.hp);
-  assert.equal(core.hp, 800);
-  assert.equal(state.director.phase, 'core');
-  assert.equal(state.director.victory, false);
+  assert.equal(state.director.phase, 'idle', '第一拍之前导演还没开始');
+  assert.equal(state.boss, null, '还没进区，Boss 不存在');
 
-  const events = collectEvents(game, 0.5, idle());
-  assert.ok(events.some((e) => e.type === 'coreSpawn'));
+  const events = collectEvents(game, FIXED_DT, idle());
+  state = game.getState();
+  assert.equal(state.director.phase, 'boss', 'C 区没有波次，进区直接是 Boss 战');
+  assert.equal(state.director.victory, false);
+  assert.ok(state.boss, 'C 区中央的井口上有 Boss');
+  assert.equal(state.boss.kind, 'boss');
+  assert.equal(state.boss.hp, CONFIG.boss.hp);
+  assert.equal(state.boss.hp, 6000);
+  assert.equal(state.boss.boss.mode, 'intro', '默认带登场演出');
+  assert.ok(events.some((e) => e.type === 'zoneEnter' && e.zone === 'C'));
+  assert.ok(events.some((e) => e.type === 'bossIntroStart'));
+  assert.ok(!events.some((e) => e.type === 'coreSpawn'), '不再有占位靶事件');
+  assert.equal(state.entities.filter((e) => e.kind === 'core').length, 0, '不再有占位靶实体');
+  assert.equal(game.getDirector().log.length, 0, 'C 区没有波次记录');
+
+  // 不打它就不会通关（登场演出 3 秒：升到顶之后咆哮一次）
+  const during = collectEvents(game, 2.5, idle());
+  assert.ok(during.some((e) => e.type === 'bossRoar'), '登场演出里有咆哮');
   assert.equal(game.getState().director.victory, false, '没打它就不会通关');
 
-  // 直接判死 → 通关
-  damageEntity(game.getEntities().find((e) => e.kind === 'core'), 1e9, 0);
-  const after = collectEvents(game, 0.1, idle());
-  assert.ok(after.some((e) => e.type === 'victory'));
-  assert.equal(game.getState().director.victory, true);
-  assert.equal(game.getState().director.phase, 'victory');
+  // 等登场演出结束（演出期间 Boss 无敌、玩家不会受伤）
+  for (let i = 0; i < 6 * 60 && game.getState().boss.boss.mode !== 'idle'; i++) {
+    game.step(FIXED_DT, idle());
+    game.drainEvents();
+  }
+  state = game.getState();
+  assert.equal(state.boss.boss.mode, 'idle');
+  assert.equal(state.boss.boss.invulnerable, false);
+
+  // 一次伤害打不穿两个阶段：打到 66% → 转阶段（无敌 2 秒）→ 打到 33% → 转阶段 → 最后打空
+  const boss = game.getBoss();
+  const ctx = game.getBossCtx();
+  const bodyPoint = () => ({ x: boss.x, y: CONFIG.boss.height * 0.75, z: boss.z });
+  for (const line of [CONFIG.boss.hp * CONFIG.boss.phase2At, CONFIG.boss.hp * CONFIG.boss.phase3At]) {
+    const hit = damageBoss(boss, 1e9, bodyPoint(), ctx);
+    assert.equal(hit.killed, false, '一次伤害不会直接打死：血量被卡在阶段线上');
+    assert.ok(Math.abs(boss.hp - line) < 1e-6, `血量被卡在阶段线（${boss.hp}）`);
+    assert.equal(boss.boss.mode, 'shift');
+    assert.equal(boss.boss.invulnerable, true);
+    for (let i = 0; i < 6 * 60 && boss.boss.mode === 'shift'; i++) {
+      game.step(FIXED_DT, idle());
+      game.drainEvents();
+    }
+    assert.equal(boss.boss.mode, 'idle', '转阶段演出结束');
+  }
+  assert.equal(boss.boss.phase, 3);
+  assert.equal(game.getState().director.victory, false, '转阶段期间不会通关');
+
+  // 第三阶段没有阶段线：一次把血打空 → 击败演出 → 通关
+  const kill = damageBoss(boss, 1e9, bodyPoint(), ctx);
+  assert.equal(kill.killed, true);
+  assert.equal(boss.boss.mode, 'dying');
+  const after = collectEvents(game, 12, idle());
+  assert.ok(after.some((e) => e.type === 'bossDefeat'));
+  assert.ok(after.some((e) => e.type === 'victory'), '击败演出演完之后通关');
+  state = game.getState();
+  assert.equal(state.boss.boss.mode, 'dead');
+  assert.equal(state.director.victory, true);
+  assert.equal(state.director.phase, 'victory');
 });
 
 // ───────────────────────── 熔池 ─────────────────────────

@@ -11,6 +11,7 @@
  *   ?zone=A|B|C   ?seed=数字   ?fx=low|mid|high   ?whitebox=1   ?debug=1   ?shot=场景名
  *   ?waves=0（退回沙盒）  ?god=1（无敌）  ?targets=1（放回 A 区靶机）
  *   ?pillarsdown=1（C 区立柱残骸）  ?redalert=1（C 区全场转红）
+ *   ?boss=1（跳过 A/B 区直接打 Boss，自动 6 个升级）  ?bossphase=2|3  ?bossintro=0（跳过登场演出）
  */
 
 import { createGame } from './sim/game.js';
@@ -23,6 +24,7 @@ import { createView } from './view/createView.js';
 import { createDebugHud } from './view/debugHud.js';
 import { createHud } from './view/hud/hud.js';
 import { createRunHud } from './view/hud/runHud.js';
+import { createBossHud } from './view/hud/bossHud.js';
 import { createAudio } from './audio/audio.js';
 import { createSfx } from './audio/sfx.js';
 import { QUALITY } from './view/quality.js';
@@ -32,6 +34,7 @@ import {
   applyShotScene,
   shotInput,
   createFightJudge,
+  createBossJudge,
   SHOT_SEED,
   SHOT_SETTLE_FRAMES,
 } from './view/shots.js';
@@ -44,16 +47,27 @@ if (params.shot && !shot) {
 
 const canvas = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
-hudRoot.textContent = '熔芯突围 · 步骤 6　加载素材中…';
+hudRoot.textContent = '熔芯突围 · 步骤 7　加载素材中…';
+
+/** ?boss=1：跳过 A、B 区直接打 Boss（截图场景也可以用 boss: true 指定） */
+const bossMode = shot ? shot.boss === true : params.boss;
 
 const game = createGame({
   seed: shot ? SHOT_SEED : params.seed,
-  startZone: shot ? shot.zone : params.zone,
+  startZone: shot ? shot.zone : bossMode ? 'C' : params.zone,
   // 截图场景按场景定义开关；普通游玩默认是「一局」（?waves=0 / ?god=1 / ?targets=1 可改）
-  waves: shot ? (shot.waves ?? shot.spawn) === true : params.waves,
+  // Boss 场景必须开导演：C 区没有波次，导演一进 C 区才会把 Boss 放出来
+  waves: shot ? shot.boss === true || (shot.waves ?? shot.spawn) === true : bossMode ? true : params.waves,
   god: shot ? shot.god === true : params.god,
   targets: shot ? shot.targets === true : params.targets,
   pillarsDown: shot ? shot.pillarsDown === true : params.pillarsDown,
+  // Boss：阶段起点（?bossphase=2|3）、登场演出开关（?bossintro=0）与截图用的「第一招」
+  bossPhase: shot ? shot.bossPhase : params.bossPhase,
+  // 截图场景只有显式写了 bossIntro: true 才播登场演出；其余 Boss 场景直接开打
+  bossIntro: shot ? shot.bossIntro === true : params.bossIntro,
+  bossFirstMove: shot ? shot.bossFirstMove : undefined,
+  // ?boss=1 自动给 6 个随机升级（用逻辑层自己的种子随机，方便直接测 Boss 战）
+  autoUpgrades: shot ? shot.autoUpgrades : bossMode ? 6 : 0,
 });
 /** 闸门状态快照：要在截图场景改闸门之前取，这样改动才会通知表现层 */
 let gateSnapshot = { ...game.getState().gates };
@@ -103,6 +117,12 @@ const runHud = createRunHud({
   upgrade: document.getElementById('hud-upgrade'),
   burn: document.getElementById('hud-burn'),
   onPick: (index) => pickUpgrade(index),
+});
+
+/** Boss 战的 HUD：顶部大血条（66% / 33% 阶段刻度）、名字「掘心者」、阶段提示、通关文字 */
+const bossHud = createBossHud({
+  root: document.getElementById('hud-boss'),
+  damageRoot: document.getElementById('hud-damage'),
 });
 
 // ── 音频：AudioContext 要等第一次用户点击之后才能创建并恢复 ──
@@ -162,6 +182,9 @@ function fastForwardWithBot(ffBot, target) {
 
 if (shot) {
   // 截图场景：隐藏调试文字，把逻辑层摆到固定位置（准星、命中标记、伤害数字照常显示）
+  // Boss 场景：导演在第一次 step 时才会把 Boss 创建出来，而 entities.boss 的摆位要用到它 ——
+  // 先走一步（事件留在队列里，主循环第一帧照常分发给表现层，登场演出从头开始）。
+  if (shot.boss === true) game.step(FIXED_DT, shotInput(shot, aspect, game.getTick()));
   applyShotScene(game, shot);
   if (shot.fastForward || shot.bot) {
     const ffBot = createBot({ seed: shot.botSeed, pickUpgrades: shot.botPick !== false });
@@ -191,6 +214,14 @@ if (shot) {
         window.__shotJudge = info;
       },
     });
+  } else if (shot.freezeWhen && typeof shot.freezeWhen === 'object' && shot.freezeWhen.boss) {
+    freezeJudge = createBossJudge({
+      getState: () => game.getState(),
+      kind: shot.freezeWhen.boss,
+      onHit: (info) => {
+        window.__shotJudge = info;
+      },
+    });
   }
 }
 
@@ -212,7 +243,7 @@ window.addEventListener('resize', syncViewport);
 syncViewport();
 
 // 调试句柄：控制台里可以直接看逻辑层状态
-window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, runHud, bot };
+window.__rongxin = { game, input, view, params, shot, audio, sfx, hud, runHud, bossHud, bot };
 
 let lastTime = performance.now();
 let accumulator = 0;
@@ -258,7 +289,8 @@ function finishMeasure(mr, now) {
     medianFrameMs: median,
     p99FrameMs: p99,
     worstFrameMs: samples.length > 0 ? samples[samples.length - 1] : 0,
-    pixels: view.measurePixels(),
+    // 冻结帧上量好的那份（见 __shotReady 那里）；没有就退回当前帧
+    pixels: window.__shotFrozenPixels || view.measurePixels(),
     drawCalls: stats.frame.drawCalls,
     triangles: stats.frame.triangles,
     sceneDrawCalls: stats.scene.drawCalls,
@@ -306,6 +338,7 @@ function frame(now) {
   if (frameDt > 0.25) frameDt = 0.25;
 
   // 机体损毁后画面放慢（只是把时间放慢，不改任何规则）；按 R 从当前区域出生点满状态重来
+  // Boss 的演出（转阶段、击败）也有慢动作：逻辑层把倍率放在 getTimeScale() 里，这里取最小的一个。
   // 这里读的是零分配访问器：getState() 每次都会把整份状态深拷贝一遍，主循环每帧要读好几处，
   // 全走 getState() 的话 GC 压力会直接把平均值帧时间拉高。
   const deadNow = game.isPlayerDead();
@@ -313,7 +346,7 @@ function frame(now) {
     game.restart();
     input.setAim(game.getPlayerYaw(), 0);
   }
-  const timeScale = deadNow ? FX.player.death.timeScale : 1;
+  const timeScale = deadNow ? FX.player.death.timeScale : game.getTimeScale();
 
   // ── 升级界面：游戏暂停（逻辑步不推进），鼠标放开；按 1 / 2 / 3 或点卡片选一张 ──
   // 数字键平时是换枪，这里把锁存的「按了哪个数字键」取走交给升级界面。
@@ -397,14 +430,16 @@ function frame(now) {
   view.handleEvents(events, state);
   sfx.handleEvents(events);
   hud.handleEvents(events);
-  runHud.handleEvents(events);
+  runHud.handleEvents(events, state);
+  bossHud.handleEvents(events, state);
 
   // ── 按刷新率渲染（冻结时特效时间也停住：dt = 0）──
   // 截图场景里特效时间跟着逻辑步走：这样「逻辑第 N 步」对应的画面每次都一样，
   // 不会因为无头浏览器这一帧跑了 1 步还是 2 步而让弹道 / 光斑提前或推迟老化。
   const alpha = frozen ? 1 : accumulator / FIXED_DT;
   const renderDt = frozen ? 0 : shot ? steps * FIXED_DT : frameDt * timeScale;
-  view.render(state, alpha, renderDt);
+  // 墙钟帧时间单独传一份：全屏白闪这类「不跟慢动作走」的效果按它衰减
+  view.render(state, alpha, renderDt, frozen ? 0 : frameDt);
   const hudView = { camera: view.camera, width: viewWidth, height: viewHeight };
   hud.update(state, renderDt, hudView);
   // 「一局」HUD 的界面动画（卡片滑入、提示淡入淡出、灼烧脉动）走墙钟时间，不跟逻辑步走：
@@ -412,6 +447,8 @@ function frame(now) {
   // 透明度 0、背景也永远不变暗。冻结画面时照旧给 0，动画停在原地，截图可复现。
   // 也不乘 timeScale：机体损毁后的慢动作不该拖慢界面。
   runHud.update(state, frozen ? 0 : frameDt, hudView);
+  // Boss HUD（血条残影、名字动画、阶段提示、通关文字）同样走墙钟时间
+  bossHud.update(state, frozen ? 0 : frameDt, hudView);
 
   // 闸门状态变了才通知表现层
   for (const id of Object.keys(state.gates)) {
@@ -462,6 +499,13 @@ function frame(now) {
   // 画面稳定之后才通知截图脚本（冻结场景要等冻结后的几帧也画完）
   const freezes = freezeTick !== null || freezePhase !== null || freezeJudge !== null;
   if (shot && frameCount >= SHOT_SETTLE_FRAMES && (!freezes || frozenFrames >= 6)) {
+    if (window.__shotReady !== true) {
+      // 亮度 / 近黑 / 过曝必须量在截图的那一帧上：measureLive 场景在统计帧时间期间逻辑会继续推进，
+      // 等统计结束再读像素，量到的已经是十几秒之后的另一帧 —— 和存下来的 PNG 对不上，
+      // 验收数字等于在描述一张没人看过的画面。像素读取必须紧跟 render、同一个任务里做，
+      // 所以趁通知就绪时读一次存起来，finishMeasure 直接用它。
+      window.__shotFrozenPixels = view.measurePixels();
+    }
     window.__shotReady = true;
   }
 }

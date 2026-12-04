@@ -327,11 +327,210 @@ export const CONFIG = deepFreeze({
     tick: 0.25,
   },
 
-  /** C 区占位靶（Boss 在下一步加入） */
-  core: {
-    hp: 800,
-    radius: 2.2,
-    height: 4.4,
+  /**
+   * C 区 Boss「掘心者」：失控的主钻机（步骤 7）。
+   *
+   * 状态机在 boss.js；这里只放数值。所有招式的「前摇」都是下限：
+   * 逻辑层实际给出的预警时间不会短于这里的值（测试遍历招式表断言这一点）。
+   */
+  boss: {
+    id: 'boss',
+    name: '掘心者',
+
+    /** 最大生命 */
+    hp: 6000,
+    /** 身体半径（米）：主角的碰撞半径是 0.4 */
+    radius: 3.2,
+    /** 身体高度（米）：主角约 1.9 */
+    height: 6,
+
+    /** 阶段 1–2 的移动速度（米/秒） */
+    speed: 2.2,
+    /** 阶段 3 的移动速度 */
+    speedPhase3: 3.2,
+    /** 转身速度（度/秒）：有限，所以绕背打核心可行 */
+    turnRateDeg: 60,
+    /** 离玩家这么近就不再往前挤（米）：钻头比身体还靠前 */
+    keepDistance: 5.6,
+    /**
+     * 玩家贴脸（比这个距离近）时 Boss 往后退，退到这个距离为止。
+     * 贴身时弹幕（要求 ≥ 6.5 米，内圈是盲区）与冲撞（要求 ≥ 5 米）都放不出来，
+     * 不退的话玩家只要贴上去 Boss 就只剩震地可放，而震地又不能连出两次。
+     */
+    backOffDistance: 6.8,
+    /** 后退速度是移动速度的几成 */
+    backOffSpeedScale: 0.7,
+    /** 玩家在这个距离内才会用「震地」（米） */
+    slamRange: 7,
+
+    /** 弱点倍率 */
+    coreDamageMul: 2,
+    drillDamageMul: 0.5,
+    /** 撞柱眩晕期间受到的伤害倍率 */
+    stunDamageMul: 1.5,
+    /**
+     * 弱点几何（相对机身：forward 沿朝向、up 离地、0 为机身轴线）。
+     * 命中点落在这些球 / 锥里才算打到对应部位。
+     */
+    backCore: { forward: -2.7, up: 3.5, radius: 1.6 },
+    /** 第三阶段外露的胸口核心：压在钻头上方、躯干正面（表现层的胸甲与外露核心按这个位置摆放） */
+    chestCore: { forward: 2.7, up: 4.1, radius: 1.3 },
+    drill: { forwardBase: 2.4, forwardTip: 5.2, up: 2.2, radiusBase: 1.45 },
+
+    /** 阶段血量比例：降到 phase2At 进第二阶段，降到 phase3At 进第三阶段 */
+    phase2At: 0.66,
+    phase3At: 0.33,
+    /** 转阶段：无敌 + 演出时长（秒，真实时间） */
+    phaseShiftTime: 2,
+    /** 转阶段开头的一小段慢动作（真实时间 / 倍率）：总时长仍然不超过 phaseShiftTime */
+    phaseShiftSlowmo: { realTime: 0.4, scale: 0.4 },
+    /** 登场演出时长（秒）：期间无敌 */
+    introTime: 3,
+    /** 登场后到第一招之间的间隔（秒） */
+    introGap: [1.2, 1.6],
+
+    /** 招式间隔（秒），按阶段 */
+    gap: { 1: [1.5, 2.5], 2: [1.2, 2.0], 3: [1.0, 1.6] },
+
+    /** 冲撞撞上柱子：Boss 眩晕多久（秒） */
+    pillarStun: 3,
+    /** 冲撞撞墙：Boss 眩晕多久（秒） */
+    wallStun: 1,
+    /** 脉冲雷命中：当前招式的前摇延长多久（秒） */
+    grenadeWindupExtend: 0.5,
+
+    /**
+     * 能量弹（扇形弹幕用；与炮手的弹共用同一套弹丸逻辑）。
+     * 炮口在 3.4 米高处，弹道略微向下：瞄着 aimDistance 米外、离地 aimHeight 的点打，
+     * 所以弹丸在 dangerInner–dangerOuter 这段距离里才够得着玩家（地面扇形预警就画这一段）。
+     */
+    bolt: {
+      radius: 0.3,
+      life: 4,
+      muzzleHeight: 3.4,
+      muzzleSide: 2.3,
+      muzzleForward: 1.2,
+      aimDistance: 14,
+      aimHeight: 1.1,
+      dangerInner: 7.5,
+      dangerOuter: 21,
+    },
+
+    /** 招式表：每一招的前摇 / 执行 / 收招数值 */
+    moves: {
+      /** 扇形弹幕：前摇 0.7 秒（两门炮发光 + 地面扇形预警），3 排 × 7 颗 */
+      barrage: {
+        windup: 0.7,
+        rows: 3,
+        /** 第三阶段改成 5 排 */
+        rowsPhase3: 5,
+        perRow: 7,
+        /** 扇形张角（度） */
+        arcDeg: 80,
+        /** 弹速（米/秒）、伤害、排间隔（秒） */
+        speed: 14,
+        damage: 12,
+        rowInterval: 0.35,
+        recover: 0.5,
+      },
+      /** 钻头冲撞：前摇 1.1 秒（钻头加速 + 5 米宽直线预警带），冲出 26 米 */
+      charge: {
+        windup: 1.1,
+        laneWidth: 5,
+        distance: 26,
+        speed: 22,
+        damage: 40,
+        knockbackDistance: 7,
+        knockbackTime: 0.35,
+        recover: 0.6,
+      },
+      /** 震地：玩家在 7 米内才用；前摇 0.8 秒（抬身 + 半径 8 米圆形预警） */
+      slam: {
+        windup: 0.8,
+        radius: 8,
+        damage: 30,
+        recover: 0.7,
+      },
+      /** 熔流喷发（第二阶段起）：5 个半径 2.5 米的橙色预警圈，每个预警 1 秒，间隔 0.4 秒 */
+      eruption: {
+        windup: 1.0,
+        count: 5,
+        radius: 2.5,
+        warnTime: 1.0,
+        interval: 0.4,
+        damage: 28,
+        /** 灼烧区持续（秒）与每秒伤害 */
+        burnTime: 4,
+        burnDps: 15,
+        /** 灼烧结算间隔（秒） */
+        burnTick: 0.25,
+        /** 第一个圈在玩家脚下，其余在玩家周围这个半径内随机（且不出场地） */
+        spread: 6,
+        /** 熔柱持续多久（表现层用） */
+        columnTime: 0.7,
+        recover: 0.5,
+      },
+      /** 召唤（仅第二阶段）：每 20 秒从场地边缘召来 工蜂 ×4 + 滚雷 ×2 */
+      summon: {
+        windup: 0.8,
+        interval: 20,
+        drones: 4,
+        rollers: 2,
+        /** 场上小怪超过这个数就跳过这一轮 */
+        skipAbove: 8,
+        recover: 0.4,
+      },
+      /** 回旋光束（仅第三阶段）：前摇 1.2 秒，两道相对光束绕 Boss 转 300 度 */
+      beam: {
+        windup: 1.2,
+        sweepDeg: 300,
+        angularSpeedDeg: 55,
+        /** 离地高度（米） */
+        height: 1.0,
+        /** 每秒伤害与结算间隔 */
+        dps: 45,
+        tick: 0.1,
+        /** 光束半宽（米）：玩家圆柱碰到光束带就受伤 */
+        halfWidth: 0.35,
+        /** 光束从机身表面之外这么远开始发光（米） */
+        startOffset: 2.6,
+        recover: 0.8,
+      },
+    },
+
+    /** 击败演出：连续小爆炸 → 大爆炸 + 时间放慢 → 下沉 → 通关 */
+    defeat: {
+      smallExplosionTime: 2.5,
+      /** 时间放慢的真实时长（秒）与倍率 */
+      slowmoRealTime: 1.5,
+      slowmoScale: 0.35,
+      /** 下沉用时（表现层用；按放慢后的时间算） */
+      sinkTime: 0.5,
+    },
+
+    /** Boss 战时相机距离倍数（拉远约 25%）与过渡时长（秒） */
+    cameraDistanceScale: 1.25,
+    cameraZoomTime: 1.2,
+
+    /**
+     * 登场镜头：低机位仰拍并缓慢推近。
+     * 机位落在「Boss → 玩家」方向上、绕 Boss 偏开 orbitDeg 的位置（不是玩家正后方）：
+     * 这样主角留在画面一侧、离镜头也不近，显得很小，又不会正好挡住 Boss 的正面。
+     */
+    introCamera: {
+      /** 机位离井口多远（米），推近时缩到 pushTo */
+      distance: 18,
+      pushTo: 15,
+      /** 机位绕 Boss 偏开的角度（度）。45° 时机位正好落在立柱后面，30° 才躲得开 */
+      orbitDeg: 30,
+      /** 机位离地多高、看向多高 */
+      height: 2.0,
+      lookHeight: 3.4,
+      fovDeg: 46,
+      /** 镜头占满画面的起止进度（占登场时长的比例） */
+      holdFrom: 0.12,
+      holdTo: 0.86,
+    },
   },
 
   /** 靶机（测试用目标） */

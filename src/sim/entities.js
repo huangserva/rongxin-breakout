@@ -219,7 +219,8 @@ export function damageEntity(e, amount, tick) {
  * @returns {boolean} 是否生效
  */
 export function stunEntity(e, time) {
-  if (!e.alive || e.faction !== 'enemy' || !(time > 0)) return false;
+  // Boss 不吃眩晕（脉冲雷对它只延长当前招式的前摇，见 boss.js）
+  if (!e.alive || e.faction !== 'enemy' || e.kind === 'boss' || !(time > 0)) return false;
   if (time > e.stunLeft) e.stunLeft = time;
   return true;
 }
@@ -236,7 +237,8 @@ export function stunEntity(e, time) {
  * @returns {boolean} 是否生效
  */
 export function knockbackEntity(e, dirX, dirZ, distance, duration) {
-  if (!e.alive || e.faction !== 'enemy') return false;
+  // Boss 不会被击退（6 米高的钻机）
+  if (!e.alive || e.faction !== 'enemy' || e.kind === 'boss') return false;
   const len = Math.hypot(dirX, dirZ);
   if (!(len > 1e-6) || !(distance > 0)) return false;
   e.kbDirX = dirX / len;
