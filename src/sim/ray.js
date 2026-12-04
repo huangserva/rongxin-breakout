@@ -216,6 +216,35 @@ export function rayCylinder(o, d, cx, cz, r, y0, y1, out) {
 }
 
 /**
+ * 射线与球。起点在球里时返回 t = 0。
+ * @returns {boolean} 是否命中，结果写进 out
+ */
+export function raySphere(o, d, cx, cy, cz, r, out) {
+  const fx = o.x - cx;
+  const fy = o.y - cy;
+  const fz = o.z - cz;
+  const b = fx * d.x + fy * d.y + fz * d.z;
+  const c = fx * fx + fy * fy + fz * fz - r * r;
+  if (c <= 0) {
+    // 起点就在球里
+    out.t = 0;
+    out.nx = -d.x;
+    out.ny = -d.y;
+    out.nz = -d.z;
+    return true;
+  }
+  const disc = b * b - c;
+  if (disc < 0) return false;
+  const t = -b - Math.sqrt(disc);
+  if (t < 0) return false;
+  out.t = t;
+  out.nx = (fx + d.x * t) / r;
+  out.ny = (fy + d.y * t) / r;
+  out.nz = (fz + d.z * t) / r;
+  return true;
+}
+
+/**
  * 打一条射线，返回最近的命中。
  *
  * @param {{x:number,y:number,z:number}} origin 起点
@@ -266,7 +295,7 @@ export function castRay(origin, dir, colliders, entities, maxDist, out) {
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
       if (!e.alive) continue;
-      const hit = rayCylinder(origin, dir, e.x, e.z, e.radius, e.y, e.y + e.height, _cur);
+      let hit = rayCylinder(origin, dir, e.x, e.z, e.radius, e.y, e.y + e.height, _cur);
       if (hit && _cur.t < _best.t && _cur.t <= maxDist) {
         _best.t = _cur.t;
         _best.nx = _cur.nx;
@@ -275,6 +304,23 @@ export function castRay(origin, dir, colliders, entities, maxDist, out) {
         _best.surface = 'entity';
         _best.collider = null;
         _best.entity = e;
+      }
+      // 额外的命中体（Boss 的钻头伸出机身的那一截）：球，取最近的
+      const spheres = e.hitSpheres;
+      if (spheres) {
+        for (let k = 0; k < spheres.length; k++) {
+          const s = spheres[k];
+          hit = raySphere(origin, dir, s.x, s.y, s.z, s.r, _cur);
+          if (hit && _cur.t < _best.t && _cur.t <= maxDist) {
+            _best.t = _cur.t;
+            _best.nx = _cur.nx;
+            _best.ny = _cur.ny;
+            _best.nz = _cur.nz;
+            _best.surface = 'entity';
+            _best.collider = null;
+            _best.entity = e;
+          }
+        }
       }
     }
   }

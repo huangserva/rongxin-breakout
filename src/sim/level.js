@@ -455,13 +455,20 @@ export function zoneAt(level, x, z) {
  * 当前生效的碰撞体：静态碰撞体 + 关闭着的闸门门板。
  * @param {object} level
  * @param {Record<string, boolean>} [gateOpen] 闸门 id → 是否打开；缺省用关卡默认值
- * @param {boolean} [pillarsDown] C 区立柱是否已被撞毁（换成残骸形态的碰撞体）
+ * @param {boolean} [pillarsDown] C 区立柱是否全部已被撞毁（换成残骸形态的碰撞体）
+ * @param {Set<string>} [destroyedPillars] Boss 战：已经被撞毁的立柱 id（按根替换成残骸；优先于 pillarsDown）
  */
-export function buildActiveColliders(level, gateOpen, pillarsDown = false) {
+export function buildActiveColliders(level, gateOpen, pillarsDown = false, destroyedPillars = null) {
   let list = level.colliders;
-  if (pillarsDown && level.pillarWrecks) {
+  const wrecks = level.pillarWrecks || [];
+  if (destroyedPillars && destroyedPillars.size > 0) {
+    list = list.filter((c) => !(c.wreckId && destroyedPillars.has(c.wreckId)));
+    for (const wreck of wrecks) {
+      if (destroyedPillars.has(wreck.id)) list.push(wreck.stump, ...wreck.debris);
+    }
+  } else if (pillarsDown && wrecks.length > 0) {
     list = list.filter((c) => !c.wreckId);
-    for (const wreck of level.pillarWrecks) {
+    for (const wreck of wrecks) {
       list.push(wreck.stump, ...wreck.debris);
     }
   } else {

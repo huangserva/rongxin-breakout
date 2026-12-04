@@ -35,6 +35,8 @@ export function initSurvival(player, god = false, mods = NO_MODS) {
   player.deadTime = 0;
   /** 调试用的无敌开关（?god=1） */
   player.god = god === true;
+  /** 演出保护：Boss 登场 / 转阶段 / 击败演出期间为 true，期间任何来源的伤害都不结算 */
+  player.immune = false;
   return player;
 }
 
@@ -51,7 +53,7 @@ export function initSurvival(player, god = false, mods = NO_MODS) {
  * @returns {boolean} 是否真的扣了血（无敌 / 死亡 / 闪避无敌时为 false）
  */
 export function damagePlayer(player, amount, fromX, fromZ, source, events, force = false) {
-  if (player.dead || player.god || (player.invulnerable && !force)) return false;
+  if (player.dead || player.god || player.immune || (player.invulnerable && !force)) return false;
   if (!(amount > 0)) return false;
 
   const shieldBefore = player.shield;

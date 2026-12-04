@@ -223,9 +223,13 @@ function explode(g, ctx, tick, events) {
     if (!hasLineOfSight(g.x, g.y, g.z, e.x, targetY, e.z, ctx.colliders)) continue;
 
     hit.push(e.id);
-    const result = damageEntity(e, G.damage, tick);
-    if (!result) continue;
     const point = { x: e.x, y: e.height * 0.5, z: e.z };
+    // Boss 战：命中 Boss 时由钩子全权结算（部位倍率、无敌），并把当前招式的前摇延长 0.5 秒
+    const hook = ctx.hitEntity ? ctx.hitEntity : null;
+    const hooked = hook ? hook(e, G.damage, point) : null;
+    const result = hooked || damageEntity(e, G.damage, tick);
+    if (!result) continue;
+    if (hooked && ctx.onEntityHit) ctx.onEntityHit(e);
     events.push(EVENT.DAMAGE, {
       entityId: e.id,
       amount: result.dealt,
@@ -233,7 +237,11 @@ function explode(g, ctx, tick, events) {
       hpLeft: e.hp,
       killed: result.killed,
       weaponId: 'pulseGrenade',
+      part: hooked ? hooked.part : null,
+      multiplier: hooked ? hooked.multiplier : 1,
+      blocked: hooked ? hooked.blocked === true : false,
     });
+    if (hooked) continue; // Boss：不吃眩晕、不走击毁结算
     if (result.killed) {
       // 击毁事件由 settleEnemyDeaths 统一结算（计击杀、滚雷殉爆），这里只标原因
       e.ai.deathCause = 'blast';

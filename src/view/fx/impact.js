@@ -37,7 +37,7 @@ export function applyHitstop(events, hitstop) {
       elite ||= event.elite === true;
     } else if (event.type === EVENT.FIRE && event.weaponId === 'railCannon') {
       rail ||= (event.pierce?.hits?.filter((hit) => hit.killed).length ?? 0) > 1;
-    } else if (event.type === 'bossPhase' || event.type === 'bossDefeated') {
+    } else if (event.type === EVENT.BOSS_PHASE || event.type === EVENT.BOSS_DEFEATED) {
       dramatic = true;
     }
   }

@@ -139,14 +139,18 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     if (flow.state === 'playing' && !scripted && !touch && !autoplay && !input.isLocked()) requestPlay('resume');
   });
 
-  function onRunEnd(outcome, overrides = {}) {
-    if (flow.state !== 'playing' || !['death', 'victory'].includes(outcome)) return false;
-    const state = getGame().getState();
-    result = {
+  function runStats(state) {
+    return {
       ...stats.snapshot(state), difficulty: settings.difficulty,
       zone: state.director.enabled ? state.director.zoneName : state.zone.name,
-      wave: wave?.current, ...overrides,
+      wave: wave?.current,
     };
+  }
+
+  function onRunEnd(outcome, overrides = {}) {
+    if (flow.state !== 'playing' || !['death', 'victory'].includes(outcome)) return false;
+    result = { ...runStats(getGame().getState()), ...overrides };
+    boss = undefined;
     if (outcome === 'victory') {
       result.rating = result.rating ?? rateRun(result);
       const old = records[result.difficulty];
@@ -199,6 +203,7 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
     get wave() { return wave; },
     get upgradeOptions() { return upgradeOptions; },
     get training() { return tutorial.active; },
+    runStats,
     onRunEnd,
     setWave(value) { wave = value; },
     setBossBar(name, hp, phase) { boss = name ? { name, hp, phase } : undefined; },
@@ -223,9 +228,8 @@ export function createSession({ canvas, input, settings, getGame, newRun, onSett
         for (const event of events) {
           if (event.type === EVENT.PICKUP_COLLECT) ui.queueNotice(supplies[event.kind]);
         }
-        if (state.player.dead) onRunEnd('death');
       }
-      ui.update(state, dt, stats.streak(state.time), tutorial.label, wave);
+      ui.update(state, dt, stats.streak(state.time), tutorial.label, wave, boss);
     },
   };
 }

@@ -289,3 +289,38 @@ Kenney 三个包的 zip、poly.pizza 的 `static.poly.pizza` GLB 直链）都返
 
 **B / C 两区都没有用到的模型**：C 区没有用 `tank` / `structure` / `crateC`；B 区用了 `crateC`（2 件）
 但没用 `tank` / `structure`。原因是尺寸与「贴墙凸出不超过 0.45 米」的约束冲突。
+
+---
+
+## 15. 步骤 7：计划用的素材 → 状态 → 实际使用
+
+| 计划 | 状态 | 实际 |
+| --- | --- | --- |
+| Boss 主体：CC0 大型机甲 / 机械模型的部件（躯干、肩甲、炮管、履带或底盘、管线） | 已完成 | 新下载 Quaternius 的 `Mech`（poly.pizza `4UvIHxnoSR`）当躯干；复用步骤 4 入库的 `tank.glb` 当履带底盘、`turret-cannon.glb` ×2 当肩炮；复用场景模型 `chimney_detailed` / `pipes-a` / `pipe` / `metal-support` / `vent` 当管线细节 |
+| 钻头（带螺旋槽的锥体） | **代码生成** | 没有下载模型：`makeDrillGeometry` 生成带螺旋槽的锥面网格，材质用已入库的 ambientCG `brushedMetal` 法线 / 粗糙度 / 金属度贴图 |
+| 背部散热核心 | **代码生成** | 外壳 + 12 片鳍片 + 发光球，代码几何体；外壳与鳍片挂 `brushedMetal` 细节贴图 |
+| 胸口可炸开的装甲板 | **代码生成** | 4 块盒体 + Canvas 画的黄黑斜条贴图，叠 `paintedMetal` 细节贴图；炸开时按带重力的碎块处理 |
+| PBR 贴图与法线细节 | 已完成 | 复用已入库的 ambientCG 贴图（`brushedMetal`、`paintedMetal`、`wallPanels`），按真实尺寸做盒投影展开第二套 UV |
+
+## 16. 步骤 7：下载失败 / 不可用项
+
+无。本步只新下载了一个文件（`models/boss/mech.glb`），一次成功；许可证据与 sha256 记录在
+`public/assets/licenses/quaternius-polypizza.txt` 的「步骤 7」段，并已登记进
+`public/assets/manifest.json`（163 个文件，`npm run check:assets` 通过）。
+
+## 17. 步骤 7：下载成功但没有用到的素材
+
+无。`models/boss/mech.glb` 的四肢与头部骨骼在拼装时丢弃（只烘焙 `Torso / Chest / Body` 三个骨骼），
+其余部件全部用上。
+
+## 18. 步骤 7：仍为代码几何体 / 代码合成的部分
+
+如实点名，汇报里也按这个口径：
+
+- **Boss 专属的三个部件都是代码生成的几何体**（钻头、背部散热核心、胸口装甲板），不是下载的模型。
+  它们挂了 ambientCG 的 PBR 细节贴图与法线，但几何体本身是代码算出来的。
+- **Boss 的传感器头、6 盏警示灯、钻头卡箍、4 条黄黑警示漆条**：代码几何体。
+- **地面预警**（扇形 / 直线带 / 圆形 / 双直线 / 熔流圈）：自定义着色器，代码生成。
+- **招式特效**（熔柱、灼烧区、回旋光束、冲击波、裂纹、拖尾、碎块、蒸汽、白闪、余烬）：代码生成的
+  网格与粒子，粒子贴图来自 Kenney Particle Pack。
+- **Boss HUD 与 Boss 音效合成层**：DOM + CSS / Web Audio 合成，没有新的音频文件。

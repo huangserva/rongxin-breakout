@@ -197,6 +197,33 @@
   text-align: center;
 }
 .rx-objective { inset: 3% auto auto 50%; transform: translateX(-50%); }
+.rx-boss {
+  position: absolute;
+  top: max(3%, calc(env(safe-area-inset-top) + 5px));
+  left: 50%;
+  width: min(46vw, 36em);
+  min-width: 14em;
+  padding: .35em .75em .55em;
+  transform: translateX(-50%);
+  border-block: 1px solid #ffac786c;
+  background: #161a22ea;
+  box-sizing: border-box;
+}
+.rx-boss > div { display: flex; justify-content: space-between; align-items: baseline; }
+.rx-boss small { color: var(--rx-warm); }
+.rx-boss progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: clamp(5px, .9vh, 10px);
+  margin-top: .35em;
+  border: 0;
+  background: #332b32;
+  accent-color: #ff704b;
+}
+.rx-boss progress::-webkit-progress-bar { background: #332b32; }
+.rx-boss progress::-webkit-progress-value { background: #ff704b; }
+.rx-boss progress::-moz-progress-bar { background: #ff704b; }
 .rx-objective small { display: block; color: var(--rx-ice); margin-top: .06em; }
 .rx-region {
   position: absolute;

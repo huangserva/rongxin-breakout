@@ -35,6 +35,8 @@ import { createCombatFx } from './fx/combatFx.js';
 import { createEnemyFx } from './fx/enemyFx.js';
 import { createArsenalFx } from './fx/arsenalFx.js';
 import { createRunFx } from './fx/runFx.js';
+import { createBossFx } from './fx/bossFx.js';
+import { createBossView } from './boss/bossView.js';
 import { createGuideArrows } from './level/guideArrows.js';
 import { prepareEnemyModels } from './enemies/enemyModels.js';
 import { createEnemyViews } from './enemies/enemyViews.js';
@@ -127,7 +129,7 @@ export async function createView(canvas, level, options = {}) {
       render(state, alpha, dt = 0) {
         resetRenderStats(renderer);
         applyCamera(state, alpha);
-        options.cameraDirector?.apply(camera, state, alpha, dt);
+        if (!state.boss && !state.presentation) options.cameraDirector?.apply(camera, state, alpha, dt);
         playerView.update(state, alpha, dt);
         sun.position.set(
           playerView.group.position.x + sunOffset.x,
@@ -312,6 +314,28 @@ export async function createView(canvas, level, options = {}) {
   const survivalFx = { hurt: 0, shield: 0, lowHp: 0, desat: 0, flash: 0, heat: 0 };
   const zoneGrade = createZoneGrade();
 
+  // ── Boss「掘心者」：拼装模型 + 动画、预警 / 光束 / 熔柱 / 冲击波等特效 ──
+  const bossView = createBossView({ scene, assets, materials, atlas, cameraKick });
+  const bossFx = createBossFx({
+    scene,
+    camera,
+    atlas,
+    lights: combatFx.lights,
+    cameraKick,
+    materials,
+    level,
+  });
+  report.boss = {
+    modelParts: {
+      chassis: !!(assets.boss && assets.boss.chassis),
+      mech: !!(assets.boss && assets.boss.mech),
+      cannon: !!(assets.boss && assets.boss.cannon),
+    },
+  };
+  if (!assets.boss || !assets.boss.chassis || !assets.boss.mech || !assets.boss.cannon) {
+    report.warnings.push('Boss 的模型部件没有全部加载成功（缺的那部分退回代码几何体，不是下载模型）');
+  }
+
   // ── 「一局」的演出：熔池灼烧、升级光环、闸门蒸汽、地面引导箭头 ──
   const runFx = createRunFx({ scene, camera, atlas, lights: combatFx.lights });
   const guideArrows = createGuideArrows({ scene, level });
@@ -391,6 +415,48 @@ export async function createView(canvas, level, options = {}) {
   /** 最近一帧玩家所在区域（红色警戒切换时用来立刻重算氛围） */
   let currentZone = { id: 'A', kind: 'zone' };
 
+  function setRedAlert(on) {
+    const flag = on === true;
+    if (redAlert === flag) return;
+    redAlert = flag;
+    zoneGrade.setAlert(flag);
+    lighting.setRedAlert(flag);
+    environment.setRedAlert(flag);
+    volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
+    levelView.setRedAlert(flag);
+  }
+
+  // ── Boss 战中的逐根立柱损毁与井口盖板 ──
+  /** 当前已经显示成残骸的立柱 id */
+  const wreckedShown = new Set();
+  let hatchShown = 0;
+
+  function syncBossLevel(state, dt) {
+    // 立柱：撞毁哪根换哪根；重开时逻辑层清空 destroyedPillars，这里逐根复原
+    const destroyed = state.destroyedPillars || [];
+    for (let i = 0; i < destroyed.length; i++) {
+      const id = destroyed[i];
+      if (!wreckedShown.has(id)) {
+        wreckedShown.add(id);
+        levelView.setPillarWrecked(id, true);
+        shadowDirty = true;
+      }
+    }
+    for (const id of [...wreckedShown]) {
+      if (!destroyed.includes(id)) {
+        wreckedShown.delete(id);
+        levelView.setPillarWrecked(id, false);
+        shadowDirty = true;
+      }
+    }
+
+    // 井口盖板：登场上升时打开、升完合上；击败下沉时再打开
+    const hatchTarget = bossView.hatchOpenFor(state);
+    hatchShown += (hatchTarget - hatchShown) * Math.min(1, dt * 9);
+    if (Math.abs(hatchTarget - hatchShown) < 0.002) hatchShown = hatchTarget;
+    levelView.setHatchOpen(hatchShown);
+  }
+
   return {
     renderer,
     scene,
@@ -400,9 +466,10 @@ export async function createView(canvas, level, options = {}) {
     /**
      * @param {object} state 逻辑层状态快照
      * @param {number} alpha 两个逻辑步之间的插值系数（0..1）
-     * @param {number} dt 本帧经过的时间（秒）
+     * @param {number} dt 本帧经过的时间（秒，已乘慢动作倍率）
+     * @param {number} [realDt] 本帧的墙钟时间（不乘慢动作倍率）；全屏白闪按它衰减
      */
-    render(state, alpha, dt = 0) {
+    render(state, alpha, dt = 0, realDt = dt) {
       resetRenderStats(renderer);
       passStats.shadow.calls = 0;
       passStats.shadow.triangles = 0;
@@ -411,11 +478,11 @@ export async function createView(canvas, level, options = {}) {
 
       applyCamera(state, alpha);
       // [mobile-prep] 演示机位只覆盖表现相机，保留逻辑层的准星和弹道。
-      options.cameraDirector?.apply(camera, state, alpha, dt);
+      if (!state.boss && !state.presentation) options.cameraDirector?.apply(camera, state, alpha, dt);
       // 镜头后坐叠在逻辑相机之上（必须在 lookAt 之后），之后立刻更新矩阵：
       // 粒子系统要读相机的右 / 上向量来面向镜头
       cameraKick.update(dt);
-      if (!options.cameraDirector && shakeScale > 0) cameraKick.apply(camera, shakeScale);
+      if ((!options.cameraDirector || state.boss) && shakeScale > 0) cameraKick.apply(camera, shakeScale);
       camera.updateMatrixWorld();
 
       playerView.update(state, alpha, dt);
@@ -428,6 +495,9 @@ export async function createView(canvas, level, options = {}) {
       arsenalFx.update(dt, state, alpha);
       runFx.update(dt, state);
       guideArrows.update(dt, state);
+      bossView.update(dt, state, alpha, camera);
+      bossFx.update(dt, state, alpha, realDt);
+      syncBossLevel(state, dt);
 
       // ── 生存反馈：全部走后期合成链路 ──
       const P = FX.player;
@@ -550,23 +620,17 @@ export async function createView(canvas, level, options = {}) {
     },
 
     /**
-     * 红色警戒：全场转红（?redalert=1 预览；以后 Boss 第二阶段使用）。
+     * 红色警戒：全场转红（?redalert=1 预览；Boss 第二阶段起由逻辑状态自动切换）。
      * 灯光、环境氛围、光柱和 C 区自己的灯带 / 地面标识一起切。
      */
     setRedAlert(on) {
-      const flag = on === true;
-      redAlert = flag; // [ui-audio]
-      zoneGrade.setAlert(flag);
-      lighting.setRedAlert(flag);
-      environment.setRedAlert(flag);
-      volumetrics.setZoneColor('C', flag ? SHAFT_COLOR_RED : null);
-      levelView.setRedAlert(flag);
-      if (flag) environment.setZoneNow(currentZone);
+      setRedAlert(on);
     },
 
     /** C 区立柱的残骸形态（逻辑层状态切换时通知） */
     setPillarsDown(on) {
       levelView.setPillarsDown(on === true);
+      wreckedShown.clear();
       shadowDirty = true; // [ui-audio]
     },
 
@@ -592,6 +656,8 @@ export async function createView(canvas, level, options = {}) {
         } else if (ev.type === EVENT.UPGRADE_PICKED) {
           // 选完升级：一次青色的全屏闪光（光环在 runFx 里）
           survivalFx.flash = 1;
+        } else if (ev.type === EVENT.BOSS_DEFEATED) {
+          cameraKick.shake(0.6);
         } else if (ev.type === EVENT.RESTART) {
           // 重开：清掉上一局留下的全部演出
           survivalFx.hurt = 0;
@@ -605,6 +671,8 @@ export async function createView(canvas, level, options = {}) {
           arsenalFx.clear();
           runFx.clear();
           guideArrows.clear();
+          bossView.reset();
+          bossFx.clear();
           cameraKick.reset();
           if (playerView.resetHurt) playerView.resetHurt();
         }
@@ -614,6 +682,8 @@ export async function createView(canvas, level, options = {}) {
       enemyFx.handleEvents(events, state);
       arsenalFx.handleEvents(events, state);
       runFx.handleEvents(events, state);
+      bossView.handleEvents(events, state);
+      bossFx.handleEvents(events, state);
     },
 
     /** 主角落脚时回调（音频层播脚步声用） */
@@ -629,6 +699,8 @@ export async function createView(canvas, level, options = {}) {
         arsenal: arsenalFx.counts(),
         enemies: enemyViews.counts(),
         run: runFx.counts(),
+        boss: bossFx.counts(),
+        bossView: bossView.counts(),
       };
     },
 
@@ -692,6 +764,8 @@ export async function createView(canvas, level, options = {}) {
     },
 
     dispose() {
+      bossFx.dispose();
+      bossView.dispose();
       enemyFx.dispose();
       enemyViews.dispose();
       combatFx.dispose();

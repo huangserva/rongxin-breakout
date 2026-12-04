@@ -8,7 +8,8 @@
  *   3. 一波清空 → 5 秒间歇（提示「第 X 波已清除」，然后提示「第 X+1 波」）；
  *   4. 一个区域的波次全部清空 → 「整备」：三选一升级（游戏暂停）；
  *   5. 选完升级 → 通往下一区的闸门打开 → 玩家走进下一区 → 身后的闸门关闭 → 回到第 1 步；
- *   6. 最后一个区域（C 区）没有波次：放一个占位靶，击毁即通关。
+ *   6. 最后一个区域（C 区）没有波次：Boss 战。玩家一进 C 区闸门就在身后关上，Boss 从井口升起；
+ *      击败 Boss（且击败演出演完）即通关。
  *
  * 纯数据 + 纯函数：不碰任何浏览器对象，随机数只从逻辑层的 rng 取。
  * 导演不直接改别的模块，只通过 host 上那几个函数（开关闸门、放敌人、发升级），
@@ -37,7 +38,7 @@ export function createDirector(options = {}) {
     zone: options.zone || 'A',
     /**
      * idle 等待开局 / countdown 开波前的倒计时 / wave 战斗中 / intermission 波间间歇 /
-     * upgrade 三选一（游戏暂停）/ travel 闸门已开、等玩家走进下一区 / core 占位靶 / victory 通关
+     * upgrade 三选一（游戏暂停）/ travel 闸门已开、等玩家走进下一区 / boss Boss 战 / victory 通关
      */
     phase: 'idle',
     /** 当前阶段剩余时间（countdown / intermission） */
@@ -58,8 +59,8 @@ export function createDirector(options = {}) {
     spawnPoints: [],
     /** 三选一的候选项（upgrade 阶段） */
     offer: null,
-    /** C 区占位靶的实体 id */
-    coreId: null,
+    /** C 区 Boss 战进行中（Boss 还没被击败） */
+    bossFight: false,
     /** 已通关 */
     victory: false,
     /** 统计：每一波实际出生的数量 [{ zone, wave, counts, total }]（测试用） */
@@ -226,7 +227,7 @@ function openGate(d, ctx, host) {
   return true;
 }
 
-/** 进入一个区域：有波次就等 2 秒开第 1 波；没有波次（C 区）就放占位靶 */
+/** 进入一个区域：有波次就等 2 秒开第 1 波；没有波次（C 区）就开始 Boss 战 */
 function enterZone(d, ctx, host, zone) {
   d.zone = zone;
   d.waveIndex = -1;
@@ -241,11 +242,10 @@ function enterZone(d, ctx, host, zone) {
     d.phase = 'countdown';
     d.timer = D.firstWaveDelay;
   } else {
-    // 最后一个区域（C 区）：放一个占位靶，击毁即通关（Boss 在下一步加入）
-    const core = host.spawnCore();
-    d.coreId = core ? core.id : null;
-    d.phase = 'core';
-    if (core) ctx.events.push(EVENT.CORE_SPAWN, { entityId: core.id, x: core.x, z: core.z });
+    // 最后一个区域（C 区）：Boss 战。登场、阶段、击败都由 boss.js 的状态机推进
+    d.phase = 'boss';
+    d.bossFight = true;
+    host.startBoss();
   }
 }
 
@@ -254,7 +254,7 @@ function enterZone(d, ctx, host, zone) {
  *
  * @param {object} d 导演状态
  * @param {object} ctx { player, level, colliders, flow, entities, events, rng, zone }
- * @param {object} host { setGate, gateOpen, spawnEnemy, spawnCore, rollOffer }
+ * @param {object} host { setGate, gateOpen, spawnEnemy, startBoss, isBossDefeated, rollOffer }
  * @param {number} h 本步时长
  */
 export function stepDirector(d, ctx, host, h) {
@@ -335,14 +335,14 @@ export function stepDirector(d, ctx, host, h) {
       return;
     }
 
-    case 'core': {
-      const core = ctx.entities.find((e) => e.id === d.coreId);
-      if (core && !core.dead) return;
+    case 'boss':
+      // Boss 被击败、且击败演出演完 → 通关
+      if (!host.isBossDefeated()) return;
+      d.bossFight = false;
       d.victory = true;
       d.phase = 'victory';
       ctx.events.push(EVENT.VICTORY, { zone: d.zone });
       return;
-    }
 
     default:
       // upgrade：等玩家选；victory：通关后什么都不做
@@ -381,7 +381,7 @@ export function resumeAfterUpgrade(d, ctx, host) {
 
 /**
  * 玩家死亡后按 R：从当前区域的第 1 波重来（升级保留）。
- * 已经开着的闸门重新关上；C 区重新放一个满血的占位靶。
+ * 已经开着的闸门重新关上；C 区从 Boss 登场重新开始（柱子复原）。
  */
 export function restartZone(d, ctx, host) {
   if (!d.enabled) return;
@@ -395,7 +395,7 @@ export function restartZone(d, ctx, host) {
   d.spawnedKinds = {};
   d.spawnPoints = [];
   d.victory = false;
-  d.coreId = null;
+  d.bossFight = false;
   if (waveCount(d.zone) > 0) {
     d.phase = 'countdown';
     d.timer = D.firstWaveDelay;
@@ -426,6 +426,8 @@ export function snapshotDirector(d, entities, level) {
     /** 整备阶段：闸门已开，等玩家走进下一区 */
     nextZone: d.phase === 'travel' ? ZONE_ORDER[ZONE_ORDER.indexOf(d.zone) + 1] || null : null,
     offer: d.offer ? d.offer.map((o) => ({ ...o })) : null,
+    /** C 区 Boss 战进行中 */
+    bossFight: d.phase === 'boss',
     victory: d.victory,
   };
 }

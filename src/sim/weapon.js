@@ -702,9 +702,17 @@ function hitInfoOf(hit) {
   };
 }
 
-/** 扣血 + 生成伤害 / 击毁事件（先攒着，等开火事件推出去之后再按顺序推）；返回是否击毁 */
-function damageAndReport(entity, amount, point, tick, out, weaponId, crit = false) {
-  const result = damageEntity(entity, amount, tick);
+/**
+ * 扣血 + 生成伤害 / 击毁事件（先攒着，等开火事件推出去之后再按顺序推）；返回是否击毁。
+ *
+ * ctx.hitEntity 是 Boss 战的钩子：命中 Boss 时由它全权结算
+ * （部位倍率、无敌、阶段线都在 boss.js 里），这里只负责把结果写成事件。
+ * 钩子返回 null 表示这个实体不归它管，按常规结算。
+ */
+function damageAndReport(entity, amount, point, tick, out, weaponId, crit = false, ctx = null) {
+  const hook = ctx && ctx.hitEntity ? ctx.hitEntity : null;
+  const hooked = hook ? hook(entity, amount, point) : null;
+  const result = hooked || damageEntity(entity, amount, tick);
   if (!result) return false;
   out.push({
     type: EVENT.DAMAGE,
@@ -715,8 +723,13 @@ function damageAndReport(entity, amount, point, tick, out, weaponId, crit = fals
     killed: result.killed,
     weaponId,
     crit,
+    /** Boss 的命中部位（core / drill / body / armor）与实际倍率；其它实体为 null / 1 */
+    part: hooked ? hooked.part : null,
+    multiplier: hooked ? hooked.multiplier : 1,
+    /** Boss 无敌（登场 / 转阶段 / 击败演出）：这一发没掉血 */
+    blocked: hooked ? hooked.blocked === true : false,
   });
-  if (result.killed) {
+  if (result.killed && !hooked) {
     if (entity.ai) entity.ai.deathWeapon = weaponId;
     out.push({
       type: EVENT.DESTROY,
@@ -842,7 +855,7 @@ function firePellets(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
           const damage = rollDamage(def, hit.t, ctx, _roll);
           pellet.damage = damage;
           pellet.crit = _roll.crit;
-          damageAndReport(hit.entity, damage, info.point, tick, followUps, weapon.id, _roll.crit);
+          damageAndReport(hit.entity, damage, info.point, tick, followUps, weapon.id, _roll.crit, ctx);
 
           const kb = def.knockback;
           if (kb && hit.t <= kb.maxRange && !knockTargets.has(hit.entity)) {
@@ -924,7 +937,7 @@ function firePiercing(weapon, def, ctx, spreadDeg, muzzle, tick, events) {
       z: muzzle.z + dir.z * t,
     };
     const damage = rollDamage(def, t, ctx, _roll);
-    const killed = damageAndReport(entity, damage, point, tick, followUps, weapon.id, _roll.crit);
+    const killed = damageAndReport(entity, damage, point, tick, followUps, weapon.id, _roll.crit, ctx);
     hits.push({ entityId: entity.id, kind: entity.kind, point, killed, damage, blocked: false });
   }
 

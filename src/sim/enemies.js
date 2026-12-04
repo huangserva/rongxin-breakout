@@ -328,7 +328,7 @@ function stepGunner(e, ctx, h) {
       const my = spec.muzzleHeight;
       const mz = e.z + ai.aimDirZ * spec.muzzleForward;
       const boltId = `bolt-${ctx.nextBoltId++}`;
-      ctx.bolts.push(createBolt(boltId, mx, my, mz, ai.aimDirX, ai.aimDirY, ai.aimDirZ, ctx.difficulty?.damage));
+      ctx.bolts.push(createBolt(boltId, mx, my, mz, ai.aimDirX, ai.aimDirY, ai.aimDirZ, null, ctx.difficulty?.damage));
       ctx.events.push(EVENT.ENEMY_FIRE, {
         entityId: e.id,
         boltId,
@@ -685,7 +685,8 @@ export function blast(ctx, x, y, z, source, tick) {
   const list = ctx.entities;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (e === source || !e.alive || e.faction !== 'enemy') continue;
+    // Boss 有装甲：滚雷爆炸伤不到它
+    if (e === source || !e.alive || e.faction !== 'enemy' || e.kind === 'boss') continue;
     const d = Math.hypot(e.x - x, e.z - z) - e.radius;
     if (d > radius) continue;
     if (!hasLineOfSight(x, y, z, e.x, Math.min(E.eyeHeight, e.height * 0.5 + 0.1), e.z, ctx.colliders)) {
@@ -719,7 +720,10 @@ export function blast(ctx, x, y, z, source, tick) {
 
 // ───────────────────────── 能量弹 ─────────────────────────
 
-export function createBolt(id, x, y, z, dx, dy, dz, damageScale = 1) { // [ui-audio]
+/**
+ * @param {object} [overrides] 覆盖默认数值（Boss 的弹幕用：速度 / 半径 / 伤害 / 寿命 / owner）
+ */
+export function createBolt(id, x, y, z, dx, dy, dz, overrides = null, damageScale = 1) {
   const spec = CONFIG.enemies.gunner;
   return {
     id,
@@ -736,6 +740,9 @@ export function createBolt(id, x, y, z, dx, dy, dz, damageScale = 1) { // [ui-au
     radius: spec.boltRadius,
     damage: spec.boltDamage * damageScale,
     life: spec.boltLife,
+    /** 谁打的：'gunner'（炮手）/ 'boss'（Boss 弹幕）；Boss 的弹在转阶段 / 击败时会被清掉 */
+    owner: 'gunner',
+    ...(overrides || {}),
   };
 }
 
@@ -842,7 +849,8 @@ export function stepEnemies(ctx, h, tick) {
   const roller = CONFIG.enemies.roller;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (e.faction !== 'enemy') continue;
+    // Boss 不走小怪这一套：它有自己的状态机（boss.js），由 createGame 单独推进
+    if (e.faction !== 'enemy' || e.kind === 'boss') continue;
     const ai = e.ai;
     e.prevX = e.x;
     e.prevZ = e.z;
@@ -920,11 +928,11 @@ export function separateEnemies(ctx, h) {
   const fixed = (e) => e.stunLeft > 0 || e.kbLeft > 0;
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
-    if (!a.alive || a.faction !== 'enemy') continue;
+    if (!a.alive || a.faction !== 'enemy' || a.kind === 'boss') continue;
     const aFixed = fixed(a);
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
-      if (!b.alive || b.faction !== 'enemy') continue;
+      if (!b.alive || b.faction !== 'enemy' || b.kind === 'boss') continue;
       const bFixed = fixed(b);
       if (aFixed && bFixed) continue;
       const dx = b.x - a.x;
@@ -975,7 +983,8 @@ function warheadBlast(ctx, x, z, tick, damage, radius) {
   const list = ctx.entities;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (!e.alive || e.faction !== 'enemy') continue;
+    // Boss 有装甲：爆裂弹头的小爆炸伤不到它
+    if (!e.alive || e.faction !== 'enemy' || e.kind === 'boss') continue;
     const d = Math.hypot(e.x - x, e.z - z) - e.radius;
     if (d > radius) continue;
     const targetY = Math.min(E.eyeHeight, e.height * 0.5 + 0.1);
@@ -1034,7 +1043,7 @@ export function settleEnemyDeaths(ctx, tick) {
 
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (e.faction !== 'enemy' || !e.dead || e.ai.deathHandled) continue;
+    if (e.faction !== 'enemy' || e.kind === 'boss' || !e.dead || e.ai.deathHandled) continue;
     settle(e);
     if (
       mods.warheadDamage > 0 &&
@@ -1052,7 +1061,7 @@ export function settleEnemyDeaths(ctx, tick) {
     // 小爆炸打死的敌人：计入击杀、滚雷殉爆；不会再触发新的小爆炸
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (e.faction !== 'enemy' || !e.dead || e.ai.deathHandled) continue;
+      if (e.faction !== 'enemy' || e.kind === 'boss' || !e.dead || e.ai.deathHandled) continue;
       settle(e);
     }
   }
@@ -1063,7 +1072,7 @@ export function countAliveEnemies(entities) {
   let n = 0;
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
-    if (e.faction === 'enemy' && e.alive) n += 1;
+    if (e.faction === 'enemy' && e.kind !== 'boss' && e.alive) n += 1;
   }
   return n;
 }

@@ -65,6 +65,16 @@ export const SHOT_STEPS = {
     'upgrade-cards',
     'lava-burn',
   ],
+  7: [
+    'boss-intro',
+    'boss-full',
+    'boss-back',
+    'boss-charge',
+    'boss-pillar',
+    'boss-p2',
+    'boss-p3-beam',
+    'boss-defeat',
+  ],
 };
 
 /** 连续射击的帧时间测量用这个场景（不拍图，只量 60 秒帧时间） */
@@ -81,6 +91,7 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   gates    闸门 id → 是否打开（缺省用关卡默认值）
  *   ── 步骤 3 新增：脚本化输入 ──
  *   moveX / moveZ   移动输入（相对相机朝向，W = moveZ = 1）
+ *                   moveXFrom / moveXTo 只在这两步之间横移（缺省 = 一直按住）
  *   fire            是否按住开火键
  *   aim             是否按住右键精确瞄准
  *   yawDrift        每一步给瞄准偏航角加多少弧度（配合 yawDriftFrom 用；缺省不漂移）
@@ -96,6 +107,7 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   ── 步骤 5 新增 ──
  *   weaponSlot      开场直接切到第几把枪（1 步枪 / 2 霰弹 / 3 轨道炮）；配合 weaponSlotTick 指定在哪一步按
  *   weaponCycle     滚轮方向（+1 / -1），在 weaponCycleTick 那一步滚一下
+ *   moveXFrom / moveXTo     只在这两步之间按住横移（缺省 = 一直按住；boss-p2 靠它走出熔流圈）
  *   fireFrom / fireTo   只在这两步之间按住开火键（缺省 fire: true = 一直按住）
  *   grenadeFrom / grenadeTo  只在这两步之间按住 Q（松开即投出）
  *   pickups         [{ kind, x, z }]：直接摆几个掉落物（kind = repair / shield / charge）
@@ -114,6 +126,16 @@ export const SUSTAIN_SCENE = 'sustain-fire';
  *   freezePhase / freezeHold  导演进入 freezePhase 阶段后再渲染 freezeHold 秒就冻结
  *                   （升级界面期间逻辑步不前进，按步数冻结不了）
  *   freezeWhen      'fight'：由 createFightJudge 逐逻辑步判断「混战成形」的那一步冻结（wave-fight 用）
+ *                   { boss: 'barrage' | 'charge' | 'pillar' | 'eruption' | 'beam' | 'defeat' }：
+ *                   由 createBossJudge 逐逻辑步判断「Boss 正在出这一招 / 刚撞碎柱子 / 刚大爆炸」冻结
+ *   ── 步骤 7 新增 ──
+ *   boss            逻辑层开关：Boss 战（跳过 A / B 区，直接从 C 区登场；等价于 ?boss=1）
+ *   bossIntro       Boss 登场演出（默认 false = 跳过，直接开打；boss-intro 场景写 true）
+ *   bossPhase       Boss 直接从第几阶段开始（2 / 3）
+ *   bossFirstMove   Boss 的第一招强制用哪个招式（截图用；只生效一次）
+ *   autoUpgrades    开局自动给几个随机升级（?boss=1 给 6 个）
+ *   entities.boss   { x, z, yaw, hp, rise }：把 Boss 摆到指定位置 / 朝向 / 血量
+ *                   （要先走一步逻辑让导演创建 Boss，main.js 会自动处理）
  *
  * @type {Record<string, object>}
  */
@@ -664,6 +686,150 @@ export const SHOT_SCENES = {
     // 盾卫转身 90°/秒，0.1 秒只转了 9 度：趁它还没转过来就冻结
     freezeTick: 6,
   },
+
+  // ───────── 步骤 7：Boss「掘心者」 ─────────
+  // 八个场景全部 god: true + autoUpgrades: 6（等同 ?boss=1 的开局），并开 measureLive：
+  // 帧时间要在逻辑与特效都在跑的活场景里量，冻结画面里的数字不诚实。
+  //
+  // 冻结点分两种：boss-intro / boss-back 用固定的逻辑步（登场演出与「趁 Boss 还没转过来」都是按步数算的）；
+  // 其余六个交给 createBossJudge 在浏览器里逐逻辑步现算 —— Boss 出招的顺序由逻辑层的随机数决定，
+  // Node 与浏览器的 V8 末位不一样，离线量出来的「第几步出冲撞」在浏览器里根本不成立。
+  //
+  // 玩家离井口 7 米：登场镜头绕 Boss 偏开 45°、离井口 18 米（推近到 15 米），
+  // 主角落在画面右侧、离镜头 10 米开外，只占画面高度的两成。
+  'boss-intro': {
+    title: 'Boss 登场演出：低机位仰拍，机体从井口的烟雾与蒸汽里升起，主角在画面下方',
+    zone: 'C',
+    boss: true,
+    bossIntro: true,
+    god: true,
+    autoUpgrades: 6,
+    x: 0,
+    z: -90,
+    yaw: 0,
+    pitch: 0,
+    // 登场 2.0 秒：Boss 升到 91%，镜头已经推近到玩家身后 3.5 米，名字「掘心者」还停在大字状态
+    freezeTick: 121,
+    measureLive: true,
+  },
+  'boss-full': {
+    title: '第一阶段越肩视角：Boss 全身、旋转的钻头、充能发光的炮口与扇形预警',
+    zone: 'C',
+    boss: true,
+    god: true,
+    autoUpgrades: 6,
+    x: 0,
+    z: -84,
+    yaw: 0,
+    // Boss 高 6 米、在 13 米外：镜头略微上抬，正好把全身和脚下的扇形预警都收进画面
+    pitch: 0.02,
+    // 第一招固定是扇形弹幕：这样 Boss 一定还在 10 米开外、没被冲撞带跑
+    bossFirstMove: 'barrage',
+    freezeWhen: { boss: 'barrage' },
+    measureLive: true,
+  },
+  'boss-back': {
+    title: '从背后看 Boss：发亮的背部散热核心（弱点）',
+    zone: 'C',
+    boss: true,
+    god: true,
+    autoUpgrades: 6,
+    // Boss 面朝 -Z（yaw = 0），玩家站在它背后 9 米处朝它看；它每秒转 60 度，趁还没转过来就冻结
+    entities: { boss: { x: 0, z: -97, yaw: 0 } },
+    x: 0,
+    z: -88,
+    yaw: 0,
+    pitch: 0.1,
+    freezeTick: 16,
+    measureLive: true,
+  },
+  'boss-charge': {
+    title: '钻头冲撞前摇：钻头加速发红，地面 5 米宽的红色预警带',
+    zone: 'C',
+    boss: true,
+    god: true,
+    autoUpgrades: 6,
+    x: 0,
+    z: -84,
+    yaw: 0,
+    pitch: 0.02,
+    bossFirstMove: 'charge',
+    freezeWhen: { boss: 'charge' },
+    measureLive: true,
+  },
+  'boss-pillar': {
+    title: '钻头冲撞撞碎立柱的瞬间：碎石、尘云、强震屏',
+    zone: 'C',
+    boss: true,
+    god: true,
+    autoUpgrades: 6,
+    // 玩家站在 pillarC_4（9, -88）的正后方：Boss 在井口 (0, -97)，它朝玩家冲过来时
+    // 预警带的中线正好穿过这根柱子 → 冲撞途中撞毁它。相机在玩家身后会被 C 区的墙顶回来一点，构图更紧。
+    x: 10.77,
+    z: -86.23,
+    // 镜头对准柱子（9, -88）而不是 Boss：主角在画面左侧、Boss 在右侧，碎块朝镜头飞过来
+    yaw: 1.46,
+    pitch: 0.04,
+    bossFirstMove: 'charge',
+    freezeWhen: { boss: 'pillar' },
+    measureLive: true,
+  },
+  'boss-p2': {
+    title: '第二阶段：全场红色警报，地面有熔流预警圈和喷发的熔柱',
+    zone: 'C',
+    boss: true,
+    bossPhase: 2,
+    god: true,
+    autoUpgrades: 6,
+    x: 0,
+    z: -84,
+    yaw: 0,
+    pitch: 0.02,
+    // 第一招固定是熔流喷发：冲撞会把玩家顶到墙边，相机被墙顶回来就只剩主角的后背
+    bossFirstMove: 'eruption',
+    // 第一个圈标在脚下、1 秒后喷发：这几步里向左横移 4.2 米走出圈外（圈半径 2.5 + 主角 0.5）。
+    // 相机在主角右后方 1.9 米，所以「主角原来的位置」会落在画面右侧而不是正前方；
+    // 再把 Boss 起点往左挪 4 米，让画面从左到右依次是 主角 / Boss / 熔柱，互不遮挡。
+    // （风摇开始时主角已经在 (0,-84)，所以圈 1 仍然标在原位；Boss 会在 4 秒里自己走到 (-2.9,-91.9)）
+    moveX: -1,
+    moveXFrom: 207,
+    moveXTo: 249,
+    entities: { boss: { x: -4, z: -96, yaw: 2.9 } },
+    freezeWhen: { boss: 'eruption' },
+    measureLive: true,
+  },
+  'boss-p3-beam': {
+    title: '第三阶段：胸口装甲炸开、核心外露，两道回旋光束扫场',
+    zone: 'C',
+    boss: true,
+    bossPhase: 3,
+    god: true,
+    autoUpgrades: 6,
+    x: 0,
+    z: -84,
+    yaw: 0,
+    pitch: 0.02,
+    bossFirstMove: 'beam',
+    freezeWhen: { boss: 'beam' },
+    measureLive: true,
+  },
+  'boss-defeat': {
+    title: '击败的大爆炸瞬间：白闪、冲击波、Boss 下沉',
+    zone: 'C',
+    boss: true,
+    bossPhase: 3,
+    god: true,
+    autoUpgrades: 6,
+    // 只剩 120 点血：步枪打几发就归零（第三阶段胸口核心 ×2、钻头 ×0.5 都够）
+    entities: { boss: { hp: 120 } },
+    x: 0,
+    z: -84,
+    yaw: 0,
+    pitch: 0.06,
+    fire: true,
+    freezeWhen: { boss: 'defeat' },
+    measureLive: true,
+  },
 };
 
 /**
@@ -690,6 +856,7 @@ export function applyShotScene(game, scene) {
   if (scene.pillarsDown !== undefined) game.setPillarsDown(scene.pillarsDown);
   if (scene.entities) {
     for (const [id, patch] of Object.entries(scene.entities)) {
+      // patch 里可以只写要改的字段（比如只改 Boss 的血量）：没写的 x / z 保持原位
       game.placeEntity(id, patch.x, patch.z, patch);
     }
   }
@@ -987,6 +1154,102 @@ export function createFightJudge({
 }
 
 /**
+ * Boss 场景的冻结判据：每个逻辑步算一次，命中就返回 true（画面冻结在这一步）。
+ *
+ * 为什么不用固定的逻辑步：Boss 出招的顺序由逻辑层的随机数决定，而 Node 与浏览器的 V8 版本不同
+ * （Math.exp / Math.cos 等末位不一样），同一条时间线在两个环境里跑上几十秒就会完全分开。
+ * 所以判据放在浏览器里运行时现算：
+ *
+ *   barrage   扇形弹幕的前摇走到 55%–90%（两门炮已经充能发亮，地面扇形预警接近填满）
+ *   charge    钻头冲撞的前摇走到 60%–90%（钻头发红，地面预警带接近填满）
+ *   pillar    冲撞撞毁柱子的那一刻（pillarDestroyed 事件）之后 3–6 步：碎石刚炸开
+ *   eruption  场上同时有熔流预警圈与灼烧区（一个圈刚喷出、一个还在预警）
+ *   beam      回旋光束已经转开 0.8 秒（两道光束 + 沿途灼痕都看得清）
+ *   defeat    击败大爆炸（bossDefeatBlastBig 事件）之后 2 步：白闪与冲击波最亮的一刻
+ *
+ * 超过 maxTicks 步还没命中就照常冻结（info.reason = 'timeout'），不会让截图脚本一直等。
+ *
+ * @param {object} options
+ * @param {() => object} options.getState 逻辑层状态快照
+ * @param {string} options.kind 上面的六种之一
+ * @param {number} [options.maxTicks] 最多等多少步
+ * @param {(info: object) => void} [options.onHit] 命中 / 超时时把当时的情况交出去（写进截图报告）
+ * @returns {(stepEvents: object[]) => boolean}
+ */
+export function createBossJudge({ getState, kind, maxTicks = 60 * 60, onHit }) {
+  let startTick = -1;
+  /** 触发冻结的那个事件发生在第几步（pillar / defeat 用） */
+  let eventTick = -1;
+  const info = { hit: false, kind };
+
+  const judge = function judge(stepEvents) {
+    const state = getState();
+    const tick = state.tick;
+    if (startTick < 0) startTick = tick;
+    for (let i = 0; i < stepEvents.length; i++) {
+      const type = stepEvents[i].type;
+      if (kind === 'pillar' && type === 'pillarDestroyed') eventTick = tick;
+      if (kind === 'defeat' && type === 'bossDefeatBlastBig') eventTick = tick;
+    }
+
+    const boss = state.boss;
+    const b = boss && boss.boss ? boss.boss : null;
+    let ok = false;
+    let progress = -1;
+    let warn = 0;
+    let burn = 0;
+    if (b) {
+      progress = b.windupTotal > 0 ? 1 - b.windupLeft / b.windupTotal : -1;
+      for (let i = 0; i < b.hazards.length; i++) {
+        if (b.hazards[i].kind === 'warn') warn += 1;
+        else if (b.hazards[i].kind === 'burn') burn += 1;
+      }
+      switch (kind) {
+        case 'barrage':
+          ok = b.mode === 'windup' && b.moveId === 'barrage' && progress >= 0.55 && progress <= 0.9;
+          break;
+        case 'charge':
+          ok = b.mode === 'windup' && b.moveId === 'charge' && progress >= 0.6 && progress <= 0.9;
+          break;
+        case 'pillar':
+          ok = eventTick >= 0 && tick - eventTick >= 3 && tick - eventTick <= 6;
+          break;
+        case 'eruption':
+          ok = warn >= 1 && burn >= 1;
+          break;
+        case 'beam':
+          ok = b.mode === 'active' && b.moveId === 'beam' && b.modeTime >= 0.8;
+          break;
+        case 'defeat':
+          ok = eventTick >= 0 && tick - eventTick >= 2;
+          break;
+        default:
+          break;
+      }
+    }
+
+    const timeout = tick - startTick >= maxTicks;
+    if (!ok && !timeout) return false;
+    info.hit = ok;
+    info.reason = ok ? kind : 'timeout';
+    info.tick = tick;
+    info.sinceStart = Number(((tick - startTick) / 60).toFixed(2));
+    info.mode = b ? b.mode : null;
+    info.moveId = b ? b.moveId : null;
+    info.phase = b ? b.phase : null;
+    info.hp = boss ? boss.hp : null;
+    info.progress = Number(progress.toFixed(3));
+    info.warn = warn;
+    info.burn = burn;
+    info.destroyedPillars = (state.destroyedPillars || []).slice();
+    if (onHit) onHit(info);
+    return true;
+  };
+  judge.info = info;
+  return judge;
+}
+
+/**
  * 「在 [from, to) 这两步之间按住」。
  *   两个都没给   → 用 always（场景写了 fire: true 就是一直按住）
  *   只给 from    → 从 from 一直按到最后
@@ -1002,6 +1265,16 @@ function heldBetween(scene, tick, fromKey, toKey, always) {
 }
 
 /**
+ * 移动输入（moveX / moveZ）：给定了 moveXFrom / moveXTo 就只在这两步之间按住，否则一直按住。
+ * 返回的是数值而不是布尔：逻辑层的 num() 只认有限数字，喂 true 会被当成 0。
+ */
+function moveBetween(scene, tick, axis) {
+  const value = scene[axis] ?? 0;
+  if (value === 0) return 0;
+  return heldBetween(scene, tick, axis + 'From', axis + 'To', true) ? value : 0;
+}
+
+/**
  * 截图场景下喂给逻辑层的脚本化输入：瞄准方向钉死，开火 / 瞄准 / 冲刺 / 换弹按场景定义触发。
  * @param {object} scene SHOT_SCENES 里的一条
  * @param {number} aspect 当前画面宽高比
@@ -1014,8 +1287,8 @@ export function shotInput(scene, aspect, tick = 0) {
   const slotTick = Number.isFinite(scene.weaponSlotTick) ? scene.weaponSlotTick : 0;
   const cycleTick = Number.isFinite(scene.weaponCycleTick) ? scene.weaponCycleTick : 0;
   return {
-    moveX: scene.moveX ?? 0,
-    moveZ: scene.moveZ ?? 0,
+    moveX: moveBetween(scene, tick, 'moveX'),
+    moveZ: moveBetween(scene, tick, 'moveZ'),
     aimYaw: (Number.isFinite(scene.yaw) ? scene.yaw : 0) + drift,
     aimPitch: Number.isFinite(scene.pitch) ? scene.pitch : 0,
     aspect,

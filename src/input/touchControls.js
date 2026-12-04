@@ -10,14 +10,14 @@ export function touchAimAssist(state, colliders, aspect) {
   let best = ASSIST_CONE;
   let target;
   for (const enemy of state.entities) {
-    if (!isActiveEnemy(enemy)) continue;
+    if (!isActiveEnemy(enemy) || enemy.boss?.invulnerable) continue;
     const error = aimError(state.camera, enemy);
     if (error < best && canSeeEnemy(state.camera, enemy, colliders)) {
       best = error;
       target = enemy;
     }
   }
-  return target ? aimAtPoint(state.player, target.x, enemyCenterY(target), target.z, aspect, 6) : null;
+  return target ? aimAtPoint(state.player, target.x, enemyCenterY(target), target.z, aspect, 6, state.bossZoom) : null;
 }
 
 /** 与 DOM 无关的触点状态。按下时确定归属，后续相互独立。 */

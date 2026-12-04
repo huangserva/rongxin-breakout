@@ -65,9 +65,28 @@
  *   升级确认      文件 forceField_004 + 合成确认音
  *   熔池灼烧      合成嘶声 + 一记很轻的低频（每 0.25 秒一次）
  *   进入新区域    文件 engineCircular_000 + 合成低频
- *   占位靶出现    文件 forceField_001 + 合成上行蓄能音
  *   通关          文件 impactBell_heavy_004 + 合成一串上行提示音
  *   玩家被击退    合成气流
+ *
+ * 步骤 7 新增（C 区 Boss「掘心者」；全部带厚重的低频）：
+ *   登场开始      文件 impactPlate_heavy + lowFrequency_explosion_000 + 合成闷响 / 井口蒸汽 / 整段登场的低频轰鸣
+ *   咆哮          文件 lowFrequency_explosion_001 + impactMetal_heavy + spaceEngineLow + 合成低频吼声
+ *   前摇提示音    每个招式各不相同（全部合成）：
+ *                 弹幕 = 两门炮先后充能的高频上扬；冲撞 = 钻头加速的锯齿上升 + 低频轰鸣；
+ *                 震地 = 沉重的抬升音；熔流喷发 = 气泡咕噜 + 上升；召唤 = 金属撞击 + 电子音；
+ *                 光束 = 长充电的尖锐上扬 + 低频
+ *   冲撞出手      文件 spaceEngineLow + engineCircular + 合成引擎 / 履带轰鸣
+ *   撞柱          文件 explosionCrunch + lowFrequency_explosion + 合成强低频冲击（两个事件同一拍，只响一次）
+ *   撞墙          文件 impactMetal_heavy + impactMetal（降调）+ 合成闷响
+ *   眩晕          合成电流滋声 + 一记低频
+ *   震地砸下      文件 lowFrequency_explosion + explosionCrunch + 合成很沉的闷响
+ *   熔流预警 / 喷发 / 灼烧   合成咕噜 / 低频 + 蒸汽 / 轻嘶声
+ *   召唤完成      文件 forceField_004 + 合成两声提示音
+ *   回旋光束      常驻节点：低频嗡鸣 + 高频嘶声（beamEnd / 重开 / 阵亡时收掉）
+ *   转阶段        文件 lowFrequency_explosion + explosionCrunch + 合成爆炸 + 越来越急的警报
+ *   击败          连续小爆炸 / 大爆炸 / 停机下沉
+ *   音乐加码      音频底座里没有背景音乐，所以第二阶段起加一层常驻的低频脉冲（第三阶段更快更响），
+ *                 击败 / 重开 / 阵亡时收掉
  */
 
 import { EVENT } from '../sim/events.js';
@@ -220,12 +239,67 @@ export const SFX = Object.freeze({
   lavaBurn: { scrape: 0.2, thump: 0.22 },
   /** 进入新区域 */
   zoneEnter: { fileVolume: 0.3, thump: 0.3 },
-  /** C 区占位靶出现 */
-  coreSpawn: { fileVolume: 0.34, charge: 0.2 },
   /** 通关：钟声 + 一串上行提示音 */
   victory: { bell: 0.42, ping: 0.3 },
   /** 玩家被击退 */
   knockback: { whoosh: 0.28 },
+
+  // ── 步骤 7：C 区 Boss「掘心者」 ──
+  // 场地大、玩家基本都在 20 米内，所以 refDistance 给得比小怪大得多（衰减更慢），但仍然带声像。
+  /** 登场开始：闸门在身后落下的重响 + 井口盖板打开的蒸汽与整段登场的低频轰鸣 */
+  bossIntro: { plate: 0.6, low: 0.55, thump: 0.7, steam: 0.2, rumble: 0.34, refDistance: 22, maxDistance: 100 },
+  /** 咆哮：厚重的低频吼声 */
+  bossRoar: { low: 0.85, metal: 0.45, engine: 0.5, growl: 0.6, breath: 0.24, refDistance: 22, maxDistance: 100 },
+  /** 扇形弹幕前摇：两门炮先后充能的高频上扬 */
+  bossWindupBarrage: { charge: 0.2, chargeHigh: 0.14, thump: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 钻头冲撞前摇：钻头加速的锯齿上升音 + 低频轰鸣 */
+  bossWindupCharge: { charge: 0.26, rumble: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 震地前摇：沉重的抬升音 */
+  bossWindupSlam: { rumble: 0.5, thump: 0.3, refDistance: 20, maxDistance: 90 },
+  /** 熔流喷发前摇：气泡 / 岩浆的咕噜 + 上升 */
+  bossWindupEruption: { bubbles: 0.22, charge: 0.16, refDistance: 20, maxDistance: 90 },
+  /** 召唤前摇：金属撞击 + 电子音 */
+  bossWindupSummon: { metal: 0.5, plate: 0.34, beep: 0.2, thump: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 回旋光束前摇：长充电的尖锐上扬 + 低频 */
+  bossWindupBeam: { charge: 0.2, sweep: 0.16, rumble: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 弹幕打出一排 */
+  bossBarrageRow: { fileVolume: 0.3, thump: 0.36, refDistance: 18, maxDistance: 90 },
+  /** 冲撞出手：引擎 / 履带轰鸣 */
+  bossCharge: { engine: 0.6, circular: 0.46, rumble: 0.5, thump: 0.55, refDistance: 20, maxDistance: 90 },
+  /** 钻头撞到玩家 */
+  bossChargeHit: { metal: 0.5, thump: 0.62 },
+  /** 撞柱：混凝土碎裂 + 强低频冲击 */
+  bossPillar: { crunch: 0.66, low: 0.8, metal: 0.4, thump: 0.85, refDistance: 20, maxDistance: 100 },
+  /** 撞墙：金属撞击 */
+  bossWall: { metal: 0.7, sci: 0.4, thump: 0.6, refDistance: 20, maxDistance: 100 },
+  /** 进入眩晕：电流滋声 + 一记低频 */
+  bossStun: { scrape: 0.26, metal: 0.3, thump: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 震地砸下 */
+  bossSlam: { low: 0.8, crunch: 0.5, thump: 0.85, refDistance: 20, maxDistance: 100 },
+  /** 熔流预警圈出现 */
+  bossEruptionWarn: { bubbles: 0.16, refDistance: 14, maxDistance: 70 },
+  /** 熔柱喷出 */
+  bossEruption: { low: 0.6, steam: 0.22, thump: 0.55, refDistance: 16, maxDistance: 90 },
+  /** 灼烧区结算（每 0.25 秒一次）：与熔池灼烧同一档 */
+  bossBurn: { scrape: 0.16, thump: 0.16 },
+  /** 召唤完成 */
+  bossSummon: { field: 0.4, ping: 0.2, thump: 0.4, refDistance: 20, maxDistance: 90 },
+  /** 回旋光束：常驻的低频嗡鸣 + 高频嘶声（level = 整层持续音的音量） */
+  bossBeam: { level: 0.2, thump: 0.5 },
+  /** 光束扫到柱子 */
+  bossBeamPillar: { click: 0.2, fileVolume: 0.26, refDistance: 18, maxDistance: 90 },
+  /** 转阶段：爆炸 + 警报 */
+  bossPhaseShift: { low: 0.9, crunch: 0.6, thump: 0.8, alarm: 0.24 },
+  /** 击败开始：低频一路下滑 + 引擎熄火 */
+  bossDefeat: { low: 0.8, engine: 0.5, rumble: 0.5 },
+  /** 击败：一次小爆炸（每 0.22 秒一次） */
+  bossDefeatBlast: { crunch: 0.5, thump: 0.5, refDistance: 22, maxDistance: 100 },
+  /** 击败：大爆炸 */
+  bossDefeatBig: { low: 1.0, crunch: 0.8, metal: 0.5, thump: 0.95, rumble: 0.6 },
+  /** 击败演出结束：停机下沉 + 蒸汽 */
+  bossDefeatEnd: { engine: 0.5, steam: 0.2, shutdown: 0.4 },
+  /** Boss 战压迫感：第二阶段起的低频脉冲（level2 / level3 = 整层音量，rate = 每秒脉动几次） */
+  bossPressure: { level2: 0.12, level3: 0.17, rate2: 1.5, rate3: 2.3 },
 });
 
 const LASERS = ['laserA', 'laserB', 'laserC'];
@@ -241,6 +315,97 @@ const PLATE_HEAVY = ['plateHeavyA', 'plateHeavyB'];
 
 /** 三种掉落物拾取时的提示音音高（修复包低、护盾电池中、技能充能高） */
 const PICKUP_TONES = Object.freeze({ repair: 880, shield: 1175, charge: 1568 });
+
+/** 每个 AudioContext 一份白噪声缓冲（1 秒）：常驻持续音的高频嘶声用（synth.js 的那份没有导出） */
+const hissCache = new WeakMap();
+
+function hissBuffer(ctx) {
+  let buffer = hissCache.get(ctx);
+  if (buffer) return buffer;
+  const length = ctx.sampleRate;
+  buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  // 固定种子：同一个声音每次都一样
+  let state = 0x9e3779b9;
+  for (let i = 0; i < length; i++) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    data[i] = ((state >>> 0) / 4294967296) * 2 - 1;
+  }
+  hissCache.set(ctx, buffer);
+  return buffer;
+}
+
+/**
+ * 低频轰鸣：一路低频锯齿（过低通）+ 一路低八度正弦，音高从 from 滑到 to，缓慢起音。
+ * Boss 的咆哮 / 抬升 / 引擎 / 下滑都用它垫底（attack 必须小于 duration）。
+ */
+function rumble(ctx, out, t, { from = 60, to = 40, duration = 0.8, peak = 0.4, attack = 0.08, cutoff = 240 } = {}) {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(cutoff, t);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(peak, t + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  filter.connect(gain);
+  gain.connect(out);
+  for (const [type, mult, level] of [
+    ['sawtooth', 1, 1],
+    ['sine', 0.5, 0.9],
+  ]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from * mult, t);
+    osc.frequency.exponentialRampToValueAtTime(to * mult, t + duration);
+    const part = ctx.createGain();
+    part.gain.value = level;
+    osc.connect(part);
+    part.connect(filter);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+}
+
+/**
+ * 气泡 / 岩浆的咕噜：一串短促的上滑正弦，越往后音越高（时间与音高都是算出来的，每次都一样）。
+ */
+function bubbles(ctx, out, t, { duration = 0.8, peak = 0.2, count = 7, from = 150, to = 520 } = {}) {
+  for (let i = 0; i < count; i++) {
+    const k = count > 1 ? i / (count - 1) : 0;
+    const start = t + (duration * 0.9 * i) / count;
+    const base = from + (to - from) * k;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(base * 0.7, start);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.5, start + 0.09);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.1);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(start);
+    osc.stop(start + 0.12);
+  }
+}
+
+/** 尖锐的上扬：一路三角波从 from 滑到 to，音量一路顶到最后（光束的长充电） */
+function sweep(ctx, out, t, { from = 700, to = 3400, duration = 1.0, peak = 0.16 } = {}) {
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(peak, t + duration * 0.85);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
 
 function makeRand(seed) {
   let state = seed >>> 0;
@@ -316,9 +481,35 @@ export function createSfx(audio) {
     upgradePicked: 0,
     lavaBurn: 0,
     zoneEnter: 0,
-    coreSpawn: 0,
     victory: 0,
     knockback: 0,
+    // ── 步骤 7：Boss ──
+    bossIntro: 0,
+    bossRoar: 0,
+    bossWindupBarrage: 0,
+    bossWindupCharge: 0,
+    bossWindupSlam: 0,
+    bossWindupEruption: 0,
+    bossWindupSummon: 0,
+    bossWindupBeam: 0,
+    bossBarrageRow: 0,
+    bossCharge: 0,
+    bossChargeHit: 0,
+    bossPillar: 0,
+    bossWall: 0,
+    bossStun: 0,
+    bossSlam: 0,
+    bossEruptionWarn: 0,
+    bossEruption: 0,
+    bossBurn: 0,
+    bossSummon: 0,
+    bossBeam: 0,
+    bossBeamPillar: 0,
+    bossPhaseShift: 0,
+    bossDefeat: 0,
+    bossDefeatBlast: 0,
+    bossDefeatBig: 0,
+    bossDefeatEnd: 0,
   };
 
   /** 听者（相机）位置与右向量：算距离衰减与左右声像用 */
@@ -340,6 +531,173 @@ export function createSfx(audio) {
     return { gain, pan };
   }
 
+  // ── 常驻持续音：回旋光束的嗡鸣与 Boss 战的压迫感 ──
+  // audio.js 只有「一次性」的文件 / 合成发声，没有能中途收掉的句柄，所以这两层直接挂在主音量上
+  // （仍然走压缩器），起停都由事件驱动，不在每帧里建节点，也不占 24 个发声名额。
+
+  /**
+   * @typedef {object} DroneVoice
+   * @property {boolean} on 现在是否在响
+   * @property {GainNode|null} gain 整层的音量节点
+   * @property {Array<AudioScheduledSourceNode>} nodes 这一层里要停的音源
+   * @property {boolean} want 逻辑层希望它在响（音频还没解锁时先记着）
+   * @property {number} level 压迫感用到：第几阶段（2 / 3）
+   */
+
+  /** @type {DroneVoice} */
+  const beamVoice = { on: false, gain: null, nodes: [], want: false, level: 0 };
+  /** @type {DroneVoice} */
+  const pressureVoice = { on: false, gain: null, nodes: [], want: false, level: 0 };
+
+  /**
+   * 起一层持续音。build(ctx, 输出节点, 起始时间, 要停的音源数组) 里自己搭振荡器 / 噪声并 start。
+   * @returns {boolean} 是否真的起了
+   */
+  function startDrone(voice, level, build, bus = 'effects') {
+    const ctx = audio.context;
+    const out = audio.bus(bus);
+    if (voice.on || !ctx || !out || !audio.ready) return false;
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), now + 0.2);
+    gain.connect(out);
+    const nodes = [];
+    build(ctx, gain, now, nodes);
+    voice.gain = gain;
+    voice.nodes = nodes;
+    voice.on = true;
+    return true;
+  }
+
+  /** 收掉一层持续音：音量在 fade 秒内滑到 0，然后停掉全部音源 */
+  function stopDrone(voice, fade = 0.3) {
+    if (!voice.on) return;
+    const ctx = audio.context;
+    const now = ctx ? ctx.currentTime : 0;
+    const gain = voice.gain;
+    if (gain && ctx) {
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+      } catch {
+        // 节点已经被拆掉了：忽略
+      }
+    }
+    for (const node of voice.nodes) {
+      try {
+        node.stop(now + fade + 0.05);
+      } catch {
+        // 已经停了：忽略
+      }
+    }
+    voice.nodes.length = 0;
+    voice.gain = null;
+    voice.on = false;
+  }
+
+  /** 回旋光束：低频嗡鸣（48Hz 正弦 + 96Hz 锯齿过低通）+ 高频嘶声（白噪声过高通） */
+  function buildBeam(ctx, out, t, nodes) {
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 220;
+    lowpass.connect(out);
+    for (const [type, frequency, level] of [
+      ['sine', 48, 1],
+      ['sawtooth', 96, 0.5],
+    ]) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      const part = ctx.createGain();
+      part.gain.value = level;
+      osc.connect(part);
+      part.connect(lowpass);
+      osc.start(t);
+      nodes.push(osc);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = hissBuffer(ctx);
+    noise.loop = true;
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 3200;
+    const hiss = ctx.createGain();
+    hiss.gain.value = 0.5;
+    noise.connect(highpass);
+    highpass.connect(hiss);
+    hiss.connect(out);
+    noise.start(t);
+    nodes.push(noise);
+  }
+
+  /**
+   * Boss 战的压迫感：一路超低频正弦 + 一路低八度锯齿（过低通），整层音量被一个 LFO 调成「心跳」式的脉冲。
+   * 第三阶段：脉动更快、低通开得更大，再叠一路失谐的锯齿。
+   */
+  function buildPressure(ctx, out, t, nodes, s, phase) {
+    const hard = phase === 3;
+    const pulse = ctx.createGain();
+    pulse.gain.value = 0.55;
+    pulse.connect(out);
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = hard ? s.rate3 : s.rate2;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.45;
+    lfo.connect(depth);
+    depth.connect(pulse.gain);
+    lfo.start(t);
+    nodes.push(lfo);
+
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = hard ? 320 : 220;
+    lowpass.connect(pulse);
+    const layers = hard
+      ? [
+          ['sine', 41, 1],
+          ['sawtooth', 82, 0.35],
+          ['sawtooth', 61.5, 0.3],
+        ]
+      : [
+          ['sine', 41, 1],
+          ['sawtooth', 82, 0.35],
+        ];
+    for (const [type, frequency, level] of layers) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      const part = ctx.createGain();
+      part.gain.value = level;
+      osc.connect(part);
+      part.connect(lowpass);
+      osc.start(t);
+      nodes.push(osc);
+    }
+  }
+
+  function startBeam() {
+    return startDrone(beamVoice, SFX.bossBeam.level, buildBeam);
+  }
+
+  function startPressure() {
+    const phase = pressureVoice.level === 3 ? 3 : 2;
+    const s = SFX.bossPressure;
+    return startDrone(pressureVoice, phase === 3 ? s.level3 : s.level2, (ctx, out, t, nodes) =>
+      buildPressure(ctx, out, t, nodes, s, phase), 'music',
+    );
+  }
+
+  /** 重开 / 阵亡：所有持续音都收掉（阵亡时压迫感留一小段尾巴） */
+  function stopAllDrones(fade) {
+    beamVoice.want = false;
+    pressureVoice.want = false;
+    stopDrone(beamVoice, 0.2);
+    stopDrone(pressureVoice, fade);
+  }
+
   return {
     counts,
 
@@ -359,6 +717,11 @@ export function createSfx(audio) {
      * @param {Array<object>} events game.drainEvents() 的结果
      */
     handleEvents(events) {
+      // 持续音：音频还没解锁时收到的事件先记在 want 里，解锁后下一批事件里补上。
+      // 这里只是两个布尔判断，不建任何对象。
+      if (beamVoice.want && !beamVoice.on) startBeam();
+      if (pressureVoice.want && !pressureVoice.on) startPressure();
+
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         switch (ev.type) {
@@ -822,11 +1185,15 @@ export function createSfx(audio) {
               shutdown(ctx, out, t, { peak: s.peak });
             });
             audio.play('explosionLow', { volume: s.low });
+            // 阵亡：Boss 的持续音（光束嗡鸣 / 压迫感）收掉
+            stopAllDrones(1.0);
             break;
           }
           case EVENT.RESTART: {
             counts.restart += 1;
             audio.play('forceFieldA', { volume: SFX.restart.fileVolume });
+            // 重开：光束与压迫感都收掉，等 Boss 重新登场
+            stopAllDrones(0.4);
             break;
           }
 
@@ -976,15 +1343,6 @@ export function createSfx(audio) {
             });
             break;
           }
-          case EVENT.CORE_SPAWN: {
-            const s = SFX.coreSpawn;
-            counts.coreSpawn += 1;
-            audio.play('forceFieldB', { volume: s.fileVolume, pitch: 0.8 });
-            audio.synth('coreSpawn', 0.9, (ctx, out, t) => {
-              charge(ctx, out, t, { duration: 0.8, peak: s.charge, from: 90, to: 420 });
-            });
-            break;
-          }
           case EVENT.VICTORY: {
             // 通关：钟声 + 一串上行提示音
             const s = SFX.victory;
@@ -1030,6 +1388,390 @@ export function createSfx(audio) {
             });
             break;
           }
+          // ── 步骤 7：C 区 Boss「掘心者」 ──
+          case EVENT.BOSS_INTRO_START: {
+            // 登场：闸门在身后落下的重响 + 井口盖板打开的蒸汽 + 整段登场演出的低频轰鸣
+            // （导演在同一拍还会推 GATE_CLOSE，这里特意用不同的文件，避免两个闸门声叠在一起）
+            const s = SFX.bossIntro;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossIntro += 1;
+            const duration = Math.max(1, ev.duration || 3);
+            audio.play(pick(PLATE_HEAVY), { volume: s.plate, pitch: 0.8, ...at });
+            audio.play('explosionLowA', { volume: s.low, pitch: 0.8, ...at });
+            audio.synth('bossIntro', duration + 0.8, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 110, to: 26, duration: 0.7, peak: s.thump });
+              // 井口：蒸汽嘶声 + 一路往上顶的低频（盖板打开、Boss 升起）
+              whoosh(ctx, out, t + 0.25, { from: 3600, to: 1300, duration, peak: s.steam });
+              rumble(ctx, out, t + 0.3, { from: 34, to: 62, duration, peak: s.rumble, attack: duration * 0.5, cutoff: 200 });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_RISE:
+            // Boss 升起的过程：逻辑层目前不推这个事件，升起的低频已经由 bossIntroStart 那一段盖住，留空
+            break;
+          case EVENT.BOSS_ROAR: {
+            // 咆哮：厚重的低频吼声（登场 / 转阶段 / 击败前各一次）
+            const s = SFX.bossRoar;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossRoar += 1;
+            audio.play('explosionLow', { volume: s.low, pitch: 0.62, ...at });
+            audio.play('metalHeavy', { volume: s.metal, pitch: 0.6, delay: 0.05, ...at });
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.7, ...at });
+            audio.synth('bossRoar', 1.9, (ctx, out, t) => {
+              rumble(ctx, out, t, { from: 96, to: 40, duration: 1.7, peak: s.growl, attack: 0.06, cutoff: 320 });
+              whoosh(ctx, out, t, { from: 900, to: 260, duration: 1.4, peak: s.breath });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_INTRO_END:
+            // 登场演出结束、镜头还给玩家：声音已经在咆哮里收尾，留空
+            break;
+          case EVENT.BOSS_MOVE_WINDUP: {
+            // 前摇提示音：每个招式各不相同，玩家靠它分辨接下来是哪一招
+            const d = Math.max(0.3, ev.duration || 0.8);
+            switch (ev.moveId) {
+              case 'barrage': {
+                // 扇形弹幕：两门炮先后充能的高频上扬
+                const s = SFX.bossWindupBarrage;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupBarrage += 1;
+                audio.synth('bossWindupBarrage', d + 0.2, (ctx, out, t) => {
+                  charge(ctx, out, t, { duration: d, peak: s.charge, from: 420, to: 1500 });
+                  charge(ctx, out, t + 0.07, { duration: d, peak: s.chargeHigh, from: 560, to: 2000 });
+                  thump(ctx, out, t, { from: 120, to: 40, duration: 0.4, peak: s.thump });
+                }, at);
+                break;
+              }
+              case 'charge': {
+                // 钻头冲撞：钻头加速的锯齿上升音 + 低频轰鸣
+                const s = SFX.bossWindupCharge;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupCharge += 1;
+                audio.synth('bossWindupCharge', d + 0.3, (ctx, out, t) => {
+                  charge(ctx, out, t, { duration: d, peak: s.charge, from: 60, to: 300 });
+                  rumble(ctx, out, t, { from: 40, to: 72, duration: d, peak: s.rumble, attack: d * 0.4, cutoff: 260 });
+                }, at);
+                break;
+              }
+              case 'slam': {
+                // 震地：沉重的抬升音（低频一路往上顶）
+                const s = SFX.bossWindupSlam;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupSlam += 1;
+                audio.synth('bossWindupSlam', d + 0.2, (ctx, out, t) => {
+                  rumble(ctx, out, t, { from: 34, to: 104, duration: d, peak: s.rumble, attack: d * 0.55, cutoff: 300 });
+                  thump(ctx, out, t, { from: 90, to: 36, duration: 0.35, peak: s.thump });
+                }, at);
+                break;
+              }
+              case 'eruption': {
+                // 熔流喷发：气泡 / 岩浆的咕噜 + 一路上升
+                const s = SFX.bossWindupEruption;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupEruption += 1;
+                audio.synth('bossWindupEruption', d + 0.3, (ctx, out, t) => {
+                  bubbles(ctx, out, t, { duration: d, peak: s.bubbles, count: 8, from: 150, to: 560 });
+                  charge(ctx, out, t, { duration: d, peak: s.charge, from: 80, to: 340 });
+                }, at);
+                break;
+              }
+              case 'summon': {
+                // 召唤：金属撞击 + 电子音
+                const s = SFX.bossWindupSummon;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupSummon += 1;
+                audio.play('metalHeavy', { volume: s.metal, pitch: 0.9, ...at });
+                audio.play(pick(SCI_METAL), { volume: s.plate, pitch: 0.7, delay: 0.12, ...at });
+                audio.synth('bossWindupSummon', d + 0.2, (ctx, out, t) => {
+                  beepSequence(ctx, out, t, { duration: d, startGap: 0.16, endGap: 0.07, peak: s.beep });
+                  thump(ctx, out, t, { from: 100, to: 38, duration: 0.35, peak: s.thump });
+                }, at);
+                break;
+              }
+              case 'beam': {
+                // 回旋光束：长充电的尖锐上扬 + 低频
+                const s = SFX.bossWindupBeam;
+                const at = spatial(ev.x, ev.z, s);
+                if (!at) break;
+                counts.bossWindupBeam += 1;
+                audio.synth('bossWindupBeam', d + 0.3, (ctx, out, t) => {
+                  charge(ctx, out, t, { duration: d, peak: s.charge, from: 320, to: 1800 });
+                  sweep(ctx, out, t, { from: 700, to: 3400, duration: d, peak: s.sweep });
+                  rumble(ctx, out, t, { from: 38, to: 66, duration: d, peak: s.rumble, attack: d * 0.5, cutoff: 220 });
+                }, at);
+                break;
+              }
+              default:
+                break;
+            }
+            break;
+          }
+          case EVENT.BOSS_WINDUP_EXTEND:
+            // 脉冲雷把当前前摇延长了：前摇提示音已经在响，留空
+            break;
+          case EVENT.BOSS_MOVE_START: {
+            // 只有冲撞需要「出手」的声音（引擎 / 履带轰鸣）；其它招式的动静在它们自己的事件里
+            if (ev.moveId !== 'charge') break;
+            const s = SFX.bossCharge;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossCharge += 1;
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.85, ...at });
+            audio.play('engineCircular', { volume: s.circular, pitch: 0.7, ...at });
+            audio.synth('bossCharge', 1.5, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 140, to: 34, duration: 0.45, peak: s.thump });
+              rumble(ctx, out, t, { from: 76, to: 46, duration: 1.3, peak: s.rumble, attack: 0.12, cutoff: 300 });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_MOVE_END:
+            // 招式执行完、进入收招：声音都在出手时响过了，留空
+            break;
+          case EVENT.BOSS_BARRAGE_ROW: {
+            // 弹幕打出一排：压低的激光 + 一记低频
+            const s = SFX.bossBarrageRow;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossBarrageRow += 1;
+            audio.play(pick(LASERS), { volume: s.fileVolume, pitch: 0.55, ...at });
+            audio.synth('bossBarrageRow', 0.4, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 150, to: 44, duration: 0.3, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_CHARGE_HIT: {
+            // 钻头撞到玩家：一记很沉的闷响（受伤提示音仍由 HURT 事件负责）；闪避无敌时不响
+            if (ev.blocked === true) break;
+            const s = SFX.bossChargeHit;
+            counts.bossChargeHit += 1;
+            audio.play('metalHeavy', { volume: s.metal, pitch: 0.85 });
+            audio.synth('bossChargeHit', 0.5, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 120, to: 30, duration: 0.42, peak: s.thump });
+            });
+            break;
+          }
+          case EVENT.BOSS_PILLAR_HIT:
+          case EVENT.PILLAR_DESTROYED: {
+            // 撞柱：混凝土碎裂 + 强低频冲击。
+            // 这两个事件在同一拍推出来（boss.js 先撞毁柱子再报命中），同一批文件 / 合成键被 audio.js 的
+            // 30 毫秒去重挡掉，所以只会响一次。
+            const s = SFX.bossPillar;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            if (ev.type === EVENT.PILLAR_DESTROYED) counts.bossPillar += 1;
+            audio.play(pick(['crunchB', 'crunchC']), { volume: s.crunch, pitch: 0.8, ...at });
+            audio.play('explosionLow', { volume: s.low, ...at });
+            audio.play(pick(METAL_MEDIUM), { volume: s.metal, pitch: 0.7, delay: 0.03, ...at });
+            audio.synth('bossPillar', 0.9, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 130, to: 22, duration: 0.8, peak: s.thump });
+              click(ctx, out, t, { frequency: 900, q: 1.1, duration: 0.12, peak: 0.3 });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_WALL_HIT: {
+            // 撞墙：金属撞击
+            const s = SFX.bossWall;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossWall += 1;
+            audio.play('metalHeavy', { volume: s.metal, pitch: 0.9, ...at });
+            audio.play(pick(SCI_METAL), { volume: s.sci, pitch: 0.6, delay: 0.03, ...at });
+            audio.synth('bossWall', 0.6, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 110, to: 30, duration: 0.5, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_STUN: {
+            // 进入眩晕（撞柱 3 秒 / 撞墙 1 秒）：电流滋声 + 一记低频
+            const s = SFX.bossStun;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossStun += 1;
+            audio.play(pick(METAL_LIGHT), { volume: s.metal, pitch: 0.8, ...at });
+            audio.synth('bossStun', 0.5, (ctx, out, t) => {
+              scrape(ctx, out, t, { duration: 0.4, peak: s.scrape, from: 2600, to: 900 });
+              thump(ctx, out, t, { from: 100, to: 36, duration: 0.35, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_STUN_END:
+            // 眩晕结束：留空
+            break;
+          case EVENT.BOSS_SLAM: {
+            // 震地砸下：低频爆炸 + 碎裂 + 一记很沉的闷响
+            const s = SFX.bossSlam;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossSlam += 1;
+            audio.play('explosionLow', { volume: s.low, pitch: 0.9, ...at });
+            audio.play('crunchB', { volume: s.crunch, pitch: 0.7, ...at });
+            audio.synth('bossSlam', 0.9, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 120, to: 22, duration: 0.8, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_ERUPTION_WARN: {
+            // 熔流预警圈出现：一小串咕噜（预警多久就咕噜多久）
+            const s = SFX.bossEruptionWarn;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossEruptionWarn += 1;
+            const delay = Math.max(0.4, ev.delay || 1);
+            audio.synth('bossEruptionWarn', delay + 0.2, (ctx, out, t) => {
+              bubbles(ctx, out, t, { duration: delay, peak: s.bubbles, count: 6, from: 140, to: 420 });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_ERUPTION: {
+            // 熔柱喷出：低频 + 一股蒸汽
+            const s = SFX.bossEruption;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossEruption += 1;
+            audio.play('explosionLowA', { volume: s.low, pitch: 1.1, ...at });
+            audio.synth('bossEruption', 0.8, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 120, to: 34, duration: 0.5, peak: s.thump });
+              whoosh(ctx, out, t, { from: 2600, to: 700, duration: 0.7, peak: s.steam });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_BURN: {
+            // 灼烧区每 0.25 秒结算一次：很轻的嘶声 + 低频（与熔池灼烧同一档）
+            const s = SFX.bossBurn;
+            counts.bossBurn += 1;
+            audio.synth('bossBurn', 0.28, (ctx, out, t) => {
+              scrape(ctx, out, t, { duration: 0.22, peak: s.scrape, from: 4800, to: 2400 });
+              thump(ctx, out, t, { from: 84, to: 42, duration: 0.16, peak: s.thump });
+            });
+            break;
+          }
+          case EVENT.BOSS_SUMMON: {
+            // 召唤完成（场上小怪太多而跳过时不响）
+            if (ev.skipped === true) break;
+            const s = SFX.bossSummon;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossSummon += 1;
+            audio.play('forceFieldE', { volume: s.field, pitch: 0.7, ...at });
+            audio.synth('bossSummon', 0.6, (ctx, out, t) => {
+              ping(ctx, out, t, { frequency: 520, duration: 0.16, peak: s.ping });
+              ping(ctx, out, t + 0.14, { frequency: 780, duration: 0.2, peak: s.ping });
+              thump(ctx, out, t, { from: 100, to: 34, duration: 0.4, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_BEAM_START: {
+            // 回旋光束：起一层常驻的低频嗡鸣 + 高频嘶声（beamEnd / 重开 / 阵亡时收掉）
+            const s = SFX.bossBeam;
+            counts.bossBeam += 1;
+            beamVoice.want = true;
+            startBeam();
+            audio.synth('bossBeamStart', 0.5, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 150, to: 36, duration: 0.4, peak: s.thump });
+            });
+            break;
+          }
+          case EVENT.BOSS_BEAM_PILLAR: {
+            // 光束扫到柱子：一声短促的金属嘶响（嗡鸣继续）
+            const s = SFX.bossBeamPillar;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossBeamPillar += 1;
+            audio.play(pick(METAL_LIGHT), { volume: s.fileVolume, pitch: 1.2, ...at });
+            audio.synth('bossBeamPillar', 0.3, (ctx, out, t) => {
+              click(ctx, out, t, { frequency: 3200, q: 2, duration: 0.12, peak: s.click });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_BEAM_END:
+            // 光束结束：把持续音收掉
+            beamVoice.want = false;
+            stopDrone(beamVoice, 0.25);
+            break;
+          case EVENT.BOSS_PART_HIT:
+            // 命中 Boss 的部位：命中提示音已经在 DAMAGE 事件里响过（hitMark），这里不重复
+            break;
+          case EVENT.BOSS_PHASE: {
+            // 转阶段：爆炸 + 越来越急的警报；第二阶段起背景音乐加码（低频脉冲）
+            const s = SFX.bossPhaseShift;
+            counts.bossPhaseShift += 1;
+            audio.play('explosionLow', { volume: s.low });
+            audio.play('explosionCrunch', { volume: s.crunch, pitch: 0.8 });
+            audio.synth('bossPhaseShift', 2.0, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 150, to: 24, duration: 0.9, peak: s.thump });
+              beepSequence(ctx, out, t + 0.25, { duration: 1.5, startGap: 0.3, endGap: 0.12, peak: s.alarm });
+            });
+            if (ev.phase >= 2) {
+              // 第三阶段：把第二阶段那一层换掉（脉动更快、更响、多一路失谐锯齿）
+              pressureVoice.level = ev.phase === 3 ? 3 : 2;
+              pressureVoice.want = true;
+              stopDrone(pressureVoice, 0.4);
+              startPressure();
+            }
+            break;
+          }
+          case EVENT.BOSS_PHASE_SHIFT_END:
+            // 转阶段结束：压迫感那一层继续响，留空
+            break;
+          case EVENT.BOSS_DEFEATED: {
+            // 击败开始：低频一路下滑 + 引擎熄火
+            const s = SFX.bossDefeat;
+            counts.bossDefeat += 1;
+            audio.play('explosionLow', { volume: s.low, pitch: 0.7 });
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.6 });
+            audio.synth('bossDefeat', 2.2, (ctx, out, t) => {
+              rumble(ctx, out, t, { from: 88, to: 24, duration: 2.0, peak: s.rumble, attack: 0.1, cutoff: 280 });
+            });
+            break;
+          }
+          case EVENT.BOSS_DEFEAT_BLAST: {
+            // 连续小爆炸（每 0.22 秒一次）：碎裂 + 一记低频
+            const s = SFX.bossDefeatBlast;
+            const at = spatial(ev.x, ev.z, s);
+            if (!at) break;
+            counts.bossDefeatBlast += 1;
+            audio.play(pick(['crunchB', 'crunchC']), { volume: s.crunch, pitch: jitter(0.1) * 0.9, ...at });
+            audio.synth('bossDefeatBlast', 0.4, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 140, to: 36, duration: 0.3, peak: s.thump });
+            }, at);
+            break;
+          }
+          case EVENT.BOSS_DEFEAT_BLAST_BIG: {
+            // 大爆炸：全场最沉的一记
+            const s = SFX.bossDefeatBig;
+            counts.bossDefeatBig += 1;
+            audio.play('explosionLow', { volume: s.low });
+            audio.play('explosionCrunch', { volume: s.crunch });
+            audio.play('metalHeavy', { volume: s.metal, pitch: 0.7 });
+            audio.synth('bossDefeatBig', 2.6, (ctx, out, t) => {
+              thump(ctx, out, t, { from: 160, to: 20, duration: 1.6, peak: s.thump });
+              rumble(ctx, out, t + 0.1, { from: 70, to: 26, duration: 2.2, peak: s.rumble, attack: 0.15, cutoff: 260 });
+            });
+            break;
+          }
+          case EVENT.BOSS_DEFEAT_END: {
+            // 击败演出结束：停机下沉 + 蒸汽；压迫感与光束的持续音也收掉
+            const s = SFX.bossDefeatEnd;
+            counts.bossDefeatEnd += 1;
+            audio.play('spaceEngineLow', { volume: s.engine, pitch: 0.5 });
+            audio.synth('bossDefeatEnd', 1.6, (ctx, out, t) => {
+              shutdown(ctx, out, t, { peak: s.shutdown });
+              whoosh(ctx, out, t + 0.2, { from: 3000, to: 900, duration: 1.2, peak: s.steam });
+            });
+            beamVoice.want = false;
+            pressureVoice.want = false;
+            stopDrone(beamVoice, 0.25);
+            stopDrone(pressureVoice, 1.2);
+            break;
+          }
+
           default:
             break;
         }

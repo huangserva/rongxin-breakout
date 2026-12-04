@@ -293,9 +293,11 @@ async function main() {
       await page.screenshot({ path: join(outDir, file), type: 'png' });
 
       // ── 5. 统计 ──
+      // Boss 战的特效种类多、着色器编译更久：预热期拉长到 6 秒，别让编译卡顿落进采样期
+      const warmupMs = name.startsWith('boss-') ? 6000 : MEASURE_WARMUP_MS;
       const measured = await page.evaluate(
         ([ms, warmup]) => window.__shotMeasure(ms, warmup),
-        [MEASURE_MS, MEASURE_WARMUP_MS],
+        [MEASURE_MS, warmupMs],
       );
       rendererString = measured.renderer || rendererString;
 
@@ -441,11 +443,14 @@ async function main() {
       checks: [],
     };
     for (const s of highScenes) {
+      // 过曝上限：步骤 2–6 是 2%；步骤 7 的 Boss 场景放宽到 3%，击败大爆炸那一张允许到 15%
+      const overMax = s.name === 'boss-defeat' ? 0.15 : s.name.startsWith('boss-') ? 0.03 : 0.02;
       acceptance.checks.push({
         scene: s.name,
         avgLumaOk: s.avgLuma >= 0.14 && s.avgLuma <= 0.5,
         darkRatioOk: s.darkRatio <= 0.4,
-        overRatioOk: s.overRatio <= 0.02,
+        overRatioOk: s.overRatio <= overMax,
+        overRatioMax: overMax,
         avgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
         avgFrameMs: s.avgFrameMs,
         /** 稳态帧时间（去掉偶发卡顿）：中位数超过 18ms 才是真的跑不动 */
@@ -482,6 +487,21 @@ async function main() {
         judge: s.sim ? s.sim.judge : null,
       });
     }
+    // 步骤 7：Boss 战的八个场景 —— 平均帧时间不超过 18 毫秒；除 boss-defeat 外过曝不超过 3%，
+    // boss-defeat（击败大爆炸的白闪）允许到 15%
+    for (const s of scenes.filter((x) => x.name.startsWith('boss-'))) {
+      const overMax = s.name === 'boss-defeat' ? 0.15 : 0.03;
+      acceptance.checks.push({
+        scene: s.name,
+        bossAvgFrameMsOk: s.frameTimeValid ? s.avgFrameMs <= 18 : null,
+        avgFrameMs: s.avgFrameMs,
+        bossOverRatioOk: s.overRatio <= overMax,
+        overRatioMax: overMax,
+        overRatio: s.overRatio,
+        /** 冻结判据命中时的情况（boss-intro / boss-back 用固定逻辑步，这里没有 judge） */
+        judge: s.sim ? s.sim.judge : null,
+      });
+    }
     for (const s of scenes.filter((x) => x.name.startsWith('a-'))) {
       acceptance.checks.push({
         scene: s.name,
@@ -510,6 +530,9 @@ async function main() {
       sustainFire,
       audioSelfCheck,
       brightness: '显示空间（sRGB 编码后）Rec.709 加权亮度；近黑 < 0.04，过曝 > 0.98',
+    brightnessNote:
+      '像素统计量在「截图那一帧」的 WebGL 画布上（冻结帧，见 src/main.js 的 __shotReady），' +
+      '不含 DOM 里的 HUD；存下来的 PNG 还叠了一层 HUD，所以两者会有零点几个百分点的出入。',
       scenes,
       acceptance,
     };

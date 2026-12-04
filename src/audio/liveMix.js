@@ -20,7 +20,8 @@ export function createLiveMix(audio) {
       let priority = false;
       let explosion = false;
       for (const event of events) {
-        if (event.type === EVENT.EXPLOSION || event.type === EVENT.GRENADE_EXPLODE ||
+        if (event.type === EVENT.BOSS_PHASE || event.type === EVENT.BOSS_DEFEATED ||
+            event.type === EVENT.EXPLOSION || event.type === EVENT.GRENADE_EXPLODE ||
             (event.type === EVENT.DESTROY && event.elite)) explosion = true;
         if (event.type === EVENT.FIRE || event.type === EVENT.DAMAGE) priority = true;
         if (event.type === EVENT.ENEMY_SPAWN && audio.ready) {
@@ -38,7 +39,7 @@ export function createLiveMix(audio) {
       audio.update();
       const mode = session.flow.state;
       score.update({ mode, zone: mode === 'menu' ? 'A' : state.zone.id,
-        alive: state.aliveEnemies, wave: session.wave, phase: session.boss?.phase });
+        alive: state.aliveEnemies, wave: session.wave, phase: session.boss?.phase ?? (state.boss?.boss.mode === 'dying' ? state.boss.boss.phase : undefined) });
       if (mode === 'playing') {
         if (!state.director?.enabled && lastMode === 'playing' && lastZone !== state.zone.id && state.zone.kind === 'zone') {
           sound('zone');

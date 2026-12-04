@@ -8,6 +8,7 @@
  *     弱点扫描暴击时换成黄色，被能量盾挡下时换成灰色；
  *   - 伤害数字：16 个节点的对象池，命中时取一个出来，投影到屏幕上浮淡出；
  *     暴击的伤害数字黄色放大，被盾挡下时显示灰色的「格挡」；
+ *     Boss 的命中按部位区分：弱点黄色放大（眩晕加成时更大）、钻头偏灰并带「×0.5」、无敌时灰色「格挡」；
  *   - 武器栏：右下角三行（序号 / 名称 / 弹匣），当前武器高亮、换弹进度条；
  *   - 脉冲雷冷却圆环：武器栏左侧的一个圆环（conic-gradient 画进度）；
  *   - 轨道炮蓄力进度环：套在准星外圈，蓄力时才显示；
@@ -27,6 +28,17 @@ import { FX } from '../fx/fxConfig.js';
 import { WEAPONS } from '../../sim/weapons.js';
 
 const _v = new THREE.Vector3();
+
+/**
+ * Boss 各部位的基础伤害倍率（不含眩晕加成）：用来判断这一发有没有吃到眩晕加成。
+ * 实际倍率在事件里（ev.multiplier）；这里只是拿来比大小。
+ */
+const BOSS_PART_MUL = Object.freeze({
+  core: CONFIG.boss.coreDamageMul,
+  drill: CONFIG.boss.drillDamageMul,
+  body: 1,
+  armor: 1,
+});
 
 function el(tag, className, parent) {
   const node = document.createElement(tag);
@@ -172,9 +184,11 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
    * 冒一个伤害数字。
    * @param {{x:number, y:number, z:number}} point 世界坐标
    * @param {number} amount 伤害值
-   * @param {'normal'|'crit'|'blocked'} [kind] crit = 弱点扫描暴击（黄色放大），blocked = 被能量盾挡下（灰色「格挡」）
+   * @param {string} [kind] 样式类别（可叠加）：normal / crit（黄色放大）/ blocked（灰色「格挡」）/
+   *   'crit core'（Boss 弱点）/ 'crit core stun'（弱点 + 眩晕加成，再大一点）/ drill（Boss 钻头，偏灰）
+   * @param {string} [suffix] 数字后面的后缀（Boss 钻头的「×0.5」）
    */
-  function spawnDamage(point, amount, kind = 'normal') {
+  function spawnDamage(point, amount, kind = 'normal', suffix = '') {
     let slot = null;
     for (let k = 0; k < pool.length; k++) {
       const candidate = pool[(poolCursor + k) % pool.length];
@@ -193,7 +207,7 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
     slot.x = point.x;
     slot.y = point.y + 0.12;
     slot.z = point.z;
-    slot.text = kind === 'blocked' ? '格挡' : String(Math.round(amount));
+    slot.text = kind === 'blocked' ? '格挡' : `${Math.round(amount)}${suffix}`;
     slot.node.textContent = slot.text;
     slot.node.className = kind === 'normal' ? 'dmg' : `dmg ${kind}`;
     // 「格挡」出现在命中点上方，避开准星与命中标记
@@ -218,8 +232,31 @@ export function createHud({ crosshair, weapon, dodge, damage, vitals, arcs, dead
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === EVENT.DAMAGE) {
-          showMarker(ev.killed === true ? 'kill' : ev.crit === true ? 'crit' : 'hit');
-          spawnDamage(ev.point, ev.amount, ev.crit === true ? 'crit' : 'normal');
+          if (ev.part) {
+            // Boss 的命中：伤害结算在 boss.js（部位倍率 / 无敌 / 阶段线），这里只负责把结果画出来
+            if (ev.blocked === true) {
+              // 无敌（登场 / 转阶段 / 击败演出）：这一发没掉血 → 灰色命中标记 + 灰色「格挡」
+              showMarker('blocked');
+              spawnDamage(ev.point, 0, 'blocked');
+            } else if (ev.part === 'core' || ev.multiplier >= 2) {
+              // 弱点：黄色放大的数字 + 黄色命中标记；吃到眩晕加成（倍率超过部位基础倍率）时再大一点
+              const base = BOSS_PART_MUL[ev.part] || 1;
+              showMarker('crit');
+              spawnDamage(ev.point, ev.amount, ev.multiplier > base + 1e-6 ? 'crit core stun' : 'crit core');
+            } else if (ev.part === 'drill') {
+              // 钻头：倍率只有一半 → 普通命中标记 + 偏灰的数字 + 「×0.5」后缀
+              const mul = typeof ev.multiplier === 'number' ? ev.multiplier : CONFIG.boss.drillDamageMul;
+              showMarker('hit');
+              spawnDamage(ev.point, ev.amount, 'drill', ` ×${Math.round(mul * 100) / 100}`);
+            } else {
+              // 机身：和打其它敌人一样
+              showMarker(ev.killed === true ? 'kill' : 'hit');
+              spawnDamage(ev.point, ev.amount, 'normal');
+            }
+          } else {
+            showMarker(ev.killed === true ? 'kill' : ev.crit === true ? 'crit' : 'hit');
+            spawnDamage(ev.point, ev.amount, ev.crit === true ? 'crit' : 'normal');
+          }
         } else if (ev.type === EVENT.SHIELD_BLOCK) {
           // 打在能量盾上：灰色命中标记 + 灰色的「格挡」
           showMarker('blocked');

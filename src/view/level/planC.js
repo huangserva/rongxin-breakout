@@ -90,6 +90,8 @@ export const C_WELL = {
   markR1: 3.98,
   /** 格栅下面的坑有多深 */
   pitDepth: 0.75,
+  /** 井口盖板打开后露出的竖井坑有多深 */
+  shaftDepth: 3.2,
 };
 
 /** 地面引导线（自发光）：{ kind: 'line', x, z0, z1, w } 或 { kind: 'ring', r0, r1 } 或 { kind: 'radial', a, r0, r1, w } */

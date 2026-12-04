@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "《熔芯突围》素材清单。每个文件一条：path 相对 public/assets/。由 scripts/check-assets.mjs 校验。",
-  "totalBytes": 35778784,
+  "totalBytes": 36249598,
   "files": [
     {
       "path": "audio/impact-sounds/footstep_concrete_000.ogg",
@@ -1138,6 +1138,13 @@
       "author": "Tomás Laulhé (Quaternius)",
       "license": "CC0 1.0",
       "source": "https://poly.pizza/m/mNJ6poH7Cp"
+    },
+    {
+      "path": "models/boss/mech.glb",
+      "pack": "Quaternius 模型（poly.pizza 分发）",
+      "author": "Tomás Laulhé (Quaternius)",
+      "license": "CC0 1.0",
+      "source": "https://poly.pizza/m/4UvIHxnoSR"
     }
   ]
 }

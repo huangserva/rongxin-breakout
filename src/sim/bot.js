@@ -14,7 +14,9 @@
  *   - 开火前预演：完全照搬逻辑层开火的两段弹道（准星射线找瞄准点 → 枪口到瞄准点再打一条），
  *     打不到就换瞄准高度（躯干 → 头 → 腰）再试，仍打不到就去走位——不会出现「看得见却一直打护栏」；
  *   - 盾卫：正面打不动时先扔脉冲雷（眩晕期间盾消失），冷却中就绕到它背后；
- *   - 武器：近身换霰弹，盾卫 / 占位靶用轨道炮，其余用脉冲步枪；
+ *   - 武器：近身换霰弹，盾卫 / Boss 用轨道炮，其余用脉冲步枪；
+ *   - Boss：前两个阶段贴着它绕到背后打散热核心（×2），第三阶段胸口核心外露、正面打；
+ *     预警带 / 预警圈 / 熔流圈 / 回旋光束都会躲（躲不开就掐点闪避）；
  *   - 整备：闸门开后沿通道走进下一区；升级界面用机器人自己的随机数随机选一张。
  *
  * 纯数学：不碰任何浏览器对象。随机数只用机器人自己的 rng（种子固定），
@@ -32,12 +34,18 @@ import { castRay, hasLineOfSight } from './ray.js';
 import { shieldBlocks } from './enemies.js';
 
 const P = CONFIG.player;
+const B = CONFIG.boss;
 const CELL = 1.0;
 /**
  * 绕盾卫转的半径：贴得越近角速度越快（6.5 米/秒 ÷ 1.9 米 ≈ 196°/秒，远快于它 90°/秒的转身），
  * 才绕得到它背后。盾卫半径 0.9 + 玩家半径 0.4，留一点余量。
  */
 const ORBIT_RADIUS = 1.9;
+/**
+ * 绕 Boss 转的半径：Boss 每秒转 60°（1.047 弧度），6.5 米/秒 ÷ 5 米 = 1.3 弧度/秒，
+ * 才绕得到它背后；又不能小于机身半径 3.2 + 玩家半径 0.5。
+ */
+const BOSS_ORBIT_RADIUS = 5.0;
 /** 寻路网格里「站得住」的判定半径：玩家半径 + 一点余量 */
 const NAV_RADIUS = P.radius + 0.12;
 /** 离熔池边缘这么近的格子不走 */
@@ -341,13 +349,45 @@ function reposition(bot, state, level, colliders, h, out) {
 const AIM_FRACTIONS = [0.55, 0.85, 0.3];
 
 function aimPointY(e, fraction) {
-  if (e.kind === 'core' || e.kind === 'guard') return e.height * 0.5;
+  if (e.kind === 'guard') return e.height * 0.5;
   return Math.max(0.35, e.height * fraction);
 }
 
-/** 是不是该打的东西（敌人或占位靶） */
+/** 是不是该打的东西（敌人或 Boss） */
 function isHostile(e) {
-  return e.faction === 'enemy' || e.kind === 'core';
+  return e.faction === 'enemy';
+}
+
+const _bt = { x: 0, y: 0, z: 0 };
+
+/**
+ * Boss 的瞄准点（世界坐标）：
+ *   - 在它背后：瞄背部散热核心（×2）；
+ *   - 第三阶段在它正面：瞄外露的胸口核心（×2）；
+ *   - 其余：瞄机身正面偏上（避开正面的钻头，钻头只有 ×0.5）。
+ */
+function bossAimTarget(e, p, out) {
+  const b = e.boss;
+  const fx = -Math.sin(b.yaw);
+  const fz = -Math.cos(b.yaw);
+  const dx = p.x - e.x;
+  const dz = p.z - e.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const fwd = (dx * fx + dz * fz) / len;
+  if (fwd < -0.45) {
+    out.x = e.x + fx * B.backCore.forward;
+    out.y = B.backCore.up;
+    out.z = e.z + fz * B.backCore.forward;
+  } else if (b.phase >= 3 && fwd > 0.3) {
+    out.x = e.x + fx * B.chestCore.forward;
+    out.y = B.chestCore.up + 0.3;
+    out.z = e.z + fz * B.chestCore.forward;
+  } else {
+    out.x = e.x;
+    out.y = B.height * 0.78;
+    out.z = e.z;
+  }
+  return out;
 }
 
 function clamp(v, lo, hi) {
@@ -391,7 +431,7 @@ const _solved = { yaw: 0, pitch: 0 };
  * @param {number} aimBlend 精确瞄准过渡量
  * @param {{yaw:number,pitch:number}|null} warm 上一次的解（同一目标热启动），没有就冷启动
  */
-function solveAim(p, colliders, aimBlend, tx, ty, tz, out, warm, aspect) {
+function solveAim(p, colliders, aimBlend, tx, ty, tz, out, warm, aspect, distanceScale) {
   let yaw;
   let pitch;
   if (warm) {
@@ -402,7 +442,7 @@ function solveAim(p, colliders, aimBlend, tx, ty, tz, out, warm, aspect) {
     pitch = Math.atan2(ty - 1.2, Math.hypot(tx - p.x, tz - p.z));
   }
   for (let i = 0; i < 16; i++) {
-    computeCamera(p.x, p.z, yaw, pitch, aspect, colliders, _cam, aimBlend);
+    computeCamera(p.x, p.z, yaw, pitch, aspect, colliders, _cam, aimBlend, CONFIG.camera.baseFovDeg, distanceScale);
     const dx = tx - _cam.x;
     const dy = ty - _cam.y;
     const dz = tz - _cam.z;
@@ -411,8 +451,17 @@ function solveAim(p, colliders, aimBlend, tx, ty, tz, out, warm, aspect) {
     const ny = Math.atan2(-dx, -dz);
     const np = Math.asin(clamp(dy / len, -1, 1));
     const k = i < 12 ? 1 : 0.5;
-    const dyaw = angleDelta(yaw, ny) * k;
-    const dpitch = (np - pitch) * k;
+    let cameraYaw = yaw;
+    let cameraPitch = pitch;
+    if (distanceScale > 1) {
+      const vx = _cam.tx - _cam.x;
+      const vy = _cam.ty - _cam.y;
+      const vz = _cam.tz - _cam.z;
+      cameraYaw = Math.atan2(-vx, -vz);
+      cameraPitch = Math.atan2(vy, Math.hypot(vx, vz));
+    }
+    const dyaw = angleDelta(cameraYaw, ny) * k;
+    const dpitch = (np - cameraPitch) * k;
     yaw += dyaw;
     pitch += dpitch;
     if (Math.abs(dyaw) < 1e-6 && Math.abs(dpitch) < 1e-6) break;
@@ -427,11 +476,11 @@ function solveAim(p, colliders, aimBlend, tx, ty, tz, out, warm, aspect) {
  * （① 准星射线找瞄准点 → ② 枪口 → 瞄准点再打一条），返回这一发最先打到的实体；打不到返回 null。
  * 预演不消耗随机数、不改任何状态。
  */
-function simulateShot(p, colliders, entities, weaponId, yaw, pitch, aimBlend, aspect) {
+function simulateShot(p, colliders, entities, weaponId, yaw, pitch, aimBlend, aspect, distanceScale) {
   const def = WEAPONS[weaponId];
 
   // ① 准星射线：相机 → 视线落点方向
-  computeCamera(p.x, p.z, yaw, pitch, aspect, colliders, _cam, aimBlend);
+  computeCamera(p.x, p.z, yaw, pitch, aspect, colliders, _cam, aimBlend, CONFIG.camera.baseFovDeg, distanceScale);
   let dx = _cam.tx - _cam.x;
   let dy = _cam.ty - _cam.y;
   let dz = _cam.tz - _cam.z;
@@ -482,18 +531,22 @@ function planShot(bot, state, colliders, target, weaponId, out, aspect) {
     entities = _one;
   }
   const warm = bot.aimTargetId === target.id ? bot.aim : null;
+  const isBoss = target.kind === 'boss';
+  if (isBoss) bossAimTarget(target, p, _bt);
+  const tx = isBoss ? _bt.x : target.x;
+  const tz = isBoss ? _bt.z : target.z;
   out.reach = false;
   out.shield = false;
   for (let i = 0; i < AIM_FRACTIONS.length; i++) {
-    const ty = aimPointY(target, AIM_FRACTIONS[i]);
-    solveAim(p, colliders, p.aimBlend, target.x, ty, target.z, _solved, warm, aspect);
+    const ty = isBoss ? _bt.y : aimPointY(target, AIM_FRACTIONS[i]);
+    solveAim(p, colliders, p.aimBlend, tx, ty, tz, _solved, warm, aspect, state.bossZoom);
     if (i === 0) {
       bot.aim.yaw = _solved.yaw;
       bot.aim.pitch = _solved.pitch;
     }
     out.yaw = _solved.yaw;
     out.pitch = _solved.pitch;
-    const entity = simulateShot(p, colliders, entities, weaponId, _solved.yaw, _solved.pitch, p.aimBlend, aspect);
+    const entity = simulateShot(p, colliders, entities, weaponId, _solved.yaw, _solved.pitch, p.aimBlend, aspect, state.bossZoom);
     if (entity && isHostile(entity)) {
       out.reach = true;
       out.shield = shieldBlocks(entity, _w.x, _w.y, _w.z);
@@ -506,7 +559,7 @@ function planShot(bot, state, colliders, target, weaponId, out, aspect) {
 
 /** 这个距离上该用哪把枪（带一点回差，免得在霰弹 / 步枪之间来回换） */
 function weaponFor(bot, e, dist) {
-  if (e.kind === 'guard' || e.kind === 'core') return 'railCannon';
+  if (e.kind === 'guard' || e.kind === 'boss') return 'railCannon';
   if (bot.wantWeapon === 'slagShotgun' && dist <= 8) return 'slagShotgun';
   if (dist < 5.5) return 'slagShotgun';
   return 'pulseRifle';
@@ -577,10 +630,12 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
   let n = 0;
   for (let i = 0; i < state.entities.length; i++) {
     const e = state.entities[i];
-    if (!e.alive || !isHostile(e)) continue;
+    if (!e.alive || !isHostile(e) || e.boss?.invulnerable) continue;
     const dist = Math.hypot(e.x - p.x, e.z - p.z);
     let score = dist;
     if (!hasLineOfSight(cam.x, cam.y, cam.z, e.x, e.height * 0.55, e.z, colliders)) score += 20;
+    // Boss 是主要目标：小怪在 8 米开外时先打 Boss
+    if (e.kind === 'boss' && dist < 30) score -= 8;
     if (e.kind === 'guard') {
       const dx = e.x - p.x;
       const dz = e.z - p.z;
@@ -639,7 +694,7 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
     const ux = dx / dist;
     const uz = dz / dist;
     const isGuard = target.kind === 'guard';
-    const isCore = target.kind === 'core';
+    const isBoss = target.kind === 'boss';
     const reach = _plan.reach;
     const shield = _plan.shield;
 
@@ -656,8 +711,38 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
     }
 
     // ── 走位 ──
-    const hold = isCore || isGuard ? 11 : target.kind === 'gunner' ? 13.5 : want === 'slagShotgun' ? 4 : 9;
-    if (isGuard) {
+    const hold = isBoss || isGuard ? 11 : target.kind === 'gunner' ? 13.5 : want === 'slagShotgun' ? 4 : 9;
+    if (isBoss) {
+      const b = target.boss;
+      if (b.phase < 3) {
+        // 前两个阶段：贴着它绕到背后打散热核心（×2）。它被撞晕时原地输出（×1.5）。
+        if (bot.orbitTargetId !== target.id) {
+          bot.orbitTargetId = target.id;
+          bot.orbitDir = 0;
+        }
+        if (b.mode !== 'stunned') {
+          const a = Math.atan2(p.z - target.z, p.x - target.x);
+          if (bot.orbitDir === 0) {
+            const fx = -Math.sin(b.yaw);
+            const fz = -Math.cos(b.yaw);
+            let diff = Math.atan2(-fz, -fx) - a;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            bot.orbitDir = diff >= 0 ? 1 : -1;
+          }
+          const radial = clamp((dist - BOSS_ORBIT_RADIUS) / 1.2, -1, 1);
+          moveX = -Math.sin(a) * bot.orbitDir - Math.cos(a) * radial;
+          moveZ = Math.cos(a) * bot.orbitDir - Math.sin(a) * radial;
+        }
+      } else if (dist > 14) {
+        // 第三阶段：胸口核心外露，正面就能打 ×2 —— 保持 11 米左右
+        moveX = ux;
+        moveZ = uz;
+      } else if (dist < 9) {
+        moveX = -ux;
+        moveZ = -uz;
+      }
+    } else if (isGuard) {
       // 盾卫：正面打不动。先扔脉冲雷（眩晕期间盾消失），同时贴着它绕圈——
       // 绕到侧后方（盾挡不住）就边绕边蓄力轨道炮，不停下来（停下来它 90°/秒就转回来了）。
       // 被眩晕时它转不了身：站定输出。
@@ -695,7 +780,7 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
       // 打得中但太远：靠近
       moveX = ux;
       moveZ = uz;
-    } else if (dist < 2.2 && !isGuard && !isCore) {
+    } else if (dist < 2.2 && !isGuard && !isBoss) {
       // 被贴脸：略微后退，免得和敌人挤在一起
       moveX = -ux * 0.5;
       moveZ = -uz * 0.5;
@@ -755,6 +840,13 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
     moveX = _move.x;
     moveZ = _move.z;
   }
+  // ── Boss 战：预警 / 熔流圈 / 光束优先于输出 ──
+  if (state.boss && bossEvade(bot, state, h, _move)) {
+    moveX = _move.x;
+    moveZ = _move.z;
+    if (bot.wantDodge) input.dodge = true;
+  }
+  bot.wantDodge = false;
 
   // ── 移动方向：撞墙 / 踩熔池就换个角度 ──
   const ml = Math.hypot(moveX, moveZ);
@@ -807,6 +899,128 @@ export function botInput(bot, game, h = 1 / 60, aspect = 16 / 9) {
   input.moveX = moveX * cosY - moveZ * sinY;
   input.moveZ = -moveX * sinY - moveZ * cosY;
   return input;
+}
+
+// ───────────────────────── Boss 战：躲避 ─────────────────────────
+
+/**
+ * Boss 战里的躲避：需要躲时把一个世界方向的移动向量写进 out 并返回 true。
+ * 需要掐点闪避时置 bot.wantDodge（由 botInput 转成 input.dodge）。
+ *
+ * 优先级靠权重叠加：熔流圈 / 预警圈 / 冲撞带 / 光束同时存在时，方向是它们的几何和。
+ */
+function bossEvade(bot, state, h, out) {
+  const bs = state.boss;
+  const b = bs.boss;
+  const p = state.player;
+  if (b.mode === 'dormant' || b.mode === 'dead') return false;
+  // 演出期间（登场 / 转阶段 / 击败）玩家不会受伤，不用躲
+  if (b.cinematic) return false;
+
+  const dx = p.x - bs.x;
+  const dz = p.z - bs.z;
+  const dist = Math.hypot(dx, dz) || 1;
+  const ux = dx / dist;
+  const uz = dz / dist;
+  let ex = 0;
+  let ez = 0;
+  let weight = 0;
+
+  // 1) 熔流预警圈 / 灼烧区：往圈外走
+  for (let i = 0; i < b.hazards.length; i++) {
+    const hz = b.hazards[i];
+    const hx = p.x - hz.x;
+    const hzz = p.z - hz.z;
+    const hd = Math.hypot(hx, hzz);
+    if (hd >= hz.radius + P.radius + 0.7) continue;
+    if (hd > 1e-3) {
+      ex += (hx / hd) * 3;
+      ez += (hzz / hd) * 3;
+    } else {
+      ex += 3;
+    }
+    weight += 3;
+    if (hz.kind === 'warn' && hz.progress > 0.8) bot.wantDodge = true;
+  }
+
+  // 2) 前摇预警
+  const t = b.telegraph;
+  if (t) {
+    if (t.type === 'lane') {
+      // 冲撞预警带：垂直于带子，往离得近的那一侧跑
+      const along = dx * t.dirX + dz * t.dirZ;
+      const lateral = dx * -t.dirZ + dz * t.dirX;
+      if (along > -1 && along < t.length + 1 && Math.abs(lateral) < t.width / 2 + P.radius + 0.8) {
+        const side = lateral >= 0 ? 1 : -1;
+        ex += -t.dirZ * side * 4;
+        ez += t.dirX * side * 4;
+        weight += 4;
+        if (t.progress > 0.75) bot.wantDodge = true;
+      }
+    } else if (t.type === 'circle') {
+      // 震地：往圈外跑，来不及就闪避
+      if (dist < t.radius + P.radius + 0.6) {
+        ex += ux * 4;
+        ez += uz * 4;
+        weight += 4;
+        if (t.progress > 0.55) bot.wantDodge = true;
+      }
+    } else if (t.type === 'fan') {
+      // 扇形弹幕：横向游走（弹丸之间有缝）
+      const rel = Math.abs(angleDelta(b.yaw, Math.atan2(-dx, -dz)));
+      if (rel < (t.arcDeg * Math.PI) / 360 + 0.15 && dist > t.inner - 0.5 && dist < t.outer + 0.5) {
+        ex += -uz * bot.strafe * 2;
+        ez += ux * bot.strafe * 2;
+        weight += 2;
+      }
+    }
+  }
+
+  // 3) 冲撞执行中：预警带已经清掉，从招式的运行时数据里取方向
+  if (b.mode === 'active' && b.moveId === 'charge' && b.charge) {
+    const c = b.charge;
+    const rx = p.x - c.startX;
+    const rz = p.z - c.startZ;
+    const along = rx * c.dirX + rz * c.dirZ;
+    const lateral = rx * -c.dirZ + rz * c.dirX;
+    if (along > c.traveled - 2 && Math.abs(lateral) < B.moves.charge.laneWidth / 2 + P.radius + 1) {
+      const side = lateral >= 0 ? 1 : -1;
+      ex += -c.dirZ * side * 5;
+      ez += c.dirX * side * 5;
+      weight += 5;
+    }
+  }
+
+  // 4) 回旋光束：顺着它转的方向跑；快扫到身上时用闪避的无敌穿过去
+  if (b.beam) {
+    const bm = b.beam;
+    const bearing = Math.atan2(-dx, -dz);
+    let gap = Infinity;
+    for (let i = 0; i < 2; i++) {
+      const a = i === 0 ? bm.angle : bm.angle + Math.PI;
+      const ax = -Math.sin(a);
+      const az = -Math.cos(a);
+      // 被柱子挡住的光束照不到玩家
+      if (dx * ax + dz * az > (i === 0 ? bm.lenA : bm.lenB) + P.radius) continue;
+      // 光束还要转多少度才扫到玩家（按光束旋转的方向量）
+      let g = angleDelta(bearing, a) * bm.dir;
+      if (g < 0) g += Math.PI * 2;
+      if (g < gap) gap = g;
+    }
+    if (gap < 1.2) {
+      ex += -Math.cos(bearing) * bm.dir * 3;
+      ez += Math.sin(bearing) * bm.dir * 3;
+      weight += 3;
+      if (gap < 0.22) bot.wantDodge = true;
+    }
+  }
+
+  if (weight <= 0) return false;
+  const len = Math.hypot(ex, ez);
+  if (len < 1e-6) return false;
+  out.x = ex / len;
+  out.z = ez / len;
+  return true;
 }
 
 function nextGate(level, zone) {

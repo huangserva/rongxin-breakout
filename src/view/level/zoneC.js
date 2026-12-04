@@ -7,7 +7,9 @@
  *   - 4 根承重柱按碰撞体生成（外观半径 1.14–1.34，碰撞半径 1.2），带线缆、灯环与四条竖向灯带；
  *   - 吊顶中央是向上延伸的竖井：井壁、逐层变暗的环形结构、井顶的天光口；
  *   - 立柱的「被撞毁」形态按 level.pillarWrecks 的同一份数据生成（断柱 + 两块碎块），
- *     与完好的立柱是两组独立的物体，用 group.userData.setPillarsDown(on) 切换。
+ *     与完好的立柱按根分成两组独立的物体：group.userData.setPillarWrecked(id, on) 切换单根，
+ *     setPillarsDown(on) 一次切换全部；
+ *   - 中央井口的盖板单独成一组：group.userData.setHatchOpen(0..1) 让它沉进竖井坑（Boss 登场 / 击败下沉）。
  *
  * 配色：暗青、强对比。红色警戒（group.userData.setRedAlert）把自己建的自发光材质、
  * 竖井着色器、光柱里的浮尘与电火花一起换成红色，on === false 时恢复。
@@ -324,8 +326,12 @@ function pixelScaleFrom(renderer) {
  */
 export function buildZoneC({ level, materials, props, report, quality, assets }) {
   const batch = new StaticBatcher();
-  const pillarBatch = new StaticBatcher();
-  const wreckBatch = new StaticBatcher();
+  // 立柱按根分开合批：Boss 撞毁哪一根，就只把那一根换成残骸形态
+  /** @type {Map<string, StaticBatcher>} 完好的立柱：wreckId → 合批器 */
+  const pillarBatches = new Map();
+  /** @type {Map<string, StaticBatcher>} 残骸：wreckId → 合批器 */
+  const wreckBatches = new Map();
+  const hatchBatch = new StaticBatcher();
   const shaftBatch = new StaticBatcher();
 
   /** 自己建的材质（红色警戒要改色，不能用材质库的共享实例），dispose 时统一释放 */
@@ -434,7 +440,8 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   // ═════════ 地面：同心环 ═════════
   for (const ring of C_FLOOR_RINGS) {
     if (ring.kind === 'hatch') {
-      batch.add(hatchMat, discGeometry(cx, cz, ring.r1, FLOOR_Y + C_WELL.coverY, 2, 64), null, false);
+      // 井口盖板单独合批：Boss 登场 / 击败时要能打开（见 setHatchOpen）
+      hatchBatch.add(hatchMat, discGeometry(cx, cz, ring.r1, FLOOR_Y + C_WELL.coverY, 2, 64), null, false);
     } else if (ring.kind === 'rim') {
       const y = FLOOR_Y + C_WELL.rimY;
       batch.add(rimMat, ringGeometry(cx, cz, ring.r0, ring.r1, y, 1.5, 96), null, false);
@@ -460,10 +467,19 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   for (let k = 0; k < C_WELL.ribs; k++) {
     const a = ((k + 0.5) / C_WELL.ribs) * Math.PI * 2;
     const r1 = C_FLOOR_RINGS[0].r1 - 0.12;
-    addRadial(batch, rimMat, a, (C_WELL.hubR + r1) / 2, 0.24, r1 - C_WELL.hubR, coverY, coverY + 0.045, 1.5, ['ny'], false);
+    addRadial(hatchBatch, rimMat, a, (C_WELL.hubR + r1) / 2, 0.24, r1 - C_WELL.hubR, coverY, coverY + 0.045, 1.5, ['ny'], false);
   }
-  batch.add(rimMat, cylinderGeometry({ x: cx, z: cz, r: C_WELL.hubR, y0: coverY, y1: coverY + 0.09 }, 1.5, 24), null, false);
-  batch.add(floorGlow, ringGeometry(cx, cz, C_WELL.markR0, C_WELL.markR1, coverY + 0.012, 1, 96), null, false);
+  hatchBatch.add(rimMat, cylinderGeometry({ x: cx, z: cz, r: C_WELL.hubR, y0: coverY, y1: coverY + 0.09 }, 1.5, 24), null, false);
+  hatchBatch.add(floorGlow, ringGeometry(cx, cz, C_WELL.markR0, C_WELL.markR1, coverY + 0.012, 1, 96), null, false);
+
+  // ═════════ 井口下面的竖井坑（盖板打开才看得见）═════════
+  // 盖板沉下去之后露出来的坑：井壁 + 井底 + 井底两圈熔岩灯带。Boss 升起 / 下沉时身体占满大半个坑。
+  const wellR = C_FLOOR_RINGS[0].r1;
+  const wellBottom = FLOOR_Y - C_WELL.shaftDepth;
+  batch.add(pitMat, tubeGeometry(cx, cz, wellR, wellBottom, FLOOR_Y, 2, 64, true), null, false);
+  batch.add(pitMat, discGeometry(cx, cz, wellR, wellBottom, 2, 64), null, false);
+  batch.add(pitGlow, ringGeometry(cx, cz, 1.0, 1.9, wellBottom + 0.04, 1, 48), null, false);
+  batch.add(pitGlow, ringGeometry(cx, cz, 2.9, 3.5, wellBottom + 0.04, 1, 64), null, false);
 
   // ═════════ 地面引导线（自发光，格栅环上不画）═════════
   const isGrate = (radius) => C_FLOOR_RINGS.some((g) => g.kind === 'grate' && radius > g.r0 - 1e-6 && radius < g.r1 + 1e-6);
@@ -707,8 +723,17 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
 
   // ═════════ 四根承重柱（完好形态）═════════
   const pillars = level.colliders.filter((c) => c.zone === 'C' && c.type === 'cyl');
+  const batchFor = (map, id) => {
+    let b = map.get(id);
+    if (!b) {
+      b = new StaticBatcher();
+      map.set(id, b);
+    }
+    return b;
+  };
   for (const c of pillars) {
     const { x, z, r } = c;
+    const pillarBatch = batchFor(pillarBatches, c.wreckId || c.id);
     const bodyR = r - 0.04;
     const baseTop = 0.45;
     const capBottom = CEILING_Y - 0.45;
@@ -742,9 +767,10 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   const rand = makeRand(977);
   const stumpTops = [];
   for (const wreck of level.pillarWrecks || []) {
+    const wreckBatch = batchFor(wreckBatches, wreck.id);
     const s = wreck.stump;
     const breakY = s.y1 - 0.2;
-    stumpTops.push({ x: s.x, z: s.z, y: breakY });
+    stumpTops.push({ x: s.x, z: s.z, y: breakY, id: wreck.id });
     wreckBatch.add(wreckMat, cylinderGeometry({ x: s.x, z: s.z, r: s.r - 0.05, y0: 0.45, y1: breakY }, 1.5, 28), null, true);
     // 柱脚的底座还在（和完好的立柱同一套）
     wreckBatch.add(pillarTrimMat, cylinderGeometry({ x: s.x, z: s.z, r: s.r + 0.14, y0: 0, y1: 0.45 }, 1.5, 32), null, true);
@@ -826,11 +852,28 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   const group = new THREE.Group();
   group.name = 'zoneC';
   const main = batch.build({ name: 'zoneC' });
-  const intact = pillarBatch.build({ name: 'zoneC-pillars' });
-  const wrecked = wreckBatch.build({ name: 'zoneC-wrecks' });
+  const intact = new THREE.Group();
+  intact.name = 'zoneC-pillars';
+  const wrecked = new THREE.Group();
+  wrecked.name = 'zoneC-wrecks';
+  /** @type {Map<string, {intact: THREE.Object3D|null, wrecked: THREE.Object3D|null}>} */
+  const pillarMeshes = new Map();
+  for (const [id, b] of pillarBatches) {
+    const mesh = b.build({ name: `zoneC-pillar:${id}` });
+    intact.add(mesh);
+    pillarMeshes.set(id, { intact: mesh, wrecked: null });
+  }
+  for (const [id, b] of wreckBatches) {
+    const mesh = b.build({ name: `zoneC-wreck:${id}` });
+    mesh.visible = false;
+    wrecked.add(mesh);
+    const entry = pillarMeshes.get(id) || { intact: null, wrecked: null };
+    entry.wrecked = mesh;
+    pillarMeshes.set(id, entry);
+  }
+  const hatch = hatchBatch.build({ name: 'zoneC-hatch' });
   const shaft = shaftBatch.build({ name: 'zoneC-shaft' });
-  wrecked.visible = false;
-  group.add(main, intact, wrecked, shaft);
+  group.add(main, intact, wrecked, hatch, shaft);
 
   // ── 竖井光柱里的浮尘（固定容量的点云，不新建不销毁）──
   const dustCap = Math.round(QUALITY.high.dustCount * 0.45); // [ui-audio]
@@ -941,7 +984,11 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   // ── 状态 ──
   let time = 0;
   let redAlert = false;
-  let pillarsDown = false;
+  /** 已经是残骸形态的立柱 id */
+  const wreckedIds = new Set();
+  /** 井口盖板的打开程度：0 = 盖着，1 = 完全沉进竖井坑 */
+  let hatchOpen = 0;
+  const HATCH_TRAVEL = C_WELL.shaftDepth - 0.25;
 
   function setRedAlert(on) {
     redAlert = on === true;
@@ -959,15 +1006,30 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
     if (sparks) sparks.uniforms.uColor.value.set(redAlert ? 0xff8a70 : 0x9fefff).multiplyScalar(2.6);
   }
 
+  /** 某一根立柱换成残骸形态（或复原） */
+  function setPillarWrecked(id, on) {
+    const entry = pillarMeshes.get(id);
+    if (!entry) return;
+    const wreckedNow = on === true;
+    if (entry.intact) entry.intact.visible = !wreckedNow;
+    if (entry.wrecked) entry.wrecked.visible = wreckedNow;
+    if (wreckedNow) wreckedIds.add(id);
+    else wreckedIds.delete(id);
+  }
+
   function setPillarsDown(on) {
-    pillarsDown = on === true;
-    intact.visible = !pillarsDown;
-    wrecked.visible = pillarsDown;
-    if (!pillarsDown && sparks) {
+    for (const id of pillarMeshes.keys()) setPillarWrecked(id, on);
+    if (on !== true && sparks) {
       sparks.life.fill(0);
       sparks.alphas.fill(0);
       sparks.geometry.attributes.aAlpha.needsUpdate = true;
     }
+  }
+
+  /** 井口盖板：0 = 盖着，1 = 沉进竖井坑（登场时打开、Boss 升起后合上、击败下沉时再打开） */
+  function setHatchOpen(k) {
+    hatchOpen = Math.min(1, Math.max(0, k));
+    hatch.position.y = -HATCH_TRAVEL * hatchOpen;
   }
 
   function update(dt) {
@@ -1002,12 +1064,13 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
       dust.geometry.attributes.position.needsUpdate = true;
     }
 
-    // 残骸上的电火花
+    // 残骸上的电火花（只从已经被撞毁的立柱上冒）
     if (sparks?.points.visible) { // [ui-audio]
       const { positions, sizes, alphas, velocities, life, maxLife, count } = sparks;
-      if (pillarsDown) {
-        sparks.emit += dt * 26;
-        while (sparks.emit >= 1) {
+      if (wreckedIds.size > 0) {
+        const activeTops = stumpTops.filter((top) => wreckedIds.has(top.id));
+        sparks.emit += dt * 26 * Math.min(1, activeTops.length / 2);
+        while (sparks.emit >= 1 && activeTops.length > 0) {
           sparks.emit -= 1;
           // 找第一个空闲的粒子（对象池：固定容量，循环复用）
           let slot = -1;
@@ -1018,7 +1081,7 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
             }
           }
           if (slot < 0) break;
-          const top = stumpTops[Math.floor(sparkRand() * stumpTops.length)];
+          const top = activeTops[Math.floor(sparkRand() * activeTops.length)];
           const a = sparkRand() * Math.PI * 2;
           const r = sparkRand() * 0.9;
           positions[slot * 3] = top.x + Math.sin(a) * r;
@@ -1067,6 +1130,8 @@ export function buildZoneC({ level, materials, props, report, quality, assets })
   group.userData.update = update;
   group.userData.setRedAlert = setRedAlert;
   group.userData.setPillarsDown = setPillarsDown;
+  group.userData.setPillarWrecked = setPillarWrecked;
+  group.userData.setHatchOpen = setHatchOpen;
   group.userData.dispose = () => {
     for (const material of ownMaterials) material.dispose();
     ownMaterials.length = 0;

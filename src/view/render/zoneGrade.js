@@ -31,6 +31,7 @@ export function createZoneGrade() {
           kills += 1;
           if (event.elite) burst = Math.max(burst, 0.82);
         }
+        if (event.type === EVENT.BOSS_PHASE || event.type === EVENT.BOSS_DEFEATED) burst = 1;
         if (event.type === EVENT.HURT) sweep = Math.max(sweep, 0.28);
         if (event.type === EVENT.DODGE) sweep = Math.max(sweep, 0.4);
         if (event.type === EVENT.FIRE && event.weaponId === 'railCannon') sweep = Math.max(sweep, 0.75);

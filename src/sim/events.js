@@ -105,8 +105,6 @@ export const EVENT = Object.freeze({
   ZONE_ENTER: 'zoneEnter',
   /** 熔池灼烧结算一次：{ amount, x, z, shieldLeft, hpLeft } */
   LAVA_BURN: 'lavaBurn',
-  /** C 区占位靶出现：{ entityId, x, z } */
-  CORE_SPAWN: 'coreSpawn',
   /** 通关：{ zone } */
   VICTORY: 'victory',
   /** 子弹 / 轨道炮被盾卫的能量盾挡下：{ entityId, weaponId, point, normal, dirX, dirY, dirZ } */
@@ -125,6 +123,73 @@ export const EVENT = Object.freeze({
   WARHEAD_BLAST: 'warheadBlast',
   /** 玩家被击退：{ x, z, dirX, dirZ, distance, duration } */
   PLAYER_KNOCKBACK: 'playerKnockback',
+
+  // ── 步骤 7：C 区 Boss「掘心者」 ──
+  /**
+   * Boss 登场开始：{ x, z, duration, skip }（skip = ?bossintro=0 跳过演出）
+   * 表现层：闸门重响 → 灯光暗下 → 井口盖板打开、橙光与蒸汽 → Boss 升起 → 仰拍推近 → 咆哮 → 镜头还给玩家
+   */
+  BOSS_INTRO_START: 'bossIntroStart',
+  /** Boss 升起过程中：{ x, z, progress }（progress 0..1） */
+  BOSS_RISE: 'bossRise',
+  /** Boss 咆哮：{ x, z, strength }（登场、转阶段、击败前各一次；表现层做震屏 + 冲击波圆环） */
+  BOSS_ROAR: 'bossRoar',
+  /** 登场演出结束、镜头还给玩家：{ x, z } */
+  BOSS_INTRO_END: 'bossIntroEnd',
+  /** 招式前摇开始：{ moveId, x, z, yaw, duration, shape, ... }（shape 见 boss.js 的预警形状） */
+  BOSS_MOVE_WINDUP: 'bossMoveWindup',
+  /** 脉冲雷把当前前摇延长：{ moveId, extra, duration } */
+  BOSS_WINDUP_EXTEND: 'bossWindupExtend',
+  /** 前摇结束、招式出手：{ moveId, x, z, yaw } */
+  BOSS_MOVE_START: 'bossMoveStart',
+  /** 招式执行完毕、进入收招：{ moveId, x, z } */
+  BOSS_MOVE_END: 'bossMoveEnd',
+  /** 扇形弹幕打出一排：{ row, rows, count, x, z, yaw, arcDeg } */
+  BOSS_BARRAGE_ROW: 'bossBarrageRow',
+  /** 钻头冲撞命中玩家：{ x, z, dirX, dirZ, damage, blocked }（blocked = 闪避无敌） */
+  BOSS_CHARGE_HIT: 'bossChargeHit',
+  /** 钻头冲撞撞上柱子：{ pillarId, x, z, dirX, dirZ, stun } */
+  BOSS_PILLAR_HIT: 'bossPillarHit',
+  /** 柱子被撞毁：{ pillarId, x, z, dirX, dirZ }（表现层切到残骸形态 + 碎石 + 尘云） */
+  PILLAR_DESTROYED: 'pillarDestroyed',
+  /** 钻头冲撞撞墙：{ x, z, dirX, dirZ, stun } */
+  BOSS_WALL_HIT: 'bossWallHit',
+  /** Boss 进入眩晕：{ x, z, duration, cause }（cause：pillar / wall） */
+  BOSS_STUN: 'bossStun',
+  /** Boss 眩晕结束：{} */
+  BOSS_STUN_END: 'bossStunEnd',
+  /** 震地砸下：{ x, z, radius, damage, hit }（hit = 玩家是否在圈内） */
+  BOSS_SLAM: 'bossSlam',
+  /** 熔流预警圈出现：{ hazardId, x, z, radius, delay } */
+  BOSS_ERUPTION_WARN: 'bossEruptionWarn',
+  /** 熔柱喷出：{ hazardId, x, z, radius, damage, hit } */
+  BOSS_ERUPTION: 'bossEruption',
+  /** 灼烧区结算一次：{ hazardId, x, z, amount, shieldLeft, hpLeft } */
+  BOSS_BURN: 'bossBurn',
+  /** 召唤：{ x, z, points: [{x, z}], drones, rollers, skipped }（skipped = 场上小怪太多） */
+  BOSS_SUMMON: 'bossSummon',
+  /** 回旋光束开始：{ x, z, angle, dir, sweepDeg, duration }（dir = +1 顺时针 / -1 逆时针） */
+  BOSS_BEAM_START: 'bossBeamStart',
+  /** 回旋光束扫过柱子：{ pillarId, x, z } */
+  BOSS_BEAM_PILLAR: 'bossBeamPillar',
+  /** 回旋光束结束：{} */
+  BOSS_BEAM_END: 'bossBeamEnd',
+  /** 命中 Boss：{ part, multiplier, amount, x, y, z }（part：core / drill / body；表现层画弱点黄字 / 钻头灰字） */
+  BOSS_PART_HIT: 'bossPartHit',
+  /** 转阶段开始：{ phase, x, z, duration }（无敌 + 演出；phase 是即将进入的阶段 2 / 3） */
+  BOSS_PHASE_SHIFT: 'bossPhaseShift',
+  BOSS_PHASE: 'bossPhase',
+  /** 转阶段结束：{ phase } */
+  BOSS_PHASE_SHIFT_END: 'bossPhaseShiftEnd',
+  /** 击败：连续小爆炸开始：{ x, z, duration } */
+  BOSS_DEFEAT: 'bossDefeat',
+  BOSS_DEFEATED: 'bossDefeated',
+  /** 击败：一次小爆炸：{ x, y, z } */
+  BOSS_DEFEAT_BLAST: 'bossDefeatBlast',
+  /** 击败：大爆炸 + 时间放慢 + 下沉：{ x, z, slowmoScale, slowmoRealTime } */
+  BOSS_DEFEAT_BLAST_BIG: 'bossDefeatBlastBig',
+  /** 击败演出结束：{ x, z } */
+  BOSS_DEFEAT_END: 'bossDefeatEnd',
 });
 
 const EMPTY = Object.freeze([]);

@@ -45,6 +45,7 @@ import {
   SHOT_SEED,
   SHOT_SETTLE_FRAMES,
   createFightJudge,
+  createBossJudge,
 } from './view/shots.js';
 
 const params = parseParams(window.location.search);
@@ -71,15 +72,21 @@ const menuState = menuGame.getState();
 let accumulator = 0;
 let resetView = false;
 
-const gameOptions = { // [ui-audio]
+const bossMode = shot ? shot.boss === true : params.boss;
+const redAlertPreview = shot ? shot.redAlert === true : params.redAlert;
+const gameOptions = {
   seed: shot ? SHOT_SEED : params.seed,
-  startZone: shot ? shot.zone : params.zone,
+  startZone: shot ? shot.zone : bossMode ? 'C' : params.zone,
   // 截图场景按场景定义开关；普通游玩默认开刷怪、移除靶机（?spawn=0 / ?god=1 / ?targets=1 可改）
-  waves: shot ? (shot.waves ?? shot.spawn) === true : params.waves,
+  waves: bossMode || (shot ? (shot.waves ?? shot.spawn) === true : params.waves),
   // 演示沿用正式波次与闸门规则，默认开启无敌，避免无人录制中断。
-  god: shot ? shot.god === true : params.god || (demo && params.waves && !query.has('god')),
+  god: shot ? shot.god === true : params.god || (demo && (bossMode || params.waves) && !query.has('god')),
   targets: shot ? shot.targets === true : params.targets,
   pillarsDown: shot ? shot.pillarsDown === true : params.pillarsDown,
+  bossPhase: shot ? shot.bossPhase : params.bossPhase,
+  bossIntro: shot ? shot.bossIntro === true : params.bossIntro,
+  bossFirstMove: shot?.bossFirstMove,
+  autoUpgrades: shot ? shot.autoUpgrades : bossMode ? 6 : 0,
 };
 let game = createGame({ ...gameOptions, difficulty: settings.difficulty });
 /** 闸门状态快照：要在截图场景改闸门之前取，这样改动才会通知表现层 */
@@ -223,6 +230,7 @@ const freezeReached = () =>
   (phaseHoldLeft !== undefined && phaseHoldLeft <= 0);
 
 function prepareShot() {
+  if (bossMode) game.step(FIXED_DT, shotInput(shot, aspect, game.getTick()));
   applyShotScene(game, shot);
   if (shot.bot || shot.fastForward) {
     const bot = createBot({ seed: shot.botSeed, pickUpgrades: shot.botPick !== false });
@@ -249,6 +257,12 @@ function prepareShot() {
     freezeJudge = createFightJudge({
       getState: () => game.getState(), getColliders: () => game.getColliders(), hasLineOfSight,
       aspect, onHit(info) { window.__shotJudge = info; },
+    });
+  } else if (shot.freezeWhen?.boss) {
+    freezeJudge = createBossJudge({
+      getState: () => game.getState(),
+      kind: shot.freezeWhen.boss,
+      onHit(info) { window.__shotJudge = info; },
     });
   }
 }
@@ -289,7 +303,7 @@ function finishMeasure(mr, now) {
     medianFrameMs: median,
     p99FrameMs: p99,
     worstFrameMs: samples.length > 0 ? samples[samples.length - 1] : 0,
-    pixels: view.measurePixels(),
+    pixels: window.__shotFrozenPixels ?? view.measurePixels(),
     drawCalls: stats.frame.drawCalls,
     triangles: stats.frame.triangles,
     sceneDrawCalls: stats.scene.drawCalls,
@@ -312,6 +326,7 @@ function finishMeasure(mr, now) {
       zone: state.zone,
       gates: state.gates,
       director: state.director,
+      boss: state.boss,
       upgrades: state.upgrades.levels,
       inLava: state.player.inLava,
       judge: window.__shotJudge ?? null,
@@ -328,10 +343,16 @@ function syncDirector(state, events) {
     current: director.wave || (director.phase === 'countdown' ? 1 : undefined),
     total: director.waves,
     remaining: director.remaining,
-    intermission: director.phase !== 'wave' && director.phase !== 'core',
+    intermission: director.phase !== 'wave' && director.phase !== 'boss',
     phase: director.phase,
   });
+  const boss = state.boss;
+  const active = boss?.alive && session.flow.state === 'playing';
+  session.setBossBar(active ? CONFIG.boss.name : undefined, active ? boss.hp / boss.maxHp : 0,
+    boss?.boss.nextPhase ?? boss?.boss.phase);
+
   for (const event of events) {
+    if (event.type === EVENT.BOSS_PHASE) session.ui.queueNotice(`掘心者 · 第 ${event.phase} 阶段`);
     if (event.type === EVENT.WAVE_START) session.ui.queueNotice(`第 ${event.wave} 波 · ${event.count} 个敌人`);
     if (event.type === EVENT.WAVE_CLEARED) {
       session.ui.queueNotice(`第 ${event.wave} 波已清除${event.last ? ' · 区域已肃清' : ''}`);
@@ -369,8 +390,8 @@ function frame(now) {
       demoDeathTime = 0;
     }
   }
-  const deathScale = game.isPlayerDead() ? FX.player.death.timeScale : 1;
-  const timeScale = deathScale * (demo ? platform.timeScale : 1);
+  const simulationScale = game.isPlayerDead() ? FX.player.death.timeScale : game.getTimeScale();
+  const timeScale = simulationScale * (demo ? platform.timeScale : 1);
 
   // ── 固定步长推进逻辑 ──
   // 冻结判定必须在推进之后重新算一次：截图场景里第一帧就可能直接走到冻结步，
@@ -399,7 +420,8 @@ function frame(now) {
           freezeJudge = null;
         }
       }
-      if (game.isUpgrading() || (!shot && game.isPlayerDead()) || (freezeReached() && !measureLive)) {
+      if (game.isUpgrading() || (!shot && (game.isPlayerDead() || game.getDirector().victory)) ||
+          (freezeReached() && !measureLive)) {
         accumulator = 0;
         break;
       }
@@ -418,8 +440,10 @@ function frame(now) {
   const batch = game.drainEvents();
   const events = judgedEvents.concat(batch);
   if (resetView) events.unshift({ type: EVENT.RESTART });
-  for (const event of events) {
+  for (const event of events.slice()) {
     if (event.type === EVENT.DESTROY && event.kind === 'guard') event.elite = true;
+    if (event.type === EVENT.BOSS_PHASE_SHIFT) events.push({ ...event, type: EVENT.BOSS_PHASE });
+    if (event.type === EVENT.BOSS_DEFEAT) events.push({ ...event, type: EVENT.BOSS_DEFEATED });
   }
   resetView = false;
   const state = game.getState();
@@ -444,9 +468,14 @@ function frame(now) {
     sfx.handleEvents(events);
     liveMix.events(events);
   }
-  if (!shot && events.some((event) => event.type === EVENT.VICTORY)) session.onRunEnd('victory');
+  if (!shot && session.flow.state === 'playing') {
+    applyHitstop(events, hitstop);
+    if (state.player.dead) session.onRunEnd('death', session.runStats(state));
+    else if (events.some((event) => event.type === EVENT.VICTORY)) {
+      session.onRunEnd('victory', session.runStats(state));
+    }
+  }
   if (soundEnabled) liveMix.update(state, session);
-  if (!shot && session.flow.state === 'playing') applyHitstop(events, hitstop);
   if (events.some((event) => event.type === EVENT.RESTART)) hud.clear(); // [ui-audio]
   hud.handleEvents(events);
 
@@ -477,13 +506,17 @@ function frame(now) {
   }
   // C 区立柱形态变了才通知表现层
   const pillarsDownNow = state.pillarsDown === true;
-  if (pillarsDownNow !== pillarsDownSnapshot) {
+  if (pillarsDownNow !== pillarsDownSnapshot || restarting) {
     view.setPillarsDown(pillarsDownNow);
     pillarsDownSnapshot = pillarsDownNow;
   }
 
   const renderState = session.presentation(state, renderDt, aspect, menuState);
-  view.render(renderState, alpha, renderDt);
+  const boss = renderState.boss?.boss;
+  const alert = mode !== 'menu' && (redAlertPreview ||
+    (boss && (boss.nextPhase ?? boss.phase) >= 2 && boss.mode !== 'dying' && boss.mode !== 'dead'));
+  view.setRedAlert(Boolean(alert));
+  view.render(renderState, alpha, renderDt, frozen || mode === 'paused' ? 0 : frameDt);
   hud.update(state, renderDt, { camera: view.camera, width: viewWidth, height: viewHeight });
 
   if (frameDt > 0) {
@@ -524,6 +557,7 @@ function frame(now) {
   // 画面稳定之后才通知截图脚本（冻结场景要等冻结后的几帧也画完）
   const needsFreeze = freezePhase || freezeTick !== null || freezeJudge;
   if (shot && frameCount >= SHOT_SETTLE_FRAMES && (!needsFreeze || frozenFrames >= 6)) {
+    if (!window.__shotReady) window.__shotFrozenPixels = view.measurePixels();
     window.__shotReady = true;
   }
 }
@@ -536,7 +570,6 @@ async function start() {
   });
   setQuality(qualityId);
   view.setShakeScale?.(settings.shake);
-  if (shot ? shot.redAlert === true : params.redAlert) view.setRedAlert(true);
   if (pillarsDownSnapshot) view.setPillarsDown(true);
   debugHud = createDebugHud(hudRoot, { qualityLabel: QUALITY[qualityId].label });
   debugHud.setVisible(params.debug && !shot && !clean && !platform.minimalHud);

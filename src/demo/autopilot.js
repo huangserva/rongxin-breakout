@@ -156,7 +156,7 @@ export function createAutopilot(game, difficulty = 'demo') {
 
       const enemies = entities.filter(isActiveEnemy);
       if (state.director.enabled && (
-        style === STYLES.demo || state.director.phase === 'travel' || state.director.phase === 'core' ||
+        style !== STYLES.clumsy || state.director.phase === 'travel' || state.director.phase === 'boss' ||
         enemies.some((enemy) => enemy.kind === 'guard')
       )) {
         return botInput(progressionBot, game, dt, aspect);

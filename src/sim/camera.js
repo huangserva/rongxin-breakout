@@ -46,6 +46,31 @@ export function portraitProfile(aspect) {
   };
 }
 
+/** 沿主角到机位的视线收回相机，保持离墙与地面有余量。 */
+function unobstructedDistance(ox, oy, oz, dx, dy, dz, length, colliders, minHeight) {
+  const cam = CONFIG.camera;
+  _origin.x = ox;
+  _origin.y = oy;
+  _origin.z = oz;
+  _rayDir.x = dx / length;
+  _rayDir.y = dy / length;
+  _rayDir.z = dz / length;
+
+  const hit = raycast(_origin, _rayDir, colliders, cam.radius, { infiniteWalls: true });
+  let distance = hit < length ? Math.max(0, hit - cam.wallMargin) : length;
+  if (dy < 0 && oy + dy * distance / length < minHeight) {
+    distance = Math.min(distance, (minHeight - oy) * length / dy);
+  }
+  return distance;
+}
+
+/** 越肩高度，包含 Boss 战为地面预警留出的额外空间。 */
+export function cameraHeight(aimBlend, distanceScale) {
+  const { camera, weapon } = CONFIG;
+  return (camera.up + (weapon.ads.up - camera.up) * aimBlend) * distanceScale +
+    CONFIG.boss.cameraHeightBoost * (distanceScale - 1) / (CONFIG.boss.cameraDistanceScale - 1);
+}
+
 /**
  * 解算相机位置与视线落点。
  *
@@ -57,8 +82,10 @@ export function portraitProfile(aspect) {
  * @param {Array} colliders 当前生效的碰撞体
  * @param {object} out 结果写入这里：{x,y,z,tx,ty,tz,fov,distance}
  * @param {number} [aimBlend] 精确瞄准的过渡量 0..1（0 = 普通越肩，1 = 完全拉近）
+ * @param {number} [baseFov] 玩家设定的基础视野
+ * @param {number} [distanceScale] Boss 战相机的距离倍率
  */
-export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0, baseFov = CONFIG.camera.baseFovDeg) { // [ui-audio]
+export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBlend = 0, baseFov = CONFIG.camera.baseFovDeg, distanceScale = 1) {
   const cam = CONFIG.camera;
   const ads = CONFIG.weapon.ads;
   const profile = portraitProfile(aspect);
@@ -67,13 +94,16 @@ export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBle
   const rightZ = -Math.sin(yaw);
 
   const k = aimBlend < 0 ? 0 : aimBlend > 1 ? 1 : aimBlend;
-  const back = (cam.back + (ads.back - cam.back) * k) * profile.distanceScale;
-  const right = cam.right + (ads.right - cam.right) * k;
-  const up = cam.up + (ads.up - cam.up) * k;
+  const scale = profile.distanceScale * distanceScale;
+  const back = (cam.back + (ads.back - cam.back) * k) * scale;
+  const right = (cam.right + (ads.right - cam.right) * k) * distanceScale;
+  const up = cameraHeight(k, distanceScale);
 
   // 期望相机位置（没有遮挡时）
   const wantX = px - dir.x * back + rightX * right;
-  const wantY = up - dir.y * back;
+  const bossFraming = (distanceScale - 1) / (CONFIG.boss.cameraDistanceScale - 1);
+  const heightFloor = cam.minHeight + (2.6 - cam.minHeight) * bossFraming;
+  const wantY = bossFraming > 0 ? Math.max(heightFloor, up - dir.y * back) : up - dir.y * back;
   const wantZ = pz - dir.z * back + rightZ * right;
 
   // 视线落点：瞄准方向上角色前方的点
@@ -81,46 +111,41 @@ export function computeCamera(px, pz, yaw, pitch, aspect, colliders, out, aimBle
   out.ty = up + dir.y * cam.lookAhead;
   out.tz = pz + dir.z * cam.lookAhead;
 
-  // 射线：角色身体中心 → 期望相机位置
-  const ox = px;
   const oy = cam.rayStartHeight;
-  const oz = pz;
-  let dx = wantX - ox;
+  let dx = wantX - px;
   let dy = wantY - oy;
-  let dz = wantZ - oz;
-  const len = Math.hypot(dx, dy, dz);
+  let dz = wantZ - pz;
+  let length = Math.hypot(dx, dy, dz);
+  let distance = length > 1e-6
+    ? unobstructedDistance(px, oy, pz, dx, dy, dz, length, colliders, cam.minHeight)
+    : 0;
 
-  let frac = 1;
-  if (len > 1e-6) {
-    dx /= len;
-    dy /= len;
-    dz /= len;
-    _origin.x = ox;
-    _origin.y = oy;
-    _origin.z = oz;
-    _rayDir.x = dx;
-    _rayDir.y = dy;
-    _rayDir.z = dz;
-
-    const hit = raycast(_origin, _rayDir, colliders, cam.radius, {
-      infiniteWalls: true,
-    });
-    if (hit < len) {
-      frac = Math.max(0, (hit - cam.wallMargin) / len);
-    }
-
-    // 抬头看时相机会往地面钻：沿连线拉近到最低高度
-    if (dy < 0 && oy + dy * len * frac < cam.minHeight) {
-      const tGround = (cam.minHeight - oy) / dy;
-      frac = Math.min(frac, Math.max(0, tGround / len));
+  if (bossFraming > 0 && distance < 3) {
+    // 贴墙时先试另一侧肩位，再试上方机位，避免相机缩进机体。
+    for (const shoulder of [-right, 0]) {
+      const rear = shoulder ? back : back * 0.24;
+      const x = -dir.x * rear + rightX * shoulder;
+      const y = Math.max(heightFloor, up - dir.y * rear + (shoulder ? 0 : 1.8)) - oy;
+      const z = -dir.z * rear + rightZ * shoulder;
+      const candidateLength = Math.hypot(x, y, z);
+      const candidate = unobstructedDistance(px, oy, pz, x, y, z, candidateLength, colliders, cam.minHeight);
+      if (candidate <= distance + 0.25) continue;
+      dx = x;
+      dy = y;
+      dz = z;
+      length = candidateLength;
+      distance = candidate;
+      if (distance >= 3) break;
     }
   }
 
-  out.x = ox + dx * len * frac;
-  out.y = oy + dy * len * frac;
-  out.z = oz + dz * len * frac;
-  out.fov = (profile.fov + baseFov - cam.baseFovDeg) * (1 + (ads.fovFactor - 1) * k);
-  out.distance = len * frac;
+  const frac = length > 1e-6 ? distance / length : 0;
+  out.x = px + dx * frac;
+  out.y = oy + dy * frac;
+  out.z = pz + dz * frac;
+  const fov = (profile.fov + baseFov - cam.baseFovDeg) * (1 + (ads.fovFactor - 1) * k);
+  out.fov = fov + 5 * bossFraming;
+  out.distance = distance;
   return out;
 }
 

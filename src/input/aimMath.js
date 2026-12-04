@@ -1,4 +1,4 @@
-import { aimDirection, portraitProfile } from '../sim/camera.js';
+import { aimDirection, cameraHeight, portraitProfile } from '../sim/camera.js';
 import { CONFIG } from '../sim/config.js';
 import { hasLineOfSight } from '../sim/ray.js';
 
@@ -14,13 +14,13 @@ export function moveToward(dx, dz, yaw = 0) {
 }
 
 /** 迭代补偿越肩相机的水平偏移、俯仰和瞄准拉近。 */
-export function aimAtPoint(player, tx, ty, tz, aspect = 16 / 9, iterations = 12) {
+export function aimAtPoint(player, tx, ty, tz, aspect = 16 / 9, iterations = 12, distanceScale = 1) {
   const cam = CONFIG.camera;
   const ads = CONFIG.weapon.ads;
   const k = player.aimBlend;
-  const back = (cam.back + (ads.back - cam.back) * k) * portraitProfile(aspect).distanceScale;
-  const right = cam.right + (ads.right - cam.right) * k;
-  const up = cam.up + (ads.up - cam.up) * k;
+  const back = (cam.back + (ads.back - cam.back) * k) * portraitProfile(aspect).distanceScale * distanceScale;
+  const right = (cam.right + (ads.right - cam.right) * k) * distanceScale;
+  const up = cameraHeight(k, distanceScale);
   const length = cam.lookAhead + back;
   const norm = Math.hypot(length, right);
   const dir = {};

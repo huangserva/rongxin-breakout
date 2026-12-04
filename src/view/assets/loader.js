@@ -20,6 +20,7 @@ import {
   WEAPON_MODELS,
   TARGET_MODELS,
   ENEMY_MODELS,
+  BOSS_MODELS,
   COLOR_MAP_KINDS,
 } from './manifest.js';
 
@@ -208,8 +209,15 @@ export async function loadAssets(options = {}) {
     jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (enemies[key] = gltf)));
   }
 
+  // Boss 拼装部件（全部是调色板贴图；躯干与底盘带骨骼动画）
+  const boss = {};
+  for (const [key, path] of Object.entries(BOSS_MODELS)) {
+    total += 1;
+    jobs.push(loadModel(key, path, { palette: true }).then((gltf) => (boss[key] = gltf)));
+  }
+
   if (options.onProgress) options.onProgress(0, total);
   await Promise.all(jobs.map((job) => job.then(tick)));
 
-  return { textures, hdri, models, fx, weapons, targets, player, enemies, failures };
+  return { textures, hdri, models, fx, weapons, targets, player, enemies, boss, failures };
 }

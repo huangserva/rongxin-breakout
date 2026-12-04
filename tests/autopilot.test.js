@@ -60,20 +60,24 @@ test('演示再开一局后，机器人读取新局的状态', () => {
 });
 
 for (const seed of [undefined, 42]) {
-  test(`演示用${seed ?? '默认'}种子清完六波、选卡两次并实走至 C 区击毁占位靶`, () => {
+  test(`演示用${seed ?? '默认'}种子清完六波、选卡两次并实走至 C 区击败三阶段 Boss`, () => {
     const game = createGame({ seed, waves: true, god: true });
-    const bot = createAutopilot(game);
+    const bot = createAutopilot(game, seed === 42 ? 'perfect' : 'demo');
     const regions = [];
     const guns = new Set();
     const gates = [];
+    const phases = [];
+    let defeats = 0;
     let waves = 0;
     let upgrades = 0;
     let grenades = 0;
-    for (let i = 0; i < 240 / FIXED_DT && !game.getDirector().victory; i++) {
+    for (let i = 0; i < 540 / FIXED_DT && !game.getDirector().victory; i++) {
       const { phase, offer } = game.getDirector();
       if (phase === 'upgrade') assert.ok(game.chooseUpgrade(bot.chooseUpgrade(offer)));
       game.step(FIXED_DT, bot.sample(FIXED_DT));
       for (const event of game.drainEvents()) {
+        if (event.type === EVENT.BOSS_PHASE_SHIFT) phases.push(event.phase);
+        if (event.type === EVENT.BOSS_DEFEAT) defeats += 1;
         if (event.type === EVENT.ZONE_ENTER) regions.push(event.zone);
         if (event.type === EVENT.FIRE) guns.add(event.weaponId);
         if (event.type === EVENT.WAVE_CLEARED) waves += 1;
@@ -84,6 +88,8 @@ for (const seed of [undefined, 42]) {
     }
     assert.equal(game.getDirector().victory, true);
     assert.deepEqual(regions, ['A', 'B', 'C']);
+    assert.deepEqual(phases, [2, 3]);
+    assert.equal(defeats, 1);
     assert.deepEqual(gates, ['B', 'C']);
     assert.equal(waves, 6);
     assert.equal(upgrades, 2);

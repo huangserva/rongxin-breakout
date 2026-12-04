@@ -221,3 +221,15 @@ Quaternius 模型（经 poly.pizza 分发）
     下载：https://static.poly.pizza/f3d1cf3a-cb48-4204-8cb3-0e43cd5780ee.glb
     三角形：2502
     sha256：782913d4b9e5aebd896e5281254fffa9f80422f7780dbef7bd683a98d3b32d98
+
+  ── 步骤 7：Boss「掘心者」部件（2026-12-03 核对）──
+  核对方式与上面相同（Creator.Username === "Quaternius"、页面写明 Public Domain (CC0) 并链接到 CC0 全文、
+  页面 JSON 的 Licence 字段为 "CC0 1.0"）。文件是从直链重新下载的，sha256 与此前下载到 _inbox/enemies/
+  的同一模型（mech-yellow.glb）逐字节一致。
+
+  models/boss/mech.glb
+    标题：Mech
+    来源：https://poly.pizza/m/4UvIHxnoSR
+    下载：https://static.poly.pizza/dab7180d-5393-4cb1-aa8f-b56154b0d724.glb
+    三角形：6756
+    sha256：9a05a569ec684cf783120e3cac34ae2f3c07ee26ac903a2395c716a977056dd7

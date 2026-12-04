@@ -172,6 +172,18 @@ body {
     0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
+/* Boss 弱点（核心）：与暴击同一套黄色放大样式（className 里带 crit），眩晕加成时再大一点 */
+#hud-damage .dmg.core.stun {
+  font-size: 36px;
+}
+
+/* Boss 钻头：倍率只有一半，数字偏小偏灰，并带「×0.5」后缀 */
+#hud-damage .dmg.drill {
+  font-size: 18px;
+  color: #b9cad4;
+}
+
+
 /* ── 右下角：脉冲雷冷却圆环 + 武器栏（三把枪的名称与弹匣，当前武器高亮）+ 换弹进度 ── */
 #hud-weapon {
   position: fixed;

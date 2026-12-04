@@ -20,7 +20,7 @@ const touchControlList = [
 const descriptions = {
   patrol: '敌人生命 85%，伤害 70%',
   standard: '敌人生命与伤害均为 100%',
-  meltdown: '敌人生命 120%，伤害 135%，同屏敌人上限 +4',
+  meltdown: '敌人生命 120%，伤害 135%，同屏敌人上限 +4，Boss 招式间隔 80%',
 };
 const fieldGroups = [
   ['声音', [
@@ -71,12 +71,20 @@ export function createInterface({ settings, records, action, onSetting, sound, t
   const hud = document.createElement('div');
   hud.className = 'rx-overlay';
   hud.innerHTML = `<div class="rx-objective"><span></span><small></small></div>
+    <div class="rx-boss" hidden>
+      <div><strong></strong><small></small></div>
+      <progress min="0" max="1" aria-label="掘心者生命"></progress>
+    </div>
     <div class="rx-region" hidden><small></small><strong></strong><span></span></div>
     <div class="rx-notice" hidden></div><div class="rx-combo" hidden></div>
     <div class="rx-threat" hidden aria-hidden="true">›</div><div class="rx-threat" hidden aria-hidden="true">›</div>`;
   document.body.append(hud, layer);
   const objective = hud.querySelector('.rx-objective span');
   const objectiveInfo = hud.querySelector('.rx-objective small');
+  const bossBar = hud.querySelector('.rx-boss');
+  const bossName = bossBar.querySelector('strong');
+  const bossPhase = bossBar.querySelector('small');
+  const bossHealth = bossBar.querySelector('progress');
   const region = hud.querySelector('.rx-region');
   const notice = hud.querySelector('.rx-notice');
   const combo = hud.querySelector('.rx-combo');
@@ -301,11 +309,18 @@ export function createInterface({ settings, records, action, onSetting, sound, t
       noticeTime = cardTime = 0;
       notice.hidden = region.hidden = true;
     },
-    update(state, dt, streak, tutorial, wave) {
+    update(state, dt, streak, tutorial, wave, boss) {
       if (hud.hidden) return;
+      bossBar.hidden = !boss;
+      objective.parentElement.hidden = Boolean(boss);
+      if (boss) {
+        text(bossName, boss.name);
+        text(bossPhase, `第 ${boss.phase} 阶段${state.boss?.boss.invulnerable ? ' · 无敌' : ''}`);
+        bossHealth.value = boss.hp;
+      }
       text(objective, `${state.zone.name}${wave?.current != null ? ` · 第 ${wave.current}${wave.total ? ` / ${wave.total}` : ''} 波` : ''}`);
       const objectiveText = {
-        countdown: '波次即将开始', intermission: '等待下一波', travel: '穿过已开启的闸门', core: '击毁核心',
+        countdown: '波次即将开始', intermission: '等待下一波', travel: '穿过已开启的闸门', boss: '掘心者正在崩解',
       };
       text(objectiveInfo, state.player.inLava ? '熔池灼烧' :
         objectiveText[wave?.phase] ?? `敌人 ${wave?.remaining ?? state.aliveEnemies}`);
