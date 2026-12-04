@@ -4,7 +4,9 @@
 
 > An original third-person shooter built with three.js (web + Android via Capacitor). The core game was developed step by step by MiniMax's M78/M4 models inside MiniMax Code.
 
-![Boss 战实机画面](docs/media/boss-highlight.gif)
+[![点击观看 44 秒实机精华](docs/media/highlight-poster.jpg)](https://github.com/huangserva/rongxin-breakout/blob/main/docs/media/highlight.mp4)
+
+▲ 点击图片观看 44 秒实机精华（A 区开战 → B 区熔炼厅 → Boss 三阶段 → 通关，带配乐与音效）
 
 ## 实机视频
 
@@ -18,6 +20,8 @@
 | Boss 战 · 半速慢镜头 | 0:25 | `rongxin-boss-slowmo-1080p-small.mp4` | `rongxin-boss-slowmo-original.mp4` |
 
 ## 截图
+
+![Boss 战实机画面](docs/media/boss-highlight.gif)
 
 ![主菜单](docs/shots/final-menu.png)
 
