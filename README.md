@@ -4,7 +4,7 @@
 
 > An original third-person shooter built with three.js (web + Android via Capacitor). The core game was developed step by step by MiniMax's M78/M4 models inside MiniMax Code.
 
-[![点击观看 44 秒实机精华](docs/media/highlight-poster.jpg)](https://github.com/huangserva/rongxin-breakout/blob/main/docs/media/highlight.mp4)
+[![点击观看 44 秒实机精华](docs/media/highlight-poster.jpg)](https://cdn.jsdelivr.net/gh/huangserva/rongxin-breakout@main/docs/media/highlight.mp4)
 
 ▲ 点击图片观看 44 秒实机精华（A 区开战 → B 区熔炼厅 → Boss 三阶段 → 通关，带配乐与音效）
 
